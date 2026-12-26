@@ -547,8 +547,13 @@ export default function SuppliersPage() {
           const invList: SupplierInvoiceDetail[] = [];
           const dateFmt = (v: string) => {
             try {
+              // The opening row has no date of its own: new Date("") is Invalid
+              // Date, which the drawer printed where the printed sheet shows «—».
+              if (!v || !v.trim()) return "—";
               if (v.includes("/")) return v;
-              return new Date(v).toLocaleDateString("ar-EG-u-nu-latn");
+              const parsed = new Date(v);
+              if (Number.isNaN(parsed.getTime())) return "—";
+              return parsed.toLocaleDateString("ar-EG-u-nu-latn");
             } catch {
               return v;
             }
@@ -676,6 +681,14 @@ export default function SuppliersPage() {
                     <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5">
                       <span className="block text-xs font-semibold text-amber-700">{t("ui.netDueCredit")}</span>
                       <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: formatNumberAr(st.balance) })}</span>
+                      {/* The net carries the opening balance and neither total
+                          does, so it says so instead of looking like a sum that
+                          does not add up. */}
+                      {Math.abs(Number(st.opening ?? 0)) > 0.005 && (
+                        <span className="mt-0.5 block text-[11px] font-semibold text-amber-900">
+                          {t("ui.openingBalanceIncluded", { p1: formatNumberAr(st.opening) })}
+                        </span>
+                      )}
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                       <span className="block text-xs font-semibold text-slate-500">{t("ui.lastCashPayment")}</span>

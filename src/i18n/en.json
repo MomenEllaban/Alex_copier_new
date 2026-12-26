@@ -3653,6 +3653,7 @@
     "paidUpFrontToThe": "Paid up front to the supplier",
     "remainingToTheSupplierBefore": "Remaining to the supplier (before unallocated payments)",
     "supplierBalanceBeforeAfter": "Owed to {p1}: before ← after",
+    "openingBalanceIncluded": "includes an opening balance of {p1} EGP, which neither total above carries",
     "theCollectionWasCutOff": "The request was cut off before the server answered, so it is not certain the collection was recorded. Check the customer's statement or the payments list before recording it again.",
     "theSupplierBalanceComesFrom": "The figure comes from the supplier's statement: a credit order adds the unpaid part to what he is owed, a cash order leaves it as it is.",
     "theRemainingAmount_2": "The remaining amount (",

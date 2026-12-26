@@ -68,8 +68,14 @@ export default function SupplierStatementModal({
 
   const dateFmt = (v: string) => {
     try {
+      // The opening row has no date of its own — it is what the books opened
+      // with. new Date("") is Invalid Date, which is what the drawer printed
+      // where the printed sheet shows «—».
+      if (!v || !v.trim()) return "—";
       if (v.includes("/")) return v;
-      return new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
+      const parsed = new Date(v);
+      if (Number.isNaN(parsed.getTime())) return "—";
+      return parsed.toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
     } catch {
       return v;
     }
@@ -170,6 +176,14 @@ export default function SupplierStatementModal({
             {t("ui.p1Egp_2", { p1: formatNumberAr(statement.balance).replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-amber-700 font-medium">{t("ui.outstandingBalanceWithTheSupplier")}</span>
+          {/* The net carries the opening balance, and neither total does. Without
+              this line «إجمالي المستحق 0 / إجمالي المسدد 0» sits beside a net of
+              143,000 and reads as a contradiction. */}
+          {Math.abs(Number(statement.opening ?? 0)) > 0.005 && (
+            <span className="mt-0.5 block text-[11px] font-semibold text-amber-900">
+              {t("ui.openingBalanceIncluded", { p1: formatNumberAr(statement.opening).replace(/\u061C/g, "") })}
+            </span>
+          )}
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-xs">

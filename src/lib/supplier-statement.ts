@@ -128,6 +128,13 @@ export interface SupplierStatement {
   totalPurchases: number; // Σ دائن (إجمالي الاستحقاق / الفواتير)
   totalPaid: number;      // Σ مدين (إجمالي المسدد كاش ودفعات)
   returnsTotal: number;   // Σ المرتجعات
+  /**
+   * What the books opened with for this supplier, in the statement's own sign.
+   * It is part of the net balance but belongs to neither total: an accountant
+   * reading «إجمالي المستحق 0 / إجمالي المسدد 0» beside «صافي 143,000» needs the
+   * third figure to add up.
+   */
+  opening: number;
   balance: number;        // صافي الرصيد المستحق للمورد (دائن)
   lastOrderDate: string | null;
   lastPaymentDate?: string | null;
@@ -278,6 +285,7 @@ export function buildSupplierStatement(
     totalPurchases,
     totalPaid: totalPayments,
     returnsTotal,
+    opening,
     balance: totalPurchases - totalPayments + opening,
     lastOrderDate: orders.length ? orders[0].orderDate || orders[0].createdAt : null,
     lastPaymentDate: lastPayment ? new Date(lastPayment.paymentDate).toISOString().slice(0, 10) : null,
