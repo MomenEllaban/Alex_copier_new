@@ -4651,7 +4651,9 @@
     "exampleTheRequestWasOpenedByMistake": "Example: the request was opened by mistake",
     "insuranceReachesMarkedEmployeesOnly": "These rates reach nobody on their own: each employee has to be marked as covered by insurance or subject to tax on his own form. Anyone not marked is not deducted from, and the salary is calculated as it is today — which is why today's figures are all zero.",
     "trialNeedsCompany": "The trial balance is read for one company — pick the company above. Companies keep separate books here, and a trial balance that mixes them is not a trial balance.",
-    "ledgerNeedsCompany": "The ledger is read for one company — pick the company above, because accounts belong to each company."
+    "ledgerNeedsCompany": "The ledger is read for one company — pick the company above, because accounts belong to each company.",
+    "closeWithoutSavingTitle": "This form has unsaved data — close it?",
+    "closeWithoutSavingMessage": "What you typed here has not been saved, and closing the form discards it. Confirm to close and lose it, or cancel to keep working."
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -1310,6 +1310,24 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         note: "المدير العام بس هو اللي يقدر يصفّر. والتصفير مش بيمسح الشركة: حذف الشركة بعد كده مرفوض وهي فيها بيانات أساسية، لأن البيانات الأساسية مقصود إنها تفضل.",
       },
       {
+        id: "closing-a-form-with-data",
+        category: "الإدارة",
+        title: "قفل النموذج وفيه بيانات — النظام بيسأل الأول",
+        summary: "أي نموذج في النظام (فاتورة، عقد، موظف، سند، ماكينة…) فيه بيانات مكتوبة ولسه ما اتحفظتش، الضغط على الخلفية أو علامة الإغلاق أو زر Esc بيسأل قبل ما يقفل: «فيه بيانات مكتوبة — تقفل النموذج؟».",
+        screens: ["كل الشاشات اللي فيها نماذج: المبيعات، المشتريات، العقود، الخزينة، الموظفين، الماكينات، الورشة"],
+        steps: [
+          "اكتب اللي انت عايزه في النموذج.",
+          "لو دست على الخلفية بالغلط، أو على علامة الإغلاق، أو ضغطت Esc، بيظهر تأكيد بدل ما النموذج يقفل ويضيّع اللي كتبته.",
+          "«تأكيد» بيقفل النموذج ويضيّع اللي مكتوب، و«إلغاء» بيرجّعك للنموذج زي ما هو.",
+        ],
+        effects: [
+          "البيانات المكتوبة ما بتضيعش بضغطة غلط على الخلفية.",
+          "النموذج اللي بيتفتح للتعديل وفيه بيانات قديمة ما بيسألش إلا لو غيّرت فيه حاجة — يعني مش هيسأل على كل فتح وقفل.",
+          "النموذج الفاضي، أو اللي ما اتغيرش فيه حاجة، بيقفل فورًا من غير أي سؤال.",
+        ],
+        note: "الحفظ نفسه مش محتاج أي تأكيد زيادة: التأكيد ده للإغلاق اللي هيضيّع الشغل، مش للحفظ.",
+      },
+      {
         id: "one-action",
         category: "الإدارة",
         title: "قاعدة الخطوة الواحدة",
@@ -3352,6 +3370,24 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Kept as it is: customers, suppliers, investors, employees, products, treasuries, warehouses, chart of accounts, users and permissions, and the company itself.",
         ],
         note: "Only the general manager can reset. A reset does not delete the company: deleting it afterwards is refused while master data exists, because that master data is meant to survive.",
+      },
+      {
+        id: "closing-a-form-with-data",
+        category: "Administration",
+        title: "Closing a form that has data — it asks first",
+        summary: "In any form in the system (invoice, contract, employee, voucher, machine…) that holds typed data which has not been saved, a click on the backdrop, the close button or the Esc key asks before it closes: «فيه بيانات مكتوبة — تقفل النموذج؟».",
+        screens: ["Every screen with a form: sales, purchases, contracts, treasury, employees, machines, workshop"],
+        steps: [
+          "Type what you need in the form.",
+          "If you hit the backdrop by mistake, or the close button, or press Esc, a confirmation appears instead of the form closing and losing what you typed.",
+          "Confirm closes the form and discards it; cancel puts you back in the form exactly as it was.",
+        ],
+        effects: [
+          "Typed data is not lost to a stray click on the backdrop.",
+          "A form opened for an edit arrives with existing data and does not ask unless you change something — so it does not question every open and close.",
+          "An empty form, or one nothing was changed in, closes at once with no question.",
+        ],
+        note: "Saving itself needs no extra confirmation: this confirmation is for a close that would throw the work away, not for the save.",
       },
       {
         id: "one-action",

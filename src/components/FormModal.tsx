@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { useI18n } from "@/i18n/context";
+import { useConfirm } from "@/components/UIProvider";
 import { X } from "lucide-react";
 
 interface FormModalProps {
@@ -18,8 +19,58 @@ interface FormModalProps {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * Everything a person could have typed into this dialog, as one string.
+ *
+ * Only the fields that hold typed data count: a checkbox or a button is not
+ * something you lose, and a hidden field is not something you wrote. The snapshot
+ * is taken when the dialog opens, so a form that arrives prefilled for an edit
+ * does not warn until something is actually changed.
+ */
+function typedValues(root: HTMLElement | null): string {
+  if (!root) return "";
+  const fields = Array.from(
+    root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select"),
+  );
+  return fields
+    .filter((field) => {
+      const type = (field as HTMLInputElement).type ?? "";
+      if (field.tagName === "SELECT" || field.tagName === "TEXTAREA") return true;
+      return !["hidden", "checkbox", "radio", "button", "submit", "reset", "file"].includes(type);
+    })
+    .map((field, index) => `${index}:${field.name || field.id || ""}=${String(field.value ?? "").trim()}`)
+    .join("|");
+}
+
 export default function FormModal({ open, onClose, title, children, wide, xl, maxWidthClass }: FormModalProps) {
   const { t } = useI18n();
+  const confirmAction = useConfirm();
+  // What the dialog held the moment it opened. A backdrop click, the close
+  // button and Escape all closed the form outright and threw away whatever was
+  // typed — a whole invoice line, a contract, an employee — with no warning.
+  const openedWith = useRef<string | null>(null);
+
+  /**
+   * Closing is only free when nothing was written. With data in the form the
+   * person is asked first, and stays where they are unless they say yes.
+   */
+  const guardedClose = async () => {
+    const current = typedValues(dialogRef.current);
+    const untouched = openedWith.current === null || current === openedWith.current;
+    if (untouched) {
+      onClose();
+      return;
+    }
+    const discard = await confirmAction({
+      title: t("ui.closeWithoutSavingTitle"),
+      message: t("ui.closeWithoutSavingMessage"),
+    });
+    if (discard) onClose();
+  };
+  const guardedCloseRef = useRef(guardedClose);
+  useEffect(() => {
+    guardedCloseRef.current = guardedClose;
+  });
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -41,6 +92,7 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
     const frame = requestAnimationFrame(() => {
       const container = dialogRef.current;
       if (!container) return;
+      openedWith.current = typedValues(container);
       const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
         (el) => el.offsetParent !== null || el.getClientRects().length > 0,
       );
@@ -63,7 +115,7 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
 
       if (event.key === "Escape") {
         event.preventDefault();
-        onCloseRef.current();
+        void guardedCloseRef.current();
         return;
       }
 
@@ -115,7 +167,7 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs p-2 sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={() => { void guardedClose(); }}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -130,7 +182,7 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
           <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { void guardedClose(); }}
             aria-label={t("ui.close")}
             title={t("ui.close")}
             className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"

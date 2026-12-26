@@ -502,10 +502,14 @@ export default function MachinesPage() {
       <FormModal open={showForm} onClose={closeForm} title={editingMachine ? `${t("common.edit")} — ${editingMachine.serialNumber}` : t("machines.addMachine")} wide>
         <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">
+            {/* A real label tied to its field: it says which number is wanted,
+                it focuses the field when clicked, and a screen reader reads it
+                as the field's name instead of an unlabelled box. */}
+            <label htmlFor="machine-serial" className="block text-sm font-medium text-slate-700">
               {t("machines.serialNumber")} <span className="text-red-600">*</span>
             </label>
             <input
+              id="machine-serial"
               type="text"
               value={form.serialNumber}
               onChange={(e) => {

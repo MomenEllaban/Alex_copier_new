@@ -29,8 +29,9 @@ describe("the guides name the screen's own buttons and fields", () => {
     // guides shared one id, so the page help only ever showed one of them.
     // 106 with «حذف قيد» (2026-12-25), the one documented exception to the
     // no-deleting-entries rule, 107 with the cash-box account link, and 108 with
-    // the reversal-pair guide.
-    expect(covered.length).toBe(108);
+    // the reversal-pair guide, and 109 with «قفل النموذج وفيه بيانات» (2026-12-26),
+    // which names the entry screens it protects.
+    expect(covered.length).toBe(109);
     const missing = sections.filter((section) => !guideScreenLabels(section.screens)).map((section) => section.id);
     expect(missing.sort()).toEqual(
       ["common-errors", "delete-confirmation", "hr-dashboard", "numbers-style", "one-action", "screens-reference"].sort(),
