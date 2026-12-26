@@ -333,7 +333,8 @@
     "resultsCount": "Results",
     "total": "Total",
     "datePlaceholder": "dd/mm/yyyy",
-    "openCalendar": "Open the calendar"
+    "openCalendar": "Open the calendar",
+    "deleting": "Deleting..."
   },
   "pagination": {
     "showing": "Showing",
@@ -4594,7 +4595,12 @@
     "cancelReversesThisEntry": "The accrual entry being reversed is {p1}: the reversal is dated today and puts the accounts back where they were before the close.",
     "cancelNoEntryToReverse": "This sheet was never posted, so there is no accrual entry to reverse — cancelling only returns it to draft.",
     "cancelReturnsTheMoney": "Treasury: the {p1} that left in payout voucher {p2} comes back to the box through a reversal voucher, so the box returns to its balance before the payout.",
-    "cancelNoMoneyMoved": "Treasury: no money left the box for this sheet, so no treasury movement is created — cancelling only stops the entry."
+    "cancelNoMoneyMoved": "Treasury: no money left the box for this sheet, so no treasury movement is created — cancelling only stops the entry.",
+    "theAdvanceRecordIsRemoved": "The advance is removed from the employee's record for good.",
+    "itsPayoutVoucherIsReversed": "The payout voucher that paid {p1} gets a reversal voucher, and the money returns to the box.",
+    "itWasNeverPaidSoNoCashMoves": "This advance was never paid, so no money returns to the box.",
+    "itsInstalmentsGoWithIt": "The advance's instalment schedule goes with it, so it is deducted from no future payroll sheet.",
+    "exampleItWasRecordedForTheWrongEmployee": "Example: it was recorded on the wrong employee"
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -994,6 +994,10 @@ export default function ComprehensivePayrollPage() {
   } | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
+  // Deleting an advance reverses a payout, so it asks for a reason the same way
+  // a cancelled sheet does (T9).
+  const [advDelete, setAdvDelete] = useState<Advance | null>(null);
+  const [advDeleteBusy, setAdvDeleteBusy] = useState(false);
   // The refusal has to be readable inside the dialog. It used to go to a toast
   // only, and a toast under the open dialog is a message nobody sees: cancelling
   // a paid sheet looked like a button that does nothing (D53).
@@ -1294,25 +1298,30 @@ export default function ComprehensivePayrollPage() {
   };
 
   const handleDeleteAdvance = async (adv: Advance) => {
-    const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || t("ui.employee");
-    const ok = await confirmAction({
-      title: t("ui.deleteTheAdvance"),
-      message: adv.disbursedAt
-        ? t("ui.areYouSureYouWant", { p1: formatNumberAr(adv.amount), p2: empName })
-        : t("ui.areYouSureYouWant_2", { p1: empName }),
-      confirmLabel: t("ui.delete"),
-    });
-    if (!ok) return;
+    setAdvDelete(adv);
+  };
+
+  const handleAdvanceDelete = async (reason: string) => {
+    const adv = advDelete;
+    if (!adv) return;
+    setAdvDeleteBusy(true);
     try {
-      const res = await fetch(`/api/hr/advances?id=${encodeURIComponent(adv.id)}`, { method: "DELETE" });
+      const res = await fetch(`/api/hr/advances?id=${encodeURIComponent(adv.id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || t("ui.failedToDeleteTheAdvance"));
       toastSuccess(t("ui.theAdvanceWasDeletedAnd"));
+      setAdvDelete(null);
       if (selectedAdvanceDetails?.id === adv.id) setSelectedAdvanceDetails(null);
       notifyDataChanged(["hr", "treasury"]);
       fetchAdvances();
     } catch (err) {
       toastError(errorMessage(err, t("ui.anErrorOccurredWhileDeleting")));
+    } finally {
+      setAdvDeleteBusy(false);
     }
   };
 
@@ -4236,6 +4245,24 @@ export default function ComprehensivePayrollPage() {
           </div>
         </div>
       </FormModal>
+      <GuardedDeleteDialog
+        open={Boolean(advDelete)}
+        title={t("ui.deleteTheAdvance")}
+        subject={advDelete ? (advDelete.Employee?.fullNameAr || advDelete.Employee?.fullName || t("ui.employee")) : undefined}
+        consequences={[
+          t("ui.theAdvanceRecordIsRemoved"),
+          (advDelete?.disbursedAt ?? null)
+            ? t("ui.itsPayoutVoucherIsReversed", { p1: formatNumberAr(advDelete?.amount ?? 0) })
+            : t("ui.itWasNeverPaidSoNoCashMoves"),
+          t("ui.itsInstalmentsGoWithIt"),
+        ]}
+        confirmLabel={t("ui.delete")}
+        busyLabel={t("common.deleting")}
+        placeholder={t("ui.exampleItWasRecordedForTheWrongEmployee")}
+        busy={advDeleteBusy}
+        onCancel={() => setAdvDelete(null)}
+        onConfirm={(reason) => void handleAdvanceDelete(reason)}
+      />
       <GuardedDeleteDialog
         open={Boolean(rowDelete)}
         title={rowDelete?.kind === "penalty" ? t("ui.deleteThePenaltyPermanently") : t("ui.deleteTheBonusPermanently")}

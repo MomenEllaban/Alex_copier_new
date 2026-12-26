@@ -775,7 +775,7 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
       mocks.tx.employeeAdvanceSchedule.deleteMany.mockResolvedValue({ count: 0 });
       mocks.tx.employeeAdvance.delete.mockResolvedValue({ id: "adv-del-1" });
 
-      const res = await deleteAdvance("adv-del-1", ACTOR);
+      const res = await deleteAdvance("adv-del-1", ACTOR, "اتسجلت على الموظف الغلط");
 
       expect(res).toEqual({ ok: true, id: "adv-del-1" });
       expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
@@ -791,7 +791,7 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
         payrollItemId: "pi-1",
       });
 
-      await expect(deleteAdvance("adv-locked", ACTOR)).rejects.toThrow(
+      await expect(deleteAdvance("adv-locked", ACTOR, "اتسجلت على الموظف الغلط")).rejects.toThrow(
         "لا يمكن حذف سلفة تم خصمها في كشف الرواتب",
       );
     });

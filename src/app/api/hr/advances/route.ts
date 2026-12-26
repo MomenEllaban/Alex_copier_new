@@ -322,7 +322,20 @@ async function DELETE__raw(request: Request) {
     );
     if ("response" in scoped) return scoped.response;
 
-    const result = await deleteAdvance(id, actor.id);
+    const body = await request.json().catch(() => ({} as { reason?: string }));
+    const reason = String((body as { reason?: string })?.reason ?? "").trim();
+    if (reason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف السلفة الأول (٣ حروف على الأقل) — السبب بيتكتب على القيد العكسي وفي سجل التغييرات.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
+
+    const result = await deleteAdvance(id, actor.id, reason);
     return NextResponse.json(result);
   } catch (error) {
     console.error("DELETE /api/hr/advances error:", error);

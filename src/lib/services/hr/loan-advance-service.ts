@@ -10,7 +10,7 @@
  * - Safe cancellation with full Treasury reversal
  */
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import { getCompanyHrSettings } from "./hr-settings-service";
 import { addMonths } from "date-fns";
 import { assertOrOverride, withOverrideNote } from "./rule-warning";
@@ -805,7 +805,14 @@ export async function updateAdvance(
   );
 }
 
-export async function deleteAdvance(advanceId: string, actorId: string) {
+export async function deleteAdvance(advanceId: string, actorId: string, reason?: string) {
+  // Deleting an advance takes a payout voucher and its journal entry out of the
+  // books, so it leaves a reversal behind. The accountant has to say why, and
+  // that sentence is what the reversal and the change log carry (T9).
+  const cleanReason = String(reason ?? "").trim();
+  if (cleanReason.length < 3) {
+    throw new Error("لازم تكتب سبب حذف السلفة (٣ حروف على الأقل) — السبب بيتكتب على القيد العكسي وفي سجل التغييرات.");
+  }
   return auditTransaction(
     async (tx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
@@ -832,13 +839,21 @@ export async function deleteAdvance(advanceId: string, actorId: string) {
       );
       await (tx as unknown as { employeeAdvanceSchedule: { deleteMany: (args: unknown) => Promise<unknown> } }).employeeAdvanceSchedule.deleteMany({ where: { advanceId } }); // deleteAdvance schedule cleanup
       for (const payout of activePayouts) {
-        await reverseTreasuryTransaction(tx, payout.id, actorId, "حذف سلفة موظف");
+        await reverseTreasuryTransaction(tx, payout.id, actorId, `حذف سلفة موظف — ${cleanReason}`);
       }
 
       await tx.treasuryTransaction.deleteMany({ where: { advanceId, status: { not: "POSTED" } } });
       // The advance's ledger entry goes with the advance.
       await deleteEmployeeAdvanceJournal(tx, advanceId);
       await tx.employeeAdvance.delete({ where: { id: advanceId } });
+      claimAudit("EmployeeAdvance");
+      await recordAudit(tx, {
+        entity: "EmployeeAdvance",
+        entityId: advanceId,
+        action: "DELETE",
+        before: advance,
+        after: { reason: cleanReason },
+      });
       return { ok: true, id: advanceId };
     },
     { timeout: 20000 },
