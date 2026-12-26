@@ -3813,6 +3813,8 @@
     "p1P2EgpP3": "{p1}: {p2} EGP — {p3}",
     "theCustomerSBalanceIn": "The customer's balance in company «{p1}»",
     "theCustomerSTotalBalance": "The customer's total balance across all companies",
+    "differenceWithDocuments": "Difference between the balance and his documents: {p1} EGP",
+    "differenceWithDocumentsHint": "The customer's recorded balance does not equal his invoices, payments and returns added up. The difference shows as its own line on his statement and is not folded into the balance.",
     "statement": "Statement",
     "totalDebt_2": "Total debt:",
     "chooseTheCompany_3": "Choose the company",

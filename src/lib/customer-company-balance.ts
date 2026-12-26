@@ -32,6 +32,19 @@ export interface CompanyBalance {
 export interface CustomerCompanyBalances {
   byCompany: CompanyBalance[];
   unallocated: number;
+  /**
+   * What the movements alone add up to, before the card figure is folded in.
+   *
+   * The fold below makes the parts add up to the stored card, which is right for
+   * a screen that must show the card's number — and it also hides the very
+   * difference the audit asked about. This is that sum, untouched, so a caller
+   * can compare it with the card and say which one it is showing.
+   */
+  movementTotal: number;
+  /** How many movements the customer has. Zero means the card IS the balance. */
+  movementCount: number;
+  /** How many movement rows (not companies) the customer has. */
+  movementRowCount: number;
 }
 
 function round2(n: number): number {
@@ -85,8 +98,14 @@ export async function buildCustomerCompanyBalances(
   ]);
 
   const nets = new Map<string, Map<string, number>>();
+  // One entry per document, not per company: the statement decides whether a
+  // customer has movements at all by counting rows, and a customer whose
+  // movements net to zero still has movements.
+  const rowCounts = new Map<string, number>();
   const add = (customerId: string | null, companyId: string | null, amount: number) => {
-    if (!customerId || amount === 0) return;
+    if (!customerId) return;
+    rowCounts.set(customerId, (rowCounts.get(customerId) ?? 0) + 1);
+    if (amount === 0) return;
     const key = companyId ?? "__unassigned__";
     const perCustomer = nets.get(customerId) ?? new Map<string, number>();
     perCustomer.set(key, (perCustomer.get(key) ?? 0) + amount);
@@ -137,7 +156,7 @@ export async function buildCustomerCompanyBalances(
         unallocated = 0;
       }
     }
-    result.set(customer.id, { byCompany, unallocated });
+    result.set(customer.id, { byCompany, unallocated, movementTotal, movementCount: perCustomer.size, movementRowCount: rowCounts.get(customer.id) ?? 0 });
   }
   return result;
 }

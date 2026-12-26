@@ -3813,6 +3813,8 @@
     "p1P2EgpP3": "{p1}: {p2} ج.م — {p3}",
     "theCustomerSBalanceIn": "رصيد العميل في شركة «{p1}»",
     "theCustomerSTotalBalance": "إجمالي رصيد العميل في كل الشركات",
+    "differenceWithDocuments": "فرق بين الرصيد ومستنداته: {p1} ج.م",
+    "differenceWithDocumentsHint": "الرصيد المسجّل للعميل لا يساوي مجموع فواتيره ومدفوعاته ومرتجعاته. الفرق يظهر في كشف حسابه كسطر منفصل، ولا يُضاف إلى الرصيد تلقائيًا.",
     "statement": "كشف حساب",
     "totalDebt_2": "الدين الكلي:",
     "chooseTheCompany_3": "اختر الشركة",

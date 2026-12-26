@@ -97,6 +97,9 @@ interface Customer {
   isActive: boolean;
   totalDebt: number;
   remainingDebt: number;
+  /** What his documents add up to, and the gap with the recorded balance. */
+  balanceMovements?: number;
+  balanceDifference?: number;
   lastPaymentDate: string | null;
   engineerId?: string | null;
   engineer?: { id: string; name: string } | null;
@@ -1537,8 +1540,10 @@ export default function CustomersPage() {
                         // not the customer's total across companies he is in.
                         const scoped = Boolean(companyTab) && companyTab !== NO_COMPANY_TAB && companyTab !== UNALLOCATED_TAB;
                         const balance = scoped ? balanceForCompanyTab(customer, companyTab) : safeNum(customer.remainingDebt);
-                        if (balance === 0) return "—";
+                        const gap = scoped ? 0 : safeNum(customer.balanceDifference);
+                        if (balance === 0 && gap === 0) return "—";
                         return (
+                          <>
                           <span
                             className={`inline-flex items-center gap-1.5 ${balance > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}
                             title={scoped ? t("ui.theCustomerSBalanceIn", { p1: companyName(companyTab) }) : t("ui.theCustomerSTotalBalance")}
@@ -1552,6 +1557,12 @@ export default function CustomersPage() {
                               </>
                             )}
                           </span>
+                          {gap !== 0 && (
+                            <span className="mt-1 block text-[11px] font-medium text-amber-700" title={t("ui.differenceWithDocumentsHint")}>
+                              {t("ui.differenceWithDocuments", { p1: formatNumberAr(Math.abs(gap)) })}
+                            </span>
+                          )}
+                          </>
                         );
                       })()}
                     </td>

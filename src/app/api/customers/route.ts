@@ -11,6 +11,7 @@ import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { canViewCompanyReport, companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
+import { loadCustomerBalances, type CustomerBalance } from "@/lib/customer-balance";
 import { balanceInCompany } from "@/lib/customer-scope-money";
 import { customerCompanyTabWhere, noCompanyTabWhere } from "@/lib/customer-company-tabs";
 
@@ -416,8 +417,31 @@ async function GET__raw(request?: Request) {
         })),
       }));
 
+      // One reader for the balance. `remainingDebt` above is the stored column —
+      // the figure the receipt journal already splits to 1100 and 2102 — so the
+      // row shows what the books carry, and the reader adds what his documents
+      // add up to (`balanceMovements`) and the gap between the two
+      // (`balanceDifference`). A drifted customer is then visible on his row
+      // instead of only inside his statement. On a company-scoped reader the
+      // row's figure is his own company's ledger row, which is a different
+      // question, so it is left alone.
+      const balanceIds = canViewDebts && !scopeCompanyId
+        ? rowsWithNames.map((row) => String((row as unknown as { id: string }).id))
+        : [];
+      const balances = balanceIds.length ? await loadCustomerBalances(balanceIds) : new Map<string, CustomerBalance>();
+      const rowsWithBalances = rowsWithNames.map((row) => {
+        const balance = balances.get(String((row as unknown as { id: string }).id));
+        if (!balance) return row as Record<string, unknown>;
+        return {
+          ...(row as Record<string, unknown>),
+          remainingDebt: balance.balance,
+          balanceMovements: balance.movements,
+          balanceDifference: balance.difference,
+        };
+      });
+
       return NextResponse.json({
-        items: rowsWithNames,
+        items: rowsWithBalances,
         total,
         page,
         pageSize,

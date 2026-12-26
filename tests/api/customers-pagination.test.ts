@@ -4,13 +4,29 @@ const db = vi.hoisted(() => ({
   customer: { findMany: vi.fn(), count: vi.fn(), aggregate: vi.fn() },
   customerLedger: { groupBy: vi.fn() },
   company: { findMany: vi.fn() },
+  // The row's balance is read through `loadCustomerBalances`, which reads the
+  // documents behind it. A customer with no movements is the ordinary case.
+  salesOrder: { findMany: vi.fn() },
+  customerPayment: { findMany: vi.fn() },
+  returnTransaction: { findMany: vi.fn() },
+  settlement: { findMany: vi.fn() },
+  treasuryTransaction: { findMany: vi.fn() },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
   requireAction: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { customer: db.customer, customerLedger: db.customerLedger, company: db.company },
+  prisma: {
+    customer: db.customer,
+    customerLedger: db.customerLedger,
+    company: db.company,
+    salesOrder: db.salesOrder,
+    customerPayment: db.customerPayment,
+    returnTransaction: db.returnTransaction,
+    settlement: db.settlement,
+    treasuryTransaction: db.treasuryTransaction,
+  },
 }));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: db.requireAuth,
@@ -48,6 +64,11 @@ describe("customers list — server-side paging", () => {
     db.customer.aggregate.mockResolvedValue({ _sum: { remainingDebt: -150 }, _count: { _all: 7 } });
     db.customerLedger.groupBy.mockResolvedValue([{ companyId: "co1", _count: { _all: 12 } }]);
     db.company.findMany.mockResolvedValue([{ id: "co1" }]);
+    db.salesOrder.findMany.mockResolvedValue([]);
+    db.customerPayment.findMany.mockResolvedValue([]);
+    db.returnTransaction.findMany.mockResolvedValue([]);
+    db.settlement.findMany.mockResolvedValue([]);
+    db.treasuryTransaction.findMany.mockResolvedValue([]);
   });
 
   it("returns one page with the totals, the card sums and the tab counts", async () => {
