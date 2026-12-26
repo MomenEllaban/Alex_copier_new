@@ -32,9 +32,11 @@ describe("customers scoping", () => {
     mocks.requireAuth.mockResolvedValue({ id: "gm_1", role: "GENERAL_MANAGER" });
     const res = await listCustomers();
     expect(res.status).toBe(200);
-    expect(mocks.prisma.customer.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: undefined }),
-    );
+    // The list always carries the system-row exclusion, so the scope lives
+    // inside an AND: a manager has no engineer clause of his own.
+    const where = mocks.prisma.customer.findMany.mock.calls[0]?.[0]?.where as { AND?: unknown[] } | undefined;
+    expect(where?.AND).toBeDefined();
+    expect(JSON.stringify(where)).not.toContain("engineerId");
     expect(mocks.prisma.engineer.findUnique).not.toHaveBeenCalled();
   });
 
@@ -43,9 +45,8 @@ describe("customers scoping", () => {
     mocks.prisma.engineer.findUnique.mockResolvedValue({ id: "my_eng" });
     const res = await listCustomers();
     expect(res.status).toBe(200);
-    expect(mocks.prisma.customer.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { engineerId: "my_eng" } }),
-    );
+    const where = mocks.prisma.customer.findMany.mock.calls[0]?.[0]?.where;
+    expect(JSON.stringify(where)).toContain('"engineerId":"my_eng"');
   });
 
   it("returns nothing when the engineer account is not linked", async () => {
@@ -53,9 +54,8 @@ describe("customers scoping", () => {
     mocks.prisma.engineer.findUnique.mockResolvedValue(null);
     const res = await listCustomers();
     expect(res.status).toBe(200);
-    expect(mocks.prisma.customer.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { engineerId: "__none__" } }),
-    );
+    const where = mocks.prisma.customer.findMany.mock.calls[0]?.[0]?.where;
+    expect(JSON.stringify(where)).toContain('"engineerId":"__none__"');
   });
 
   it("returns 401 when unauthenticated", async () => {

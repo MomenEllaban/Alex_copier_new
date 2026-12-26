@@ -102,6 +102,14 @@ async function GET__raw(request?: Request) {
     // The tab parameter is still accepted so an old link does not break, but the
     // list is never split by company any more.
     const companyTab = "";
+    /**
+     * The row the system owns — the cash-sale customer CASH-000 — is not a
+     * customer an accountant manages: it carries no company and no balance, so
+     * the list showed a phantom row reading 0 ج.م and its counters counted it.
+     * It stays in the database (a cash sale still posts to it) and the pickers
+     * still offer it; the list and its counters leave it out.
+     */
+    const NOT_SYSTEM_CUSTOMER = { NOT: { OR: [{ code: "CASH-000" }, { id: "cash-system-customer" }] } };
     const wantsLightShape = params.get("fields") === "id,name";
     if (wantsLightShape) {
       const q = (params.get("q") ?? "").trim();
@@ -182,6 +190,8 @@ async function GET__raw(request?: Request) {
       // another one, whatever the tab or the search says.
       const scopeClauses: Record<string, unknown>[] = [];
       if (where) scopeClauses.push(where);
+      // A system row is never a row of this list, and never a count in its tabs.
+      scopeClauses.push(NOT_SYSTEM_CUSTOMER);
       if (typeFilter) scopeClauses.push({ customerType: typeFilter });
       // The archived switch: 0 = the living rows (the screen's default), 1 = the
       // archived ones, all = both. A row that was archived used to leave every
@@ -422,12 +432,13 @@ async function GET__raw(request?: Request) {
     }
 
     const archivedOnly = (params.get("archived") ?? "").trim();
-    const plainWhere =
-      archivedOnly === "1"
-        ? { ...(where ?? {}), isActive: false }
-        : archivedOnly === "0"
-          ? { ...(where ?? {}), isActive: true }
-          : where;
+    const plainWhere = {
+      AND: [
+        ...(where ? [where] : []),
+        ...(archivedOnly === "1" ? [{ isActive: false }] : archivedOnly === "0" ? [{ isActive: true }] : []),
+        NOT_SYSTEM_CUSTOMER,
+      ],
+    };
     const customers = await prisma.customer.findMany({
       where: plainWhere,
       include: {

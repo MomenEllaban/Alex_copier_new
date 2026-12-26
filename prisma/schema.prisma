@@ -543,6 +543,9 @@ model Supplier {
   returns              ReturnTransaction[]
   payments             SupplierPayment[]
   treasuryTransactions TreasuryTransaction[]
+
+  // قائمة الموردين بتفلتر بالشركة، ومفيش أي فهرس على الجدول قبل كده.
+  @@index([companyId])
 }
 
 model SupplierPayment {
@@ -1279,7 +1282,9 @@ model SalesOrder {
   installments  Installment[]
   returns       ReturnTransaction[]
     @@unique([companyId, clientRequestId])
-
+  // قائمة الفواتير بتفلتر بالشركة وبمدى التاريخ وبتترتب على التاريخ:
+  // الفهرس المركب ده بيخدم التلاتة في نفس الوقت.
+  @@index([companyId, orderDate])
 }
 
 /// An item the customer handed over in a trade-in invoice.
@@ -1625,6 +1630,12 @@ model JournalEntryItem {
 
   journalEntry JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
   account      Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  // كل رصيد حساب وكل ميزان مراجعة بيقرأ من الجدول ده: groupBy على accountId.
+  // من غير الفهرس ده كانت كل قراءة مسح كامل للجدول، والجدول بيكبر مع كل قيد.
+  @@index([accountId])
+  // حذف قيد بيمسح سطوره، وده بيقرأ بالـ journalEntryId.
+  @@index([journalEntryId])
 }
 
 model Settlement {
