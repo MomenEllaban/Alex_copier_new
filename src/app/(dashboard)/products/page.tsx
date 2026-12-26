@@ -123,6 +123,15 @@ export default function ProductsPage() {
   const [error, setError] = useState("");
   const [viewProduct, setViewProduct] = useState<Product | null>(null);
   const [page, setPage] = useState(1);
+  /**
+   * What the server says about the filtered set. The three rules this screen
+   * follows: the cards count the filtered set, so they add up to the rows under
+   * them; the archived chip counts this company's archived rows whatever the text
+   * filter says; the duplicate-name check sees the whole catalogue.
+   */
+  const [meta, setMeta] = useState({ total: 0, machines: 0, spareParts: 0, stockQty: 0, archivedCount: 0 });
+  /** Every name in the catalogue, for the duplicate check only. */
+  const [allNames, setAllNames] = useState<Array<{ id: string; name: string; companyId: string | null; isActive: boolean }>>([]);
   // The order the whole catalogue is read in; alphabetical to start with.
   const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "name", dir: "asc" });
   const PAGE_SIZE = 25;
@@ -130,13 +139,26 @@ export default function ProductsPage() {
   const fetchData = async () => {
     try {
       // ?all=true — admins manage inactive products here too.
-      const [pRes, cRes, inventoryRes] = await Promise.all([
-        fetch(`/api/products?all=true&sort=${encodeURIComponent(sort.field)}&dir=${sort.dir}`, { cache: "no-store" }),
+      const listParams = new URLSearchParams({
+        page: String(page),
+        pageSize: String(PAGE_SIZE),
+        sort: sort.field,
+        dir: sort.dir,
+      });
+      if (search.trim()) listParams.set("q", search.trim());
+      if (typeFilter) listParams.set("type", typeFilter);
+      if (companyFilter) listParams.set("filterCompanyId", companyFilter);
+      if (activeFilter) listParams.set("active", activeFilter);
+      const [pRes, cRes, inventoryRes, namesRes] = await Promise.all([
+        fetch(`/api/products?${listParams.toString()}`, { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         // includeArchived: the list shows archived products too, and their stock is
         // the whole point of the archived view — reading only living products left
         // the archived rows reading 0 while the report said 10 / 5 / 5 / 5.
         fetch("/api/inventory?catalog=true&includeArchived=true", { cache: "no-store" }),
+        // Names only, for the duplicate check: a name that exists in a filter you
+        // cannot see is still a duplicate.
+        fetch("/api/products?names=1", { cache: "no-store" }),
       ]);
       if (!pRes.ok) {
         // A 500 still parses as JSON: check the response or a broken
@@ -145,8 +167,28 @@ export default function ProductsPage() {
         setLoadError(apiErrorMessage(failure, t));
         return;
       }
-      const [pData, cData, inventoryData] = await Promise.all([pRes.json(), cRes.json(), inventoryRes.json()]);
-      setProducts(Array.isArray(pData) ? pData : []);
+      const [pData, cData, inventoryData, namesData] = await Promise.all([
+        pRes.json(),
+        cRes.json(),
+        inventoryRes.json(),
+        namesRes.json(),
+      ]);
+      // The page the server returned, and the numbers that describe the whole
+      // filtered set behind it.
+      const pageOfProducts = pData as {
+        items?: unknown[];
+        stats?: { total?: number; machines?: number; spareParts?: number; stockQty?: number };
+        archivedCount?: number;
+      } | null;
+      setProducts(Array.isArray(pageOfProducts?.items) ? (pageOfProducts.items as typeof products) : []);
+      setMeta({
+        total: pageOfProducts?.stats?.total ?? 0,
+        machines: pageOfProducts?.stats?.machines ?? 0,
+        spareParts: pageOfProducts?.stats?.spareParts ?? 0,
+        stockQty: pageOfProducts?.stats?.stockQty ?? 0,
+        archivedCount: pageOfProducts?.archivedCount ?? 0,
+      });
+      setAllNames(Array.isArray(namesData) ? namesData : []);
       setCompanies(Array.isArray(cData) ? cData : []);
       const stockMap: Record<string, number> = {};
       const detailMap: Record<string, Array<{ warehouseName: string; isMain: boolean; companyName: string; quantity: number }>> = {};
@@ -176,59 +218,33 @@ export default function ProductsPage() {
 
   useEffect(() => {
     void fetchData();
-    // A new order is a new request: the catalogue is ordered on the server.
+    // A new order, a new filter or a new page is a new request: the list is
+    // filtered, ordered and paged on the server now.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort.field, sort.dir]);
+  }, [sort.field, sort.dir, page, search, typeFilter, companyFilter, activeFilter]);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["products", "inventory", "sales", "purchases", "returns", "warehouses"]);
 
   useAutoAddForm(() => setShowForm(true));
 
-  const filtered = useMemo(() => {
-    const seen = new Set<string>();
-    return products
-      .filter((p) => {
-        if (seen.has(p.id)) return false;
-        seen.add(p.id);
-        return true;
-      })
-      .filter(
-        (p) =>
-          (matchesQuery(p.name, search) ||
-            matchesQuery(p.sku, search) ||
-            matchesQuery(p.egsCode, search)) &&
-          (!typeFilter || p.productType === typeFilter) &&
-          (!companyFilter || p.companyId === companyFilter) &&
-          (!activeFilter || String(p.isActive) === activeFilter)
-      );
-  }, [products, search, typeFilter, companyFilter, activeFilter]);
-  const hasDuplicateName = hasProductNameConflict(products, {
+  // The rows on screen are the page the server returned. Filtering, counting and
+  // paging happen in the query, so there is nothing to re-filter here.
+  const filtered = products;
+  const hasDuplicateName = hasProductNameConflict(allNames as never, {
     name: form.name,
     companyId: form.companyId,
     editingId,
   });
   const hasActiveFilters = typeFilter !== "" || companyFilter !== "" || activeFilter !== "" || search !== "";
-  // How many of this company's products are archived: the chip only appears
-  // when there is something to find.
-  const archivedCount = products.filter((p) => p.isActive === false).length;
+  // The archived chip counts this company's archived rows whatever the text
+  // filter says: its job is to tell you there is something to go back to.
+  const archivedCount = meta.archivedCount;
 
-  const stats = useMemo(() => {
-    // The cards sit above the table, so they describe what the table is showing.
-    // Reading the unfiltered list made every filter look like it had done nothing.
-    const inView = new Set(filtered.map((p) => p.id));
-    return {
-      total: filtered.length,
-      machines: filtered.filter((p) => p.productType === "MACHINE").length,
-      spareParts: filtered.filter((p) => p.productType === "SPARE_PART").length,
-      stockQty: Object.entries(inventoryByProduct).reduce(
-        (sum, [id, qty]) => (inView.has(id) ? sum + (qty || 0) : sum),
-        0
-      ),
-    };
-  }, [filtered, inventoryByProduct]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  // The cards describe the filtered set, from the server, so they add up to the
+  // rows under them and not to the 25 on screen.
+  const stats = meta;
+  const totalPages = Math.max(1, Math.ceil(meta.total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = products;
 
   // Column order and labels mirror PRODUCT_COLUMNS in import-schemas so that a
   // file exported from one company can be edited and imported straight back
@@ -238,14 +254,35 @@ export default function ProductsPage() {
   // One payload feeds the workbook, the print button and the importer: the
   // columns come from the shared registry, so the file the page writes is the
   // file the page can read back.
-  const exportPayload = () =>
-    buildExportPayload(
+  /**
+   * The file is the whole filtered set, read from the same query the table uses —
+   * one page at a time until the server says there is no more. It used to write
+   * the 25 rows the browser held.
+   */
+  const exportPayload = async () => {
+    const all: Product[] = [];
+    const size = 200;
+    for (let index = 0; index < 200; index += 1) {
+      const params = new URLSearchParams({ page: String(index + 1), pageSize: String(size), sort: sort.field, dir: sort.dir });
+      if (search.trim()) params.set("q", search.trim());
+      if (typeFilter) params.set("type", typeFilter);
+      if (companyFilter) params.set("filterCompanyId", companyFilter);
+      if (activeFilter) params.set("active", activeFilter);
+      const res = await fetch(`/api/products?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok) break;
+      const body = (await res.json()) as { items?: Product[]; stats?: { total?: number } } | null;
+      if (!Array.isArray(body?.items)) break;
+      all.push(...body.items);
+      if (all.length >= (body.stats?.total ?? 0) || body.items.length === 0) break;
+    }
+    return buildExportPayload(
       "products",
-      filtered.map((p) => ({ ...p, __stock: inventoryByProduct[p.id] ?? 0 })),
+      all.map((p) => ({ ...p, __stock: inventoryByProduct[p.id] ?? 0 })),
       locale === "en" ? "en" : "ar",
       { machine: t("products.machine"), sparePart: t("products.sparePart") },
       "products",
     );
+  };
 
   const openCreate = () => {
     setForm({ ...emptyForm, pricingTiers: { ...emptyPricingTiers } });
@@ -473,6 +510,9 @@ export default function ProductsPage() {
         )}
       </div>
 
+      {/* What each number counts, on the screen where it is read. */}
+      <p className="text-xs leading-relaxed text-slate-500">{t("ui.whatTheProductCardsCount")}</p>
+
       <StatsCards
         section="stock"
         columns={4}
@@ -650,7 +690,7 @@ export default function ProductsPage() {
           <div className="w-full md:w-80 md:flex-none">
             <SearchInput value={search} onChange={setSearch} placeholder={`${t("common.search")} ${t("products.title")}`} />
             {/* A filtered list has to say how much it found. */}
-            <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: filtered.length })}</span>
+            <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: meta.total })}</span>
           </div>
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={[{ value: "SPARE_PART", label: t("products.sparePart") }, { value: "MACHINE", label: t("products.machine") }]} allLabel={`${t("products.type")} — ${t("common.all")}`} className="md:w-44" />
           {/* «غير نشط» read as a state, not as a place to find what the list hid:
@@ -669,7 +709,7 @@ export default function ProductsPage() {
           )}
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setTypeFilter(""); setCompanyFilter(""); setActiveFilter(""); }} className="text-sm text-slate-500 underline transition hover:text-slate-700">{t("common.resetFilters")}</button>)}
           <TablePrintButton page="products" title={t("products.title")} filename="products" getRows={exportPayload} />
-          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" getExport={exportPayload} disabled={filtered.length === 0} />
+          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" getExport={exportPayload} disabled={meta.total === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
             </button>
@@ -746,7 +786,7 @@ export default function ProductsPage() {
             </tbody>
           </table>
         </div>
-        <div className="border-t border-slate-200 bg-slate-50/60 p-3"><Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} /></div>
+        <div className="border-t border-slate-200 bg-slate-50/60 p-3"><Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={meta.total} pageSize={PAGE_SIZE} /></div>
       </div>
 
       <ImportDialog
