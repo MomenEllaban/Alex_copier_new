@@ -18,6 +18,7 @@ import { syncPurchaseJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { previewInRollback } from "@/lib/preview";
+import { getTreasuryPartyBalance } from "@/lib/treasury-party-balance";
 import { formatNumberAr } from "@/lib/format-number";
 import type { PrismaTx } from "@/lib/treasury";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
@@ -69,6 +70,13 @@ function buildImpact(result: {
   order: { orderNumber?: string | null; total?: number | null; paidAmount?: number | null; id?: string; supplier?: { name?: string } | null } | null;
   before: PurchaseImpactSnapshot;
   after: PurchaseImpactSnapshot;
+  /**
+   * What we owe the supplier, read from the statement rather than from
+   * `SupplierLedger.balance` (which is only his opening figure). The order is
+   * what changes it, so the window has to show it: an order that only moved
+   * stock and cash looked like it had left the supplier untouched.
+   */
+  supplier?: { name: string; before: number } | null;
 }): ImpactPreview {
   const round = (value: number) => Math.round(Number(value ?? 0) * 100) / 100;
   const order = result.order ?? {};
@@ -88,6 +96,16 @@ function buildImpact(result: {
       label: `مخزون ${beforeRow.name}`,
       before: round(beforeRow.quantity),
       after: round(afterRow.quantity),
+    });
+  }
+  // What the supplier is owed, and what he will be owed: a credit order adds its
+  // unpaid part to the payable, a cash one leaves it where it was.
+  if (result.supplier) {
+    const owedAfter = round(result.supplier.before + Math.max(0, total - paid));
+    effects.push({
+      label: `مستحق للمورد ${result.supplier.name}`,
+      before: round(result.supplier.before),
+      after: owedAfter,
     });
   }
   const warnings: string[] = [];
@@ -552,11 +570,32 @@ async function POST__raw(request: Request) {
             paymentTreasuryId: payment.paidAmount > 0 ? paymentTreasuryId : null,
             items: (normalizedItems ?? []).map((item) => ({ productId: item.productId, warehouseId: item.warehouseId ?? null })),
           };
+          const supplierId = typeof data.supplierId === "string" ? data.supplierId : "";
+          const supplierBefore = supplierId
+            ? await getTreasuryPartyBalance({ companyId: data.companyId, partyType: "SUPPLIER", partyId: supplierId })
+            : null;
+          const supplierName =
+            supplierBefore?.partyName ||
+            (supplierId
+              ? (await prisma.supplier.findUnique({ where: { id: supplierId }, select: { name: true } }))?.name ?? ""
+              : "");
           const impact = await previewInRollback(async (tx) => {
             const before = await snapshot(tx, snapshotArgs);
             const order = await runCreate(tx);
             const after = await snapshot(tx, snapshotArgs);
-            return { order, before, after };
+            return {
+              order,
+              before,
+              after,
+              // `primaryAmount` is what the supplier is owed (PAYABLE) in the
+              // statement's own terms, not the opening figure on his ledger row.
+              supplier: supplierId
+                ? {
+                    name: supplierName,
+                    before: supplierBefore?.standing === "PAYABLE" ? Number(supplierBefore.primaryAmount ?? 0) : 0,
+                  }
+                : null,
+            };
           });
           return NextResponse.json(buildImpact(impact));
         }
