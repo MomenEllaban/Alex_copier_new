@@ -176,6 +176,12 @@ async function PUT__raw(
         employmentType: body.employmentType ?? existing.employmentType,
         status: body.status ?? existing.status,
         baseSalary: newBaseSalary,
+        ...(body.insuranceApplicable === undefined
+          ? {}
+          : { insuranceApplicable: body.insuranceApplicable === true || body.insuranceApplicable === "true" }),
+        ...(body.taxApplicable === undefined
+          ? {}
+          : { taxApplicable: body.taxApplicable === true || body.taxApplicable === "true" }),
         jobTitleId: nullable(body.jobTitleId, existing.jobTitleId),
         shiftId: nullable(body.shiftId, existing.shiftId),
         userId: nullable(body.userId, existing.userId),

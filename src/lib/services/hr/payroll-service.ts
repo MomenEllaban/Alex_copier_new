@@ -429,10 +429,14 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     // gross and never booked the company's share as a cost. The contribution is
     // on the insured wage — the basic salary, held between the policy's floor and
     // ceiling — and only while the policy is switched on.
-    const { employee: employeeInsuranceAmount, company: companyInsuranceAmount } = computeSocialInsurance(
-      settings,
-      basicSalary,
-    );
+    // Two switches have to agree before a contribution is taken: the company's
+    // policy says insurance is active, and this employee is marked as covered.
+    // Without the per-employee flag every line came out zero, which is why the
+    // 11% / 18.75% in the policy never reached a sheet.
+    const insuranceForThisEmployee = Boolean(emp.insuranceApplicable);
+    const { employee: employeeInsuranceAmount, company: companyInsuranceAmount } = insuranceForThisEmployee
+      ? computeSocialInsurance(settings, basicSalary)
+      : { employee: 0, company: 0 };
     if (employeeInsuranceAmount > 0) {
       itemComponents.push({ label: "تأمينات اجتماعية (حصة الموظف)", type: "DEDUCTION", amount: employeeInsuranceAmount });
     }
@@ -443,7 +447,9 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
 
     // Income Tax
     let taxAmount = 0;
-    if (settings.taxEnabled) {
+    // Same rule as insurance: the policy switch alone does not make someone
+    // taxable; the employee has to be marked too.
+    if (settings.taxEnabled && Boolean(emp.taxApplicable)) {
       const monthlyTaxableBase = grossSalary - employeeInsuranceAmount;
       const annualTaxableBase = monthlyTaxableBase * 12 - settings.taxPersonalExemption;
       if (annualTaxableBase > 0) {

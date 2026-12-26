@@ -2176,7 +2176,11 @@
       "detailNotes": "Notes:",
       "codeInvalid": "Employee code must look like EMP-000 (for example EMP-042)",
       "badgeResigned": "Resigned",
-      "statJobTitlesUsed": "Titles in use"
+      "statJobTitlesUsed": "Titles in use",
+      "coverageTitle": "Insurance and income tax on the salary",
+      "coverageHint": "The rates live in the payroll policy (11% employee and 18.75% company insurance, plus income tax). These two boxes say whether this employee is covered by them — with both off, the salary is calculated exactly as it is today, with no deduction.",
+      "insuranceApplicable": "Covered by social insurance (11% of the basic salary, held between the policy floor and ceiling)",
+      "taxApplicable": "Subject to income tax (calculated on the basic after insurance, with the annual exemption)"
     },
     "attendance": {
       "loading": "Loading attendance and fingerprints log...",
@@ -4626,7 +4630,8 @@
     "exampleItWasRecordedForTheWrongEmployee": "Example: it was recorded on the wrong employee",
     "exampleTheDepartmentWasAddedTwice": "Example: the department was added twice by mistake",
     "exampleTheDayWasRecordedTwice": "Example: the day was recorded twice",
-    "exampleTheRequestWasOpenedByMistake": "Example: the request was opened by mistake"
+    "exampleTheRequestWasOpenedByMistake": "Example: the request was opened by mistake",
+    "insuranceReachesMarkedEmployeesOnly": "These rates reach nobody on their own: each employee has to be marked as covered by insurance or subject to tax on his own form. Anyone not marked is not deducted from, and the salary is calculated as it is today — which is why today's figures are all zero."
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -2926,6 +2926,11 @@ export default function ComprehensivePayrollPage() {
                   <DollarSign className="text-blue-600" size={18} />
                   {t("ui.socialInsuranceAndIncomeTax")}
                 </h3>
+                {/* The rates here reach nobody on their own: each employee has to
+                    be marked as covered on his own form. */}
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                  {t("ui.insuranceReachesMarkedEmployeesOnly")}
+                </p>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
                     <label htmlFor="employeeSocialInsuranceShare" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employeeSocialInsuranceShare")}</label>

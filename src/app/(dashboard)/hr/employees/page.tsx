@@ -92,6 +92,8 @@ function EmployeesContent() {
     employmentType: "FULL_TIME",
     status: "ACTIVE",
     baseSalary: "0",
+    insuranceApplicable: false,
+    taxApplicable: false,
     jobTitleId: "",
     shiftId: "",
     companyId: "",
@@ -175,6 +177,8 @@ function EmployeesContent() {
       employmentType: "FULL_TIME",
       status: "ACTIVE",
       baseSalary: "0",
+      insuranceApplicable: false,
+      taxApplicable: false,
       jobTitleId: jobTitles[0]?.id || "",
       shiftId: "",
       companyId: pickDefaultCompanyId(companies, companyFilter),
@@ -202,6 +206,8 @@ function EmployeesContent() {
       employmentType: emp.employmentType || "FULL_TIME",
       status: emp.status || "ACTIVE",
       baseSalary: String(emp.baseSalary || 0),
+      insuranceApplicable: Boolean((emp as { insuranceApplicable?: boolean }).insuranceApplicable),
+      taxApplicable: Boolean((emp as { taxApplicable?: boolean }).taxApplicable),
       jobTitleId: emp.jobTitleId || "",
       shiftId: emp.shiftId || "",
       companyId: emp.companyId || "",
@@ -727,6 +733,29 @@ function EmployeesContent() {
                   onChange={(e) => setFormData({ ...formData, baseSalary: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-emerald-700 focus:ring-2 focus:ring-blue-500"
                 />
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="text-xs font-bold text-slate-700">{t("hr.employees.coverageTitle")}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{t("hr.employees.coverageHint")}</p>
+                <label className="mt-2 flex items-start gap-2 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4"
+                    checked={formData.insuranceApplicable}
+                    onChange={(e) => setFormData({ ...formData, insuranceApplicable: e.target.checked })}
+                  />
+                  <span>{t("hr.employees.insuranceApplicable")}</span>
+                </label>
+                <label className="mt-1.5 flex items-start gap-2 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4"
+                    checked={formData.taxApplicable}
+                    onChange={(e) => setFormData({ ...formData, taxApplicable: e.target.checked })}
+                  />
+                  <span>{t("hr.employees.taxApplicable")}</span>
+                </label>
               </div>
 
               <div>

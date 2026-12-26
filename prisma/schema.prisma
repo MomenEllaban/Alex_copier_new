@@ -2278,6 +2278,13 @@ model Employee {
   employmentType        EmploymentType   @default(FULL_TIME)
   status                EmploymentStatus @default(ACTIVE)
   baseSalary            Float            @default(0)
+  /// Is this employee covered by social insurance? The company policy holds the
+  /// rates; this says who they apply to. Off by default so no payroll number
+  /// changes until the accountant marks the covered people.
+  insuranceApplicable   Boolean          @default(false)
+  /// Is this employee subject to income tax? Same rule: the policy holds the
+  /// exemption and brackets, this says who they reach.
+  taxApplicable         Boolean          @default(false)
   currency              String           @default("EGP")
   departmentId          String?
   jobTitleId            String?
