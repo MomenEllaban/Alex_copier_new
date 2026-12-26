@@ -183,6 +183,34 @@ async function ensureCustomerAdvanceAccount(tx: PrismaTx, companyId: string): Pr
   return created.id;
 }
 
+/**
+ * «إيرادات أخرى» — the account an unattributed receipt lands on.
+ *
+ * A cash receipt whose type is «أخرى» used to post to 1900 «حساب معلق», so real
+ * income sat in a suspense account and the profit and loss never showed it. The
+ * account is created on first use, the same way the customer advances account is,
+ * because a chart that predates it must not block the receipt.
+ */
+async function ensureOtherIncomeAccount(tx: PrismaTx, companyId: string): Promise<string> {
+  const named = await tx.account.findFirst({
+    where: { companyId, isActive: true, name: { contains: "إيرادات أخرى" } },
+    select: { id: true },
+  });
+  if (named) return named.id;
+
+  const byCode = await tx.account.findFirst({
+    where: { companyId, code: "4900", isActive: true },
+    select: { id: true, name: true },
+  });
+  if (byCode && /إيراد/.test(byCode.name ?? "")) return byCode.id;
+
+  const created = await tx.account.create({
+    data: { companyId, code: "4900", name: "إيرادات أخرى", accountType: "REVENUE", isActive: true },
+    select: { id: true },
+  });
+  return created.id;
+}
+
 async function resolveCounterAccount(tx: PrismaTx, v: VoucherForJournal): Promise<string> {
   const byCode = async (codes: string[], label: string): Promise<string> => {
     for (const code of codes) {
@@ -239,6 +267,10 @@ async function resolveCounterAccount(tx: PrismaTx, v: VoucherForJournal): Promis
       return byCode(["5002"], "حساب مصاريف إدارية (أو حساب مصروف مقاولين)");
     case "OTHER":
     default:
+      // Money coming in with no named party is «إيرادات أخرى», not a suspense
+      // balance: the accountant chose «أخرى» because it is income. Money going
+      // out with no party stays on the suspense account — it is not revenue.
+      if (v.direction === "IN") return ensureOtherIncomeAccount(tx, v.companyId);
       return byCode(["1900"], "حساب معلق");
   }
 }
