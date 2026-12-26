@@ -1692,6 +1692,10 @@ model ApprovalLog {
   updatedAt  DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The change log reads the note by entity and places it by time, on a table
+  // that grows with every approval and had no index at all.
+  @@index([entityId, createdAt])
 }
 
 model ExpenseCategory {
