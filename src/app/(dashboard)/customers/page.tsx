@@ -872,6 +872,20 @@ export default function CustomersPage() {
       if (selected?.id === customerId) await openDetails(customerId);
       await fetchCustomers();
       notifyDataChanged(["customers", "payments", "sales", "companies", "notifications"]);
+    } catch (error) {
+      // A request that never came back — the function timed out, the connection
+      // dropped — used to leave this form exactly as it was, with no message at
+      // all: the person pressed «تسجيل» and nothing happened, twice. Whatever
+      // went wrong, it is said out loud now, and it says nothing was recorded
+      // unless the server answered.
+      const maybeSaved =
+        (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) ||
+        (error instanceof TypeError);
+      const message = maybeSaved
+        ? t("ui.theCollectionWasCutOff")
+        : t("common.connectionError");
+      setPaymentError(message);
+      toastError(message);
     } finally {
       setSavingPayment(false);
       paymentSave.end();
