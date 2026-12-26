@@ -791,7 +791,8 @@
     "rentTotalDue": "Total due from the customer",
     "rentCollected": "Collected on the contract",
     "rentNothingCollected": "Nothing collected on this contract yet — all of it is due.",
-    "rentNoSchedule": "This contract has no receivable schedule: one is created for a rent contract with the type «إيجار» and the payment type «آجل». This contract differs in one of the two, so revenue is recognised on collection like any other contract."
+    "rentNoSchedule": "This contract has no receivable schedule: one is created for a rent contract with the type «إيجار» and the payment type «آجل». This contract differs in one of the two, so revenue is recognised on collection like any other contract.",
+    "creditRentWillBook": "This is a deferred rent contract: its value is booked as due from the customer on the first day and split over the billing cycles, and collections settle it afterwards."
   },
   "purchases": {
     "title": "Purchases",
@@ -4657,7 +4658,8 @@
     "trialNeedsCompany": "The trial balance is read for one company — pick the company above. Companies keep separate books here, and a trial balance that mixes them is not a trial balance.",
     "ledgerNeedsCompany": "The ledger is read for one company — pick the company above, because accounts belong to each company.",
     "closeWithoutSavingTitle": "This form has unsaved data — close it?",
-    "closeWithoutSavingMessage": "What you typed here has not been saved, and closing the form discards it. Confirm to close and lose it, or cancel to keep working."
+    "closeWithoutSavingMessage": "What you typed here has not been saved, and closing the form discards it. Confirm to close and lose it, or cancel to keep working.",
+    "theButtonStaysLockedUntilReason": "The button stays locked until you write {p1} above"
   },
   "guides": {
     "contentsNav": "Guides contents",

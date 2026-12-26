@@ -119,7 +119,10 @@ export default function GuardedDeleteDialog({
               disabled sits right beside it. */}
           {tooShort && !busy && (
             <span className="me-auto text-xs font-medium text-rose-600">
-              {t("ui.theButtonStaysLockedUntil")}
+              {/* The hint names the reason the caller asked for: a reopening
+                  dialog told the reader the button was locked until he wrote a
+                  «سبب الحذف» on a day nobody was deleting. */}
+              {t("ui.theButtonStaysLockedUntilReason", { p1: reasonLabel })}
             </span>
           )}
           <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">

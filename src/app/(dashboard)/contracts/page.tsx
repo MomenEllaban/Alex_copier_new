@@ -89,9 +89,12 @@ const BILLING_LABELS = (t: TFn): Record<string, string> => ({
   YEARLY: t("ui.yearly"),
 });
 
+// «آجل» is the word the accountant uses, and it is the same word the purchases
+// and treasury screens use for a credit document. The contracts form said «أجل»,
+// so a reader looking for «آجل» could not find it on the payment control at all.
 const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({
   CASH: t("ui.cash_4"),
-  CREDIT: t("ui.credit_2"),
+  CREDIT: t("ui.credit"),
 });
 
 const PAYMENT_METHOD_OPTIONS = ["CASH", "CREDIT"] as const;
@@ -769,6 +772,13 @@ export default function ContractsPage() {
                 <select id="paymentType_2" value={form.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                   {PAYMENT_METHOD_OPTIONS.map((key) => (<option key={key} value={key}>{PAYMENT_METHOD_LABELS(t)[key]}</option>))}
                 </select>
+                {/* The choice says what it will do, while the form is still open:
+                    a rental contract paid «آجل» books its rent on the customer from
+                    the first day and splits it over the billing cycles, and that is
+                    not something a reader should discover after saving. */}
+                {form.paymentMethod === "CREDIT" && form.contractType === "RENTAL" && (
+                  <p className="text-xs text-sky-800">{t("contracts.creditRentWillBook")}</p>
+                )}
               </div>
               {!editingId && (
                 <div className="space-y-1.5">

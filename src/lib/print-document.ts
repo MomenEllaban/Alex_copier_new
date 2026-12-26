@@ -52,6 +52,26 @@ export function printHtmlDocument(html: string, title: string, preOpened?: Windo
       })();
       // The tab was opened in the click, so it is not a blocked popup: point it
       // at the print page instead of asking for a second window.
+      // The tab was opened inside the click, so it is ours and it is not a
+      // blocked popup. The document is written straight into it: the storage
+      // hand-off below is skipped entirely, because a browser that refuses
+      // sessionStorage (private mode, a full quota) fell through to the hidden
+      // frame and printed the browser's own dialog over the app — the exact
+      // symptom on the list screens.
+      if (preOpened && !preOpened.closed) {
+        try {
+          const printable = html.includes("</body>")
+            ? html.replace("</body>", "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script></body>")
+            : `${html}<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script>`;
+          const doc = preOpened.document;
+          doc.open();
+          doc.write(printable);
+          doc.close();
+          return Promise.resolve();
+        } catch {
+          /* fall through to the storage hand-off */
+        }
+      }
       if (stored && preOpened && !preOpened.closed) {
         try {
           preOpened.location.href = `/print/view/${key}`;
