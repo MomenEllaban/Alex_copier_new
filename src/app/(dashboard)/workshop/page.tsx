@@ -931,12 +931,24 @@ export default function WorkshopPage() {
             ) : loadError ? (
               <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
             ) : machines.length === 0 ? (
-              <div className="flex min-h-[200px] items-center justify-center">
-                <p className="text-sm text-gray-400">{t("common.noData")}</p>
+              /* The tab was a dead screen: four zero counters, an empty table and
+                 no way to put anything in it. It reads the workshop's own
+                 machines — the ones under inspection or maintenance — so when
+                 that list is empty the screen now says why and where to add one
+                 (T7). */
+              <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 px-6 text-center">
+                <p className="text-sm font-medium text-slate-600">{t("workshop.machines.emptyTitle")}</p>
+                <p className="max-w-xl text-xs leading-relaxed text-slate-500">{t("workshop.machines.emptyHint")}</p>
+                <a
+                  href="/machines"
+                  className="mt-1 inline-flex items-center gap-2 rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-sky-700"
+                >
+                  <Plus size={14} className="shrink-0" />{t("workshop.machines.addMachine")}
+                </a>
               </div>
             ) : filteredMachines.length === 0 ? (
               <div className="flex min-h-[200px] items-center justify-center">
-                <p className="text-sm text-gray-400">{t("common.noData")}</p>
+                <p className="text-sm text-gray-400">{t("workshop.machines.noMatch")}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">

@@ -1118,7 +1118,13 @@
       "deleteReasonPlaceholder": "e.g. the movement was recorded twice by mistake",
       "deleteReasonRequired": "Enter the reason first (at least 3 characters)"
     },
-    "scrapSaved": "Machine recorded as scrapped"
+    "scrapSaved": "Machine recorded as scrapped",
+    "machines": {
+      "emptyTitle": "No machines in the workshop right now",
+      "emptyHint": "This tab lists the workshop's machines only — the ones under inspection or under maintenance. Register the machine on the machines screen and change its status, then its counters and movements appear here.",
+      "addMachine": "Go to the machines screen",
+      "noMatch": "No machine matches your search or filter."
+    }
   },
   "finance": {
     "title": "Finance",
