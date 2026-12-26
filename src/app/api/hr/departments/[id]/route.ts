@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { departmentCodeError } from "@/lib/hr/department-code";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
 import { canViewCompanyReport } from "@/lib/company-scope";
@@ -87,7 +88,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -114,7 +115,30 @@ async function DELETE__raw(
       );
     }
 
-    await prisma.department.delete({ where: { id } });
+    const body = await request.json().catch(() => ({} as { reason?: string }));
+    const reason = String((body as { reason?: string })?.reason ?? "").trim();
+    if (reason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف القسم الأول (٣ حروف على الأقل) — السبب بيتحفظ في سجل التغييرات.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
+
+    await auditTransaction(async (tx) => {
+      await tx.department.delete({ where: { id } });
+      claimAudit("Department");
+      await recordAudit(tx, {
+        entity: "Department",
+        entityId: id,
+        action: "DELETE",
+        before: existing,
+        after: { reason },
+      });
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("DELETE /api/hr/departments/[id] error:", error);

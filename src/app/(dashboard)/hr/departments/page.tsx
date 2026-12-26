@@ -14,6 +14,7 @@ import ExportButton from "@/components/ExportButton";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { dedupeJobTitles, summarizeDepartmentEmployeeCounts } from "@/lib/hr-department-summary";
 import { Building2, Plus, Briefcase, Users, Pencil, Trash2 } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -48,6 +49,10 @@ export default function DepartmentsPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   const confirmAction = useConfirm();
   const [editingDeptId, setEditingDeptId] = useState<string | null>(null);
+  // Deleting a department is a structural change, so the dialog says who loses
+  // their department and asks why (T3).
+  const [deptDelete, setDeptDelete] = useState<Department | null>(null);
+  const [deptDeleteBusy, setDeptDeleteBusy] = useState(false);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
 
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -159,18 +164,31 @@ export default function DepartmentsPage() {
   };
 
   const handleDeleteDept = async (dept: Department) => {
-    if (!(await confirmAction({ message: t("ui.areYouSureYouWant_17", { p1: dept.nameAr || dept.name }) }))) return;
+    setDeptDelete(dept);
+  };
+
+  const handleDeptDelete = async (reason: string) => {
+    const dept = deptDelete;
+    if (!dept) return;
+    setDeptDeleteBusy(true);
     try {
-      const res = await fetch(`/api/hr/departments/${dept.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/hr/departments/${dept.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toastError(data.error || t("ui.couldNotDeleteTheDepartment"));
         return;
       }
       toastSuccess(t("common.deletedSuccessfully"));
+      setDeptDelete(null);
       reload();
     } catch {
       toastError(t("ui.couldNotDeleteTheDepartment"));
+    } finally {
+      setDeptDeleteBusy(false);
     }
   };
 
@@ -694,6 +712,23 @@ export default function DepartmentsPage() {
           </form>
         </FormModal>
       )}
+      <GuardedDeleteDialog
+        open={Boolean(deptDelete)}
+        title={t("common.delete")}
+        subject={deptDelete ? (deptDelete.nameAr || deptDelete.name) : undefined}
+        consequences={[
+          t("hr.departments.deleteConsequenceRecord"),
+          deptDelete && (deptDelete._count?.Employees || 0) > 0
+            ? t("hr.departments.deleteConsequenceEmployees", { p1: String(deptDelete._count?.Employees || 0) })
+            : t("hr.departments.deleteConsequenceNoEmployees"),
+        ]}
+        confirmLabel={t("common.delete")}
+        busyLabel={t("common.deleting")}
+        placeholder={t("ui.exampleTheDepartmentWasAddedTwice")}
+        busy={deptDeleteBusy}
+        onCancel={() => setDeptDelete(null)}
+        onConfirm={(reason) => void handleDeptDelete(reason)}
+      />
     </div>
   );
 }

@@ -24,6 +24,7 @@ import StatsCards from "@/components/StatsCards";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { apiErrorMessage } from "@/lib/api-client";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
@@ -123,6 +124,8 @@ export default function ServiceRequestsPage() {
   const [engineers, setEngineers] = useState<Engineer[]>([]);
   const myEngineerId = engineers.find((engineer) => engineer.user?.id === session?.user?.id || engineer.userId === session?.user?.id)?.id ?? null;
   const [machines, setMachines] = useState<Machine[]>([]);
+  const [requestDelete, setRequestDelete] = useState<{ id: string; title?: string } | null>(null);
+  const [requestDeleteBusy, setRequestDeleteBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -338,12 +341,25 @@ export default function ServiceRequestsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
-    const res = await fetch(`/api/service-requests/${id}`, { method: "DELETE" });
+    const row = requests.find((r) => r.id === id);
+    setRequestDelete({ id, title: row?.requestNumber });
+  };
+
+  const handleRequestDelete = async (reason: string) => {
+    const target = requestDelete;
+    if (!target) return;
+    setRequestDeleteBusy(true);
+    const res = await fetch(`/api/service-requests/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const data = await res.json().catch(() => null);
-    if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+    if (!res.ok) { toastError(apiErrorMessage(data, t)); setRequestDeleteBusy(false); return; }
     requestRevision.current += 1;
-    setRequests((current) => current.filter((request) => request.id !== id));
+    setRequests((current) => current.filter((request) => request.id !== target.id));
+    setRequestDelete(null);
+    setRequestDeleteBusy(false);
     refresh();
     notifyDataChanged(["service-requests", "notifications"]);
     toastSuccess(t("common.deletedSuccessfully"));
@@ -868,6 +884,21 @@ export default function ServiceRequestsPage() {
           </div>
         </div>
       </FormModal>
+      <GuardedDeleteDialog
+        open={Boolean(requestDelete)}
+        title={t("common.delete")}
+        subject={requestDelete?.title || requestDelete?.id}
+        consequences={[
+          t("serviceRequests.deleteConsequenceVisits"),
+          t("serviceRequests.deleteConsequenceEngineer"),
+        ]}
+        confirmLabel={t("common.delete")}
+        busyLabel={t("common.deleting")}
+        placeholder={t("ui.exampleTheRequestWasOpenedByMistake")}
+        busy={requestDeleteBusy}
+        onCancel={() => setRequestDelete(null)}
+        onConfirm={(reason) => void handleRequestDelete(reason)}
+      />
     </div>
   );
 }

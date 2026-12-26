@@ -1,7 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyServiceRequestAssigned, notifyServiceRequestStatusChanged } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
@@ -273,10 +273,32 @@ async function DELETE__raw(
     if (!canViewCompanyReport(admin, existing.companyId)) {
       return NextResponse.json({ error: "طلب الخدمة هذا يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
+    const body = await request.json().catch(() => ({} as { reason?: string }));
+    const reason = String((body as { reason?: string })?.reason ?? "").trim();
+    if (reason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف طلب الخدمة الأول (٣ حروف على الأقل) — السبب بيتحفظ في سجل التغييرات.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
+
     await auditTransaction(async (tx) => {
+      const visits = await tx.visit.count({ where: { serviceRequestId: id } });
       await tx.problemDetail.deleteMany({ where: { serviceRequestId: id } });
       await tx.visit.deleteMany({ where: { serviceRequestId: id } });
       await tx.serviceRequest.delete({ where: { id } });
+      claimAudit("ServiceRequest");
+      await recordAudit(tx, {
+        entity: "ServiceRequest",
+        entityId: id,
+        action: "DELETE",
+        before: existing,
+        after: { reason, visitsRemoved: visits },
+      });
     });
     return NextResponse.json({ message: "تم حذف طلب الصيانة" });
   } catch (error) {

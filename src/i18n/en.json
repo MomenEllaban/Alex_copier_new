@@ -722,7 +722,9 @@
     "rateNotePlaceholder": "e.g. the customer was happy with the response time",
     "rateSave": "Save rating",
     "rateSaved": "Rating saved",
-    "rateClear": "Clear rating"
+    "rateClear": "Clear rating",
+    "deleteConsequenceVisits": "The service visits recorded on this request are removed with it.",
+    "deleteConsequenceEngineer": "The engineer assigned to it is released, and the request leaves their list."
   },
   "contracts": {
     "title": "Contracts",
@@ -2219,7 +2221,9 @@
       "deleteConfirm": "Delete this attendance record? This cannot be undone.",
       "toastDeleteFailed": "Could not delete the record",
       "toastDeleted": "Record deleted",
-      "lateExplainer": "Lateness is counted in minutes like this: the check-in time is compared with the working day start recorded in the payroll policy, and the grace minutes are taken off. The number is for information only — it never reduces anyone's pay, and any deduction is recorded as a penalty by the accountant."
+      "lateExplainer": "Lateness is counted in minutes like this: the check-in time is compared with the working day start recorded in the payroll policy, and the grace minutes are taken off. The number is for information only — it never reduces anyone's pay, and any deduction is recorded as a penalty by the accountant.",
+      "deleteConsequenceRecord": "This day's record is removed from the employee's attendance.",
+      "deleteConsequencePayroll": "Those hours stop counting, so the absence or lateness deduction on the month's sheet may change."
     },
     "departments": {
       "loading": "Loading departments and job titles...",
@@ -2277,7 +2281,10 @@
       "noDepartment": "No department",
       "saveJob": "Save Job Title",
       "statJobTitlesRegistered": "Registered titles",
-      "deptCodeRule": "The department code is latin letters, digits, dash or underscore only — no spaces, no Arabic. The Arabic name goes in its own field below."
+      "deptCodeRule": "The department code is latin letters, digits, dash or underscore only — no spaces, no Arabic. The Arabic name goes in its own field below.",
+      "deleteConsequenceRecord": "The department is removed from the department list for good.",
+      "deleteConsequenceEmployees": "{p1} employees are linked to this department — move them to another department first, otherwise the delete is refused.",
+      "deleteConsequenceNoEmployees": "No employees are linked to this department, so nobody is left without one."
     },
     "leaves": {
       "loading": "Loading leave requests...",
@@ -4600,7 +4607,10 @@
     "itsPayoutVoucherIsReversed": "The payout voucher that paid {p1} gets a reversal voucher, and the money returns to the box.",
     "itWasNeverPaidSoNoCashMoves": "This advance was never paid, so no money returns to the box.",
     "itsInstalmentsGoWithIt": "The advance's instalment schedule goes with it, so it is deducted from no future payroll sheet.",
-    "exampleItWasRecordedForTheWrongEmployee": "Example: it was recorded on the wrong employee"
+    "exampleItWasRecordedForTheWrongEmployee": "Example: it was recorded on the wrong employee",
+    "exampleTheDepartmentWasAddedTwice": "Example: the department was added twice by mistake",
+    "exampleTheDayWasRecordedTwice": "Example: the day was recorded twice",
+    "exampleTheRequestWasOpenedByMistake": "Example: the request was opened by mistake"
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -242,7 +243,32 @@ async function DELETE__raw(request: Request) {
     const employee = await findEmployeeForActor(actor, record.employeeId);
     if (!employee) return employeeNotInCompanyResponse();
 
-    await prisma.dailyAttendanceRecord.delete({ where: { id } });
+    // Removing a day changes what the sheet deducts for absence or lateness, so
+    // it takes a reason and the reason is kept with the row it removed (T3).
+    const body = await request.json().catch(() => ({} as { reason?: string }));
+    const reason = String((body as { reason?: string })?.reason ?? "").trim();
+    if (reason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف سجل الحضور الأول (٣ حروف على الأقل) — السبب بيتحفظ في سجل التغييرات.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
+
+    await auditTransaction(async (tx) => {
+      await tx.dailyAttendanceRecord.delete({ where: { id } });
+      claimAudit("DailyAttendanceRecord");
+      await recordAudit(tx, {
+        entity: "DailyAttendanceRecord",
+        entityId: id,
+        action: "DELETE",
+        before: record,
+        after: { reason },
+      });
+    });
     return NextResponse.json({ message: "تم الحذف" });
   } catch (error) {
     console.error("DELETE /api/hr/attendance error:", error);

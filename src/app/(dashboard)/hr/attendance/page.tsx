@@ -16,6 +16,7 @@ import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { UserCheck, Calendar, Plus, Users, Clock3, XCircle } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -59,6 +60,8 @@ export default function AttendancePage() {
   const canDelete = canAct("hrAttendance", "delete");
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [recordDelete, setRecordDelete] = useState<{ id: string; employeeName?: string } | null>(null);
+  const [recordDeleteBusy, setRecordDeleteBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -87,20 +90,28 @@ export default function AttendancePage() {
   // `loading` already starts true, so only the reload path flips it on; doing it
   // here instead would set state synchronously inside the mount effect.
   const deleteRecord = async (id: string) => {
-    if (
-      !(await confirmAction({
-        title: t("common.delete"),
-        message: t("hr.attendance.deleteConfirm"),
-      }))
-    )
-      return;
-    const res = await fetch(`/api/hr/attendance?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const row = (records ?? []).find((r: { id: string }) => r.id === id) as { id: string; employeeName?: string } | undefined;
+    setRecordDelete({ id, employeeName: row?.employeeName });
+  };
+
+  const handleRecordDelete = async (reason: string) => {
+    const target = recordDelete;
+    if (!target) return;
+    setRecordDeleteBusy(true);
+    const res = await fetch(`/api/hr/attendance?id=${encodeURIComponent(target.id)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       toastError(data?.error || t("hr.attendance.toastDeleteFailed"));
+      setRecordDeleteBusy(false);
       return;
     }
     toastSuccess(t("hr.attendance.toastDeleted"));
+    setRecordDelete(null);
+    setRecordDeleteBusy(false);
     fetchData();
   };
 
@@ -570,6 +581,21 @@ export default function AttendancePage() {
           </form>
         </FormModal>
       )}
+      <GuardedDeleteDialog
+        open={Boolean(recordDelete)}
+        title={t("common.delete")}
+        subject={recordDelete?.employeeName}
+        consequences={[
+          t("hr.attendance.deleteConsequenceRecord"),
+          t("hr.attendance.deleteConsequencePayroll"),
+        ]}
+        confirmLabel={t("common.delete")}
+        busyLabel={t("common.deleting")}
+        placeholder={t("ui.exampleTheDayWasRecordedTwice")}
+        busy={recordDeleteBusy}
+        onCancel={() => setRecordDelete(null)}
+        onConfirm={(reason) => void handleRecordDelete(reason)}
+      />
     </div>
   );
 }
