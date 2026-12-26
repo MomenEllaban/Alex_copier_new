@@ -107,8 +107,24 @@ async function GET__raw(request?: Request) {
       const q = (params.get("q") ?? "").trim();
       const rawLimit = Number(params.get("limit"));
       const take = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : undefined;
-      const baseWhere =
-        where;
+      // The pickers' shape has to answer the archive filter too. It ignored it,
+      // so every picker that sent archived=0 still received the archived rows —
+      // a deleted customer stayed selectable on a new contract or invoice while
+      // the customers screen hid it. Same meaning as the paged list: 0 = living,
+      // 1 = archived, anything else = both.
+      const lightArchived = (params.get("archived") ?? "").trim();
+      const lightIsActive = (params.get("isActive") ?? "").trim();
+      const archiveClause =
+        lightArchived === "1" || lightIsActive === "false"
+          ? { isActive: false }
+          : lightArchived === "0" || lightIsActive === "true"
+            ? { isActive: true }
+            : null;
+      const baseWhere = archiveClause
+        ? where
+          ? { AND: [where, archiveClause] }
+          : archiveClause
+        : where;
       const lightWhere = q
         ? {
             ...(baseWhere ? { AND: [baseWhere] } : {}),
