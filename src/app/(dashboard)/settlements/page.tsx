@@ -190,6 +190,13 @@ export default function SettlementsPage() {
     if (e?.defaultPrevented) return;
     e.preventDefault();
     if (impactBusy) return;
+    // The reason is what the settlement card and its journal line say happened.
+    // Saving without one left an empty sentence on the record, so the field is
+    // checked here and says so (T14).
+    if (form.reason.trim().length < 3) {
+      setImpactError(t("settlements.reasonRequired"));
+      return;
+    }
     const payload = buildPayload();
     pendingPayload.current = payload;
     setImpactPreview(null);

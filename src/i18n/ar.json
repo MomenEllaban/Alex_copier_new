@@ -1193,7 +1193,8 @@
     "mismatchDifference": "الفرق",
     "mismatchQuestion": "الفرق ده يتحرك فين؟",
     "mismatchCredit": "يفضل رصيد دائن على الحساب",
-    "mismatchRefund": "يترد نقدي من الخزنة"
+    "mismatchRefund": "يترد نقدي من الخزنة",
+    "reasonRequired": "اكتب سبب التسوية الأول (٣ حروف على الأقل) — السبب هو اللي بيشرح الفرق على كارت التسوية وفي القيد."
   },
   "reports": {
     "title": "التقارير",

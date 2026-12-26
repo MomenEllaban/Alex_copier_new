@@ -1200,7 +1200,8 @@
     "mismatchDifference": "Difference",
     "mismatchQuestion": "Where does the difference go?",
     "mismatchCredit": "Keep it as credit on the account",
-    "mismatchRefund": "Refund it in cash"
+    "mismatchRefund": "Refund it in cash",
+    "reasonRequired": "Write the reason for the settlement first (at least 3 characters) — it is what explains the difference on the settlement card and in the entry."
   },
   "reports": {
     "title": "Reports",
