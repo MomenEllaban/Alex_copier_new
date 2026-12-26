@@ -121,7 +121,11 @@ export default function SuppliersPage() {
   const [orders, setOrders] = useState<PurchaseOrderLite[]>([]);
   const [returns, setReturns] = useState<PurchaseReturnLite[]>([]);
   const [payments, setPayments] = useState<SupplierPaymentLite[]>([]);
-  const [statementId, setStatementId] = useState<string | null>(null);
+  // The supplier whose statement is open, held as the row the person clicked.
+  // It used to be held as an id and looked up in the current list on every
+  // render: when the list refreshed or the row fell out of a filter, the click
+  // set the id and then rendered nothing at all — a button that does nothing.
+  const [statementTarget, setStatementTarget] = useState<Supplier | null>(null);
   const [paymentSupplier, setPaymentSupplier] = useState<SupplierForPayment | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const PAGE_SIZE = 25;
@@ -282,9 +286,10 @@ export default function SuppliersPage() {
     }
   };
 
-  const openStatement = async (supplierId: string) => {
-    setStatementId(supplierId);
-    const target = suppliers.find((s) => s.id === supplierId);
+  const openStatement = async (supplier: Supplier) => {
+    const supplierId = supplier.id;
+    setStatementTarget(supplier);
+    const target = suppliers.find((s) => s.id === supplierId) ?? supplier;
     if (!target?.purchaseOrders || target.purchaseOrders.length === 0) {
       try {
         const res = await fetch(`/api/suppliers/${supplierId}`);
@@ -803,7 +808,7 @@ export default function SuppliersPage() {
                   >
                     <Wallet size={14} /> {t("ui.recordAPayment_2")}
                   </button>
-                  <button onClick={() => { const s = selected; setSelected(null); openStatement(s.id); }} className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700">
+                  <button onClick={() => { const s = selected; setSelected(null); if (s) openStatement(s); }} className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700">
                     <FileText size={14} /> {t("ui.openTheSeparateStatement")}
                   </button>
                   <button onClick={() => openEdit(selected)} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
@@ -932,7 +937,7 @@ export default function SuppliersPage() {
                         <button onClick={() => openPaymentModal(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100" title={t("ui.recordAPayment")}>
                           <Wallet size={14} />{t("ui.recordAPayment_2")}
                         </button>
-                        <button onClick={() => openStatement(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("suppliers.statement")}>
+                        <button onClick={() => openStatement(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("suppliers.statement")}>
                           <FileText size={14} />{t("suppliers.statement")}
                         </button>
                         <Link href={`/purchases?supplier=${supplier.id}`} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("ui.purchaseOrders")}>
@@ -990,26 +995,23 @@ export default function SuppliersPage() {
         onImported={() => refresh({ force: true })}
       />
 
-      {statementId && (() => {
-        const s = suppliers.find((x) => x.id === statementId) || null;
-        return s ? (
-          <SupplierStatementModal
-            open={!!s}
-            onClose={() => setStatementId(null)}
-            supplierId={s.id}
-            supplierName={s.name}
-            companyName={s.company?.name}
-            orders={orders}
-            returns={returns}
-            payments={payments}
-            openingBalance={Number(s.openingBalance ?? 0)}
-            onRecordPayment={(id) => {
-              const target = suppliers.find((x) => x.id === id);
-              if (target) openPaymentModal(target);
-            }}
-          />
-        ) : null;
-      })()}
+      {statementTarget && (
+        <SupplierStatementModal
+          open
+          onClose={() => setStatementTarget(null)}
+          supplierId={statementTarget.id}
+          supplierName={statementTarget.name}
+          companyName={statementTarget.company?.name}
+          orders={orders}
+          returns={returns}
+          payments={payments}
+          openingBalance={Number(statementTarget.openingBalance ?? 0)}
+          onRecordPayment={(id) => {
+            const target = suppliers.find((x) => x.id === id);
+            if (target) openPaymentModal(target);
+          }}
+        />
+      )}
 
       {/* After the statement on purpose: both overlays share a z-index, so the
           later one paints on top. Rendered before it, the payment form opened
