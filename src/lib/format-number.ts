@@ -18,7 +18,10 @@ export function formatNumberAr(
   options?: Intl.NumberFormatOptions,
 ): string {
   const n = typeof value === "string" ? Number(value) : value;
-  const safe = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  const finite = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  // A negative zero is not an amount: it printed as «-0» on payroll columns
+  // where a sum of nothing had already been negated (T14).
+  const safe = finite === 0 ? 0 : finite;
   return new Intl.NumberFormat(AR_LOCALE, {
     maximumFractionDigits: 2,
     ...options,
