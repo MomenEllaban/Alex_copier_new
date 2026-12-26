@@ -45,3 +45,12 @@ describe("every report refuses a reversed range in the same words", () => {
     expect(helper).toContain("بدّل التاريخين");
   });
 });
+
+describe("the range says how it applies", () => {
+  it("tells the reader it applies at once, so nobody waits for a button", () => {
+    const filter = fs.readFileSync(path.join(process.cwd(), "src/components/DateRangeFilter.tsx"), "utf8");
+    expect(filter).toContain('t("common.dateRangeAppliesAtOnce")');
+    // The reversed warning wins: a swapped range never shows the cheerful hint.
+    expect(filter).toContain("reversed ? (");
+  });
+});

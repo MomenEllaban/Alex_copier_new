@@ -336,7 +336,8 @@
     "openCalendar": "Open the calendar",
     "deleting": "Deleting...",
     "reversedDateRange": "The «from» date is after the «to» date — the range is reversed, so nothing will show. Swap the two dates.",
-    "allCompanies": "All companies"
+    "allCompanies": "All companies",
+    "dateRangeAppliesAtOnce": "The range applies as soon as the date is complete (day/month/year) — there is no button to press and no Enter."
   },
   "pagination": {
     "showing": "Showing",

@@ -112,11 +112,16 @@ export default function DateRangeFilter({ from, to, onFromChange, onToChange }: 
         <span className="text-gray-400 text-sm">—</span>
         <DateField value={to} onChange={onToChange} title={t("common.to")} placeholder={placeholder} />
       </div>
-      {reversed && (
+      {reversed ? (
         <p role="alert" className="text-[11px] font-medium text-rose-600">
           {t("common.reversedDateRange")}
         </p>
-      )}
+      ) : (from || to) ? (
+        // The range applies the moment a date is complete: no «عرض» button and no
+        // Enter. Said once, under the fields, so nobody waits for a button that
+        // does not exist.
+        <p className="text-[11px] text-slate-500">{t("common.dateRangeAppliesAtOnce")}</p>
+      ) : null}
     </div>
   );
 }
