@@ -1,5 +1,5 @@
 import { POST as createPurchaseOrder } from "../route";
-import { authFailure, withApiErrors } from "@/lib/api-errors";
+import { authFailure } from "@/lib/api-errors";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 
 /**
@@ -25,4 +25,8 @@ async function POST__raw(request: Request) {
   );
 }
 
-export const POST = withApiErrors(POST__raw);
+// No wrapper here on purpose: the handler imported from ../route is already
+// wrapped, so a fault inside the create is reported once by that wrapper. A
+// second one around this delegate answered the same failure and wrote it to the
+// inbox twice.
+export const POST = POST__raw;

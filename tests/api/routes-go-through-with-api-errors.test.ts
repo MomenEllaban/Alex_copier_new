@@ -19,6 +19,15 @@ const API_ROOT = join(process.cwd(), "src", "app", "api");
 
 const NOT_OURS = new Set(["auth/[...nextauth]"]);
 
+/**
+ * The two preview routes hand their body to the save's own handler, which is
+ * already wrapped. Wrapping the delegate as well answered the same failure and
+ * wrote it to the inbox twice, so these two export the delegate as it is — and
+ * the test below proves the delegate really is the wrapped handler from the
+ * sibling route rather than a second raw copy.
+ */
+const DELEGATES_TO_A_WRAPPED_HANDLER = new Set(["purchases/preview", "sales/preview"]);
+
 function routeFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -39,9 +48,18 @@ describe("every API route goes through withApiErrors", () => {
     expect(files.length).toBeGreaterThan(100);
   });
 
+  it("delegates the preview routes to the wrapped save handler, not a second wrapper", () => {
+    for (const id of DELEGATES_TO_A_WRAPPED_HANDLER) {
+      const source = files.find((file) => file.id === id)?.source ?? "";
+      expect(source, id).toContain('from "../route"');
+      expect(source, id).toContain("export const POST = POST__raw;");
+      expect(source, id).not.toContain("withApiErrors(POST__raw)");
+    }
+  });
+
   it("wraps every exported HTTP method", () => {
     const unwrapped = files
-      .filter(({ id }) => !NOT_OURS.has(id))
+      .filter(({ id }) => !NOT_OURS.has(id) && !DELEGATES_TO_A_WRAPPED_HANDLER.has(id))
       .filter(({ source }) => {
         const exported = source.match(/export (?:async function|const) (GET|POST|PUT|PATCH|DELETE)\b/g) ?? [];
         // A route may export a method directly only when the wrapper is applied
