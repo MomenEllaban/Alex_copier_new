@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
-import { authFailure } from "@/lib/api-errors";
+import { authFailure, withApiErrors } from "@/lib/api-errors";
 import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { OPENING_REF, OPENING_REVERSAL_REF } from "../route";
@@ -61,7 +61,7 @@ function correctionLines(
       ];
 }
 
-export async function POST(request: Request) {
+async function POST__raw(request: Request) {
   /**
    * Set once the request names an attempt id, so a race that slips past the
    * pre-check can still answer with the entry the winner made.
@@ -410,3 +410,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withApiErrors(POST__raw);

@@ -63,6 +63,7 @@ vi.mock("@/lib/accounting/journal", () => ({
   },
 }));
 vi.mock("@/lib/api-errors", () => ({
+  withApiErrors: <A extends unknown[], R>(fn: (...args: A) => R) => fn,
   authFailure: async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }),
 }));
 

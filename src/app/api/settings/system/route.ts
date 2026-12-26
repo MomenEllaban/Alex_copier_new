@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authFailure } from "@/lib/api-errors";
+import { authFailure, withApiErrors } from "@/lib/api-errors";
 import { requireAction, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import {
   getBackgroundTasksEnabled,
@@ -11,7 +11,7 @@ import { getGlobalVatRate, setGlobalVatRate } from "@/lib/vat-settings";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 
-export async function GET() {
+async function GET__raw() {
   // The screen guard is the permission matrix, not the role list: a role whose
   // settings page was taken away must not read the system settings either.
   const user = await requirePageAccess("settings");
@@ -33,7 +33,7 @@ export async function GET() {
   });
 }
 
-export async function PATCH(request: Request) {
+async function PATCH__raw(request: Request) {
   // Writing a global setting is the settings screen's edit action.
   const user = await requireAction("settings", "edit");
   if (!user) {
@@ -89,3 +89,6 @@ export async function PATCH(request: Request) {
     backgroundTasksEnvOverride: isBackgroundTasksEnabledByEnv(),
   });
 }
+
+export const GET = withApiErrors(GET__raw);
+export const PATCH = withApiErrors(PATCH__raw);

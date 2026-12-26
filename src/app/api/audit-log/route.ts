@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
-import { authFailure } from "@/lib/api-errors";
+import { authFailure, withApiErrors } from "@/lib/api-errors";
 import { auditRecordRef, describeAuditRow } from "@/lib/audit-readability";
 import { startOfEgyptDay } from "@/lib/datetime";
 
@@ -202,7 +202,7 @@ async function resolveRecordRefs(rows: Array<{ entity: string; entityId: string 
 /** The columns the audit log can be ordered by. */
 const AUDIT_SORT_FIELDS = ["createdAt", "actorName", "action", "entity", "screen"] as const;
 
-export async function GET(request: Request) {
+async function GET__raw(request: Request) {
   const user = await requirePageAccess("auditLog");
   if (!user) return authFailure(await requireAuth());
 
@@ -332,3 +332,5 @@ export async function GET(request: Request) {
       .map((row) => ({ id: row.actorId, name: row.actorName, count: row._count._all })),
   });
 }
+
+export const GET = withApiErrors(GET__raw);

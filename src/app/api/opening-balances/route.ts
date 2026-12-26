@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
-import { authFailure } from "@/lib/api-errors";
+import { authFailure, withApiErrors } from "@/lib/api-errors";
 import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -56,7 +56,7 @@ async function setOpeningCash(
   });
 }
 
-export async function GET(request: Request) {
+async function GET__raw(request: Request) {
   const actor = await requireAction("companies", "edit");
   if (!actor) return authFailure(await requireAuth());
   const { searchParams } = new URL(request.url);
@@ -307,7 +307,7 @@ export async function GET(request: Request) {
   });
 }
 
-export async function POST(request: Request) {
+async function POST__raw(request: Request) {
   try {
     const actor = await requireAction("companies", "edit");
     if (!actor) return authFailure(await requireAuth());
@@ -713,3 +713,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "تعذر تسجيل الأرصدة الافتتاحية. لم يتسجل شيء.", code: "OPENING_FAILED" }, { status: 500 });
   }
 }
+
+export const GET = withApiErrors(GET__raw);
+export const POST = withApiErrors(POST__raw);
