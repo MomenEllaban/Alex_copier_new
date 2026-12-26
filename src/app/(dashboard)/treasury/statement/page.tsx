@@ -6,7 +6,7 @@ import ExportButton from "@/components/ExportButton";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { SectionIcon } from "@/components/design/PageSurface";
 import DateField from "@/components/DateField";
 
@@ -167,7 +167,7 @@ export default function TreasuryStatementPage() {
 
   const print = async () => {
     if (!data) return;
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable("كشف حساب الخزنة", headers, body(), locale, [
         { label: "الخزنة", value: data.treasury.name },
         { label: "الشركة", value: data.treasury.company },

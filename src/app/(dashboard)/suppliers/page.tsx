@@ -38,7 +38,7 @@ import {
   type PurchaseReturnLite,
   type SupplierPaymentLite,
 } from "@/lib/supplier-statement";
-import { openPrintUrl, printHtmlDocument } from "@/lib/print-document";
+import { openPrintUrl, printHtmlPage } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -656,7 +656,7 @@ export default function SuppliersPage() {
                         new Date().toISOString(),
                         locale
                       );
-                      void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
+                      void printHtmlPage(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                   >

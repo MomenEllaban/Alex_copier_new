@@ -19,7 +19,7 @@ import FormModal from "@/components/FormModal";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -533,7 +533,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
         || t("settings.noCompany"),
       u.isActive ? t("settings.active") : t("settings.inactive"),
     ]);
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable(t("users.title"), headers, rows, locale, [
         { label: t("ui.rowsPrinted"), value: String(rows.length) },
       ]),

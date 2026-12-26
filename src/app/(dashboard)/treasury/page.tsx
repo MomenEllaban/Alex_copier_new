@@ -2,7 +2,7 @@
 
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { localizeJournalDescription } from "@/lib/journal-description";
@@ -1409,7 +1409,7 @@ export default function TreasuryPage() {
       [t("ui.accountantSignature"), ""],
       [t("ui.managerSignature"), ""],
     ];
-    void printHtmlDocument(buildPrintTable(title, [t("reports.item"), t("reports.value")], rows, locale), title)
+    void printHtmlPage(buildPrintTable(title, [t("reports.item"), t("reports.value")], rows, locale), title)
       .catch(() => toastError(t("common.printFailed")));
   };
 

@@ -12,7 +12,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { formatNumberAr, signPrefixAr } from "@/lib/format-number";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
@@ -401,7 +401,7 @@ export default function CompanyReportPage() {
       [ar ? "صافي النقدية" : "Net cash", money(report.cashPosition.netCash)],
     ];
     const company = report.company.nameAr || report.company.name;
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable(
         ar ? `تقرير مالي — ${company}` : `Financial report — ${company}`,
         [ar ? "البيان" : "Line", ar ? "المبلغ (ج.م)" : "Amount (EGP)"],

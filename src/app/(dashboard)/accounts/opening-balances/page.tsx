@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n/context";
 import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import Pagination from "@/components/Pagination";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer, Download } from "lucide-react";
 import { exportRowsToCsv } from "@/lib/csv";
 import DateField from "@/components/DateField";
@@ -703,7 +703,7 @@ export default function OpeningBalancesPage() {
       rows.push([line.label, formatNumberByLocale(line.value, locale)]);
     }
 
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable("ورقة مراجعة الأرصدة الافتتاحية", ["البيان", "الرصيد المقترح"], rows, locale, [
         { label: t("ui.company"), value: companyLabel },
         { label: "تاريخ الترحيل", value: date },

@@ -9,7 +9,7 @@ import Pagination from "@/components/Pagination";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
 import DateField from "@/components/DateField";
@@ -202,7 +202,7 @@ export default function AuditLogPage() {
   const printLog = async () => {
     const rows = await fetchAllRows();
     const table = logTable(rows);
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable(t("auditLog.title"), table.headers, table.rows, locale, [
         { label: t("ui.rowsPrinted"), value: String(rows.length) },
       ]),

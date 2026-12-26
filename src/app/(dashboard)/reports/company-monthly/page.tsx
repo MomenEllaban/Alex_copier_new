@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { formatNumberAr } from "@/lib/format-number";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -182,7 +182,7 @@ export default function CompanyMonthlyReportPage() {
       buildPrintTable("قائمة الدخل", profitHeaders, profitBody, locale),
       buildPrintTable("المصروفات بالتصنيف", expenseHeaders, expenseBody, locale),
     ].join("");
-    await printHtmlDocument(html, `تقرير ${companyName} ${monthLabel}`);
+    await printHtmlPage(html, `تقرير ${companyName} ${monthLabel}`);
   };
 
   const exportCsv = () => {

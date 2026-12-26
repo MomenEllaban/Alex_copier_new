@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Printer, Save, Undo2 } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { ACTION_LABELS, type ActionKey } from "@/lib/rbac-catalog";
 import { useI18n } from "@/i18n/context";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -432,7 +432,7 @@ export default function RolesPermissionsPage() {
 
   const printMatrix = async () => {
     const sheet = await buildMatrixSheet();
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable(t("roles.title"), sheet.headers, sheet.rows, locale, [
         { label: t("ui.rowsPrinted"), value: String(sheet.rows.length) },
       ]),

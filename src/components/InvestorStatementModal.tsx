@@ -1,6 +1,6 @@
 "use client";
 
-import { printHtmlDocument } from "@/lib/print-document";
+import { printHtmlPage } from "@/lib/print-document";
 import { formatNumberAr } from "@/lib/format-number";
 import type { PrintCompany } from "@/lib/print-layout";
 import { useState } from "react";
@@ -87,7 +87,7 @@ export default function InvestorStatementModal({
       new Date().toISOString(),
       locale,
     );
-    void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
+    void printHtmlPage(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
   };
 
   const handleExport = () => {

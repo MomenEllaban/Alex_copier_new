@@ -11,7 +11,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -272,7 +272,7 @@ export default function DepartmentsPage() {
       dir === "rtl" ? j.titleAr || j.title : j.title,
       j.Department?.nameAr || j.Department?.name || t("hr.departments.general"),
     ]);
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable(t("hr.departments.jobSection"), headers, body, locale, [
         { label: t("ui.rowsPrinted"), value: String(body.length) },
       ]),
@@ -306,7 +306,7 @@ export default function DepartmentsPage() {
       companyName(d.companyId) || t("hr.departments.deptCompanyMissing"),
       String(d._count?.Employees || 0),
     ]);
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable(t("hr.departments.deptSection"), headers, body, locale, [
         { label: t("ui.rowsPrinted"), value: String(body.length) },
       ]),

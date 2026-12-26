@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { formatNumberAr } from "@/lib/format-number";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { useI18n } from "@/i18n/context";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -82,7 +82,7 @@ export default function CompanyTreasuryReportPage() {
       formatNumberAr(row.commitments.payroll),
       formatNumberAr(row.commitments.expenses),
     ]);
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable("خزينة الشركات", headers, body, locale, [
         { label: "الفترة", value: label },
         { label: "عدد الصفوف المطبوعة", value: String(rows.length) },

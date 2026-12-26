@@ -9,7 +9,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { useI18n, type TFn } from "@/i18n/context";
 import ExportButton from "@/components/ExportButton";
 import Pagination from "@/components/Pagination";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer, Scale } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
 
@@ -238,7 +238,7 @@ export default function AccountsPage() {
       account.isActive ? t("ui.active") : t("ui.paused"),
     ]);
     const companyName = companies.find((company) => company.id === companyId)?.name ?? "";
-    await printHtmlDocument(
+    await printHtmlPage(
       buildPrintTable(t("ui.chartOfAccounts"), headers, body, locale, [
         { label: t("ui.company"), value: companyName },
         { label: t("ui.rowsPrinted"), value: String(filtered.length) },

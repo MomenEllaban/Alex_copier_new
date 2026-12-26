@@ -7,7 +7,7 @@ import { Printer, Download, Receipt, Package, FileText, CheckCircle2, ArrowDownL
 import { useI18n } from "@/i18n/context";
 import FormModal from "@/components/FormModal";
 import { useToast } from "@/components/UIProvider";
-import { openPrintUrl, printHtmlDocument } from "@/lib/print-document";
+import { openPrintUrl, printHtmlPage } from "@/lib/print-document";
 import type { PrintCompany } from "@/lib/print-layout";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import {
@@ -98,7 +98,7 @@ export default function SupplierStatementModal({
       new Date().toISOString(),
       locale,
     );
-    void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
+    void printHtmlPage(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
   };
 
   const handleExport = () => {

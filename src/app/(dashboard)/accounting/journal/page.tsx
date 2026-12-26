@@ -10,7 +10,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import JournalEntryDeleteDialog from "@/components/accounting/JournalEntryDeleteDialog";
 import { afterEntryDeleted } from "@/lib/journal-list-state";
 import { isReversalReferenceType } from "@/lib/journal-reversal-entry";
-import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import { useI18n } from "@/i18n/context";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -154,7 +154,7 @@ export default function JournalPage() {
     ]);
     rows.push(["الإجمالي", formatNumberAr(detail.totalDebit), formatNumberAr(detail.totalCredit)]);
     const html = buildPrintTable(`قيد ${detail.entryNumber}`, ["الحساب", "مدين", "دائن"], rows, locale, meta);
-    void printHtmlDocument(html, `قيد ${detail.entryNumber}`);
+    void printHtmlPage(html, `قيد ${detail.entryNumber}`);
   }, [detail, locale]);
   const [page, setPage] = useState(1);
   // The order the whole journal is read in, newest first to start with.
