@@ -38,6 +38,7 @@ import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
+import { collectAllPages, shortExportNote } from "@/lib/export-pages";
 
 interface Company { id: string; name: string; }
 interface Category { id: string; name: string; companyId?: string; }
@@ -292,19 +293,19 @@ export default function FinancePage() {
    * set of 400 and say nothing about it.
    */
   const exportExpenses = async () => {
-    const all: Expense[] = [];
-    const size = 200;
-    for (let index = 0; index < 200; index += 1) {
-      const res = await apiFetch<{ items: Expense[]; total: number }>(listQuery(index + 1, size), {
+    // Walked until the set is exhausted. The walk reports when it could not
+    // finish, and that report goes into the file and on screen — a short file
+    // that looks complete is the one thing an export must not be.
+    const walk = await collectAllPages<Expense>(async (page, size) => {
+      const res = await apiFetch<{ items: Expense[]; total: number }>(listQuery(page, size), {
         action: "export expenses",
         cache: "no-store",
       });
-      const pageOfExpenses = res.data;
-      if (!Array.isArray(pageOfExpenses?.items)) break;
-      all.push(...pageOfExpenses.items);
-      if (all.length >= (pageOfExpenses.total ?? 0) || pageOfExpenses.items.length === 0) break;
-    }
+      return res.data ?? null;
+    });
+    const all = walk.rows;
     return {
+    ...(walk.complete ? {} : { note: shortExportNote(t, walk.rows.length) }),
     headers: [
       t("common.date"),
       t("common.company"),

@@ -45,6 +45,7 @@ import { SIMILAR_NAME_STYLES, similarNameGroups } from "@/lib/customer-name-matc
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { formatNumberAr } from "@/lib/format-number";
 import DateField from "@/components/DateField";
+import { collectAllPages, shortExportNote } from "@/lib/export-pages";
 
 const safeNum = (v: unknown): number => {
   const n = Number(v);
@@ -391,20 +392,22 @@ export default function CustomersPage() {
   );
 
   const exportCustomers = async () => {
-    const rows: Customer[] = [];
-    const exportPageSize = 1_000;
-    for (let index = 0; index < 100; index += 1) {
-      const res = await fetch(buildCustomersUrl(index + 1, exportPageSize, true), { cache: "no-store" });
+    // Every page until the set is exhausted: the walk used to stop at 100 pages
+    // and throw, which is loud but still a failed export. A walk that cannot
+    // finish now says so in the file and on screen.
+    const walk = await collectAllPages<Customer>(async (page, size) => {
+      const res = await fetch(buildCustomersUrl(page, size, true), { cache: "no-store" });
       if (!res.ok) throw new Error(`Customer export request failed (${res.status})`);
       const body = (await res.json()) as { items?: Customer[]; total?: number } | null;
       if (!body || !Array.isArray(body.items) || typeof body.total !== "number" || !Number.isSafeInteger(body.total) || body.total < 0) {
         throw new Error("Invalid customer export response");
       }
-      rows.push(...body.items);
-      if (rows.length >= body.total) return exportRows(rows);
-      if (body.items.length === 0) throw new Error("Incomplete customer export response");
-    }
-    throw new Error("Customer export exceeded its page limit");
+      return { items: body.items, total: body.total };
+    }, { pageSize: 1_000 });
+    return {
+      ...exportRows(walk.rows),
+      ...(walk.complete ? {} : { note: shortExportNote(t, walk.rows.length) }),
+    };
   };
 
   // Same registry the importer reads, so a file this page exports imports back.

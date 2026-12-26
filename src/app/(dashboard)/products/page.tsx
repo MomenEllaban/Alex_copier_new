@@ -31,6 +31,7 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import { collectAllPages, shortExportNote } from "@/lib/export-pages";
 
 interface Company {
   id: string;
@@ -260,28 +261,30 @@ export default function ProductsPage() {
    * the 25 rows the browser held.
    */
   const exportPayload = async () => {
-    const all: Product[] = [];
-    const size = 200;
-    for (let index = 0; index < 200; index += 1) {
-      const params = new URLSearchParams({ page: String(index + 1), pageSize: String(size), sort: sort.field, dir: sort.dir });
+    // Every page until the set is exhausted; a walk that cannot finish says so
+    // in the file and on screen instead of writing a short sheet quietly.
+    const walk = await collectAllPages<Product>(async (page, size) => {
+      const params = new URLSearchParams({ page: String(page), pageSize: String(size), sort: sort.field, dir: sort.dir });
       if (search.trim()) params.set("q", search.trim());
       if (typeFilter) params.set("type", typeFilter);
       if (companyFilter) params.set("filterCompanyId", companyFilter);
       if (activeFilter) params.set("active", activeFilter);
       const res = await fetch(`/api/products?${params.toString()}`, { cache: "no-store" });
-      if (!res.ok) break;
+      if (!res.ok) throw new Error(`products export request failed (${res.status})`);
       const body = (await res.json()) as { items?: Product[]; stats?: { total?: number } } | null;
-      if (!Array.isArray(body?.items)) break;
-      all.push(...body.items);
-      if (all.length >= (body.stats?.total ?? 0) || body.items.length === 0) break;
-    }
-    return buildExportPayload(
+      return body ? { items: body.items ?? [], total: body.stats?.total } : null;
+    });
+    const all = walk.rows;
+    return {
+      ...(walk.complete ? {} : { note: shortExportNote(t, walk.rows.length) }),
+      ...buildExportPayload(
       "products",
       all.map((p) => ({ ...p, __stock: inventoryByProduct[p.id] ?? 0 })),
       locale === "en" ? "en" : "ar",
-      { machine: t("products.machine"), sparePart: t("products.sparePart") },
-      "products",
-    );
+        { machine: t("products.machine"), sparePart: t("products.sparePart") },
+        "products",
+      ),
+    };
   };
 
   const openCreate = () => {

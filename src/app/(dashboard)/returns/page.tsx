@@ -38,6 +38,7 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import { collectAllPages, shortExportNote } from "@/lib/export-pages";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -491,17 +492,17 @@ export default function ReturnsPage() {
    * one page at a time until the server says there is no more.
    */
   const exportReturns = async () => {
-    const all: ReturnRecord[] = [];
-    const size = 200;
-    for (let index = 0; index < 200; index += 1) {
-      const res = await fetch(returnsUrl(index + 1, size), { cache: "no-store" });
-      if (!res.ok) break;
+    // Every page until the set is exhausted; a walk that cannot finish says so
+    // in the file and on screen instead of writing a short sheet quietly.
+    const walk = await collectAllPages<ReturnRecord>(async (page, size) => {
+      const res = await fetch(returnsUrl(page, size), { cache: "no-store" });
+      if (!res.ok) throw new Error(`returns export request failed (${res.status})`);
       const body = (await res.json()) as { items?: ReturnRecord[]; total?: number } | null;
-      if (!Array.isArray(body?.items)) break;
-      all.push(...body.items);
-      if (all.length >= (body.total ?? 0) || body.items.length === 0) break;
-    }
+      return body ? { items: body.items ?? [], total: body.total } : null;
+    });
+    const all = walk.rows;
     return {
+      ...(walk.complete ? {} : { note: shortExportNote(t, walk.rows.length) }),
       headers: [
         t("common.type"),
         t("common.company"),

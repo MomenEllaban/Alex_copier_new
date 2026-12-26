@@ -15,6 +15,12 @@ export interface ExportPayload {
   /** Worksheet name; defaults to the export filename. */
   sheetName?: string;
   hasTotalsRow?: boolean;
+  /**
+   * Set when the export could not read the whole set. It goes into the file as a
+   * last row and on screen as a message: a short file that looks complete is
+   * worse than a failed one.
+   */
+  note?: string;
 }
 
 interface ExportButtonProps {
@@ -51,16 +57,23 @@ export default function ExportButton({ filename, getExport, disabled, columnType
         return;
       }
       const dateTag = new Date().toISOString().slice(0, 10);
-      exportRowsToXlsx(`${filename}-${dateTag}`, payload.headers, payload.rows, {
+      // The note is written into the sheet itself, under the rows, so a file that
+      // travelled away from the screen still says it is short.
+      const rows = payload.note ? [...payload.rows, [payload.note]] : payload.rows;
+      exportRowsToXlsx(`${filename}-${dateTag}`, payload.headers, rows, {
         columnTypes: payload.columnTypes ?? columnTypes,
         sheetName: payload.sheetName ?? filename,
         hasTotalsRow: payload.hasTotalsRow,
       });
-      toast.success(
-        locale === "ar"
-          ? `تم تصدير ${formatNumberAr(payload.rows.length)} صف إلى الملف`
-          : `Exported ${formatNumberAr(payload.rows.length)} rows`,
-      );
+      if (payload.note) {
+        toast.info(payload.note);
+      } else {
+        toast.success(
+          locale === "ar"
+            ? `تم تصدير ${formatNumberAr(payload.rows.length)} صف إلى الملف`
+            : `Exported ${formatNumberAr(payload.rows.length)} rows`,
+        );
+      }
     } catch {
       // The page used to swallow this: the user clicked and nothing happened.
       // Say so instead, in the page's own language.

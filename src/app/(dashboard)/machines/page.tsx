@@ -38,6 +38,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
+import { collectAllPages, shortExportNote } from "@/lib/export-pages";
 
 interface Machine {
   id: string;
@@ -238,20 +239,22 @@ export default function MachinesPage() {
   const paged = machines;
 
   const exportMachines = async () => {
-    const rows: MachineExportRow[] = [];
     const exportPageSize = 1_000;
-    for (let index = 0; index < 100; index += 1) {
-      const res = await fetch(buildMachinesUrl(index + 1, exportPageSize, true), { cache: "no-store" });
+    // Every page until the set is exhausted; a walk that cannot finish says so
+    // in the file and on screen.
+    const walk = await collectAllPages<MachineExportRow>(async (page, size) => {
+      const res = await fetch(buildMachinesUrl(page, size, true), { cache: "no-store" });
       if (!res.ok) throw new Error(`Machine export request failed (${res.status})`);
       const body = (await res.json()) as { items?: MachineExportRow[]; total?: number } | null;
       if (!body || !Array.isArray(body.items) || typeof body.total !== "number" || !Number.isSafeInteger(body.total) || body.total < 0) {
         throw new Error("Invalid machine export response");
       }
-      rows.push(...body.items);
-      if (rows.length >= body.total) return exportRows(rows);
-      if (body.items.length === 0) throw new Error("Incomplete machine export response");
-    }
-    throw new Error("Machine export exceeded its page limit");
+      return { items: body.items, total: body.total };
+    }, { pageSize: exportPageSize });
+    return {
+      ...exportRows(walk.rows),
+      ...(walk.complete ? {} : { note: shortExportNote(t, walk.rows.length) }),
+    };
   };
 
   // Same registry the importer reads. The delivery counters are two columns now

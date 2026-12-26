@@ -35,6 +35,7 @@ import ImportDialog from "@/components/ImportDialog";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
+import { collectAllPages, shortExportNote } from "@/lib/export-pages";
 
 const CONTRACT_TYPE_OPTIONS = (t: TFn) => ([
   { value: "ARCHIVE", label: t("reports.contractTypes.ARCHIVE") },
@@ -587,20 +588,22 @@ export default function ContractsPage() {
 
   const exportContracts = async () => {
     // The list is paged now, so the export walks the pages the filters match.
-    const rows: ContractExportRow[] = [];
     const exportPageSize = 1_000;
-    for (let index = 0; index < 100; index += 1) {
-      const res = await fetch(buildContractsUrl(index + 1, exportPageSize, true), { cache: "no-store" });
+    // Every page until the set is exhausted; a walk that cannot finish says so
+    // in the file and on screen.
+    const walk = await collectAllPages<ContractExportRow>(async (page, size) => {
+      const res = await fetch(buildContractsUrl(page, size, true), { cache: "no-store" });
       if (!res.ok) throw new Error(`Contract export request failed (${res.status})`);
       const body = (await res.json()) as { items?: ContractExportRow[]; total?: number } | null;
       if (!body || !Array.isArray(body.items) || typeof body.total !== "number" || !Number.isSafeInteger(body.total) || body.total < 0) {
         throw new Error("Invalid contract export response");
       }
-      rows.push(...body.items);
-      if (rows.length >= body.total) return exportRows(rows);
-      if (body.items.length === 0) throw new Error("Incomplete contract export response");
-    }
-    throw new Error("Contract export exceeded its page limit");
+      return { items: body.items, total: body.total };
+    }, { pageSize: exportPageSize });
+    return {
+      ...exportRows(walk.rows),
+      ...(walk.complete ? {} : { note: shortExportNote(t, walk.rows.length) }),
+    };
   };
 
   const exportRows = (filtered: ContractExportRow[]) => ({

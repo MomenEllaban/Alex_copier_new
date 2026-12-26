@@ -28,6 +28,7 @@ import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { effectiveMinStock, stockLevel } from "@/lib/stock-level";
+import { collectAllPages, shortExportNote } from "@/lib/export-pages";
 
 interface InventoryItem {
   id: string;
@@ -135,17 +136,17 @@ export default function InventoryPage() {
     : "";
 
   const exportInventory = async (): Promise<ExportPayload> => {
-    const rows: InventoryItem[] = [];
-    const pageSize = 500;
-    for (let index = 0; index < 40; index += 1) {
-      const res = await fetch(inventoryQuery(index + 1, pageSize), { cache: "no-store" });
-      if (!res.ok) break;
+    // Every page until the set is exhausted; a walk that cannot finish says so
+    // in the file and on screen instead of writing a short sheet quietly.
+    const walk = await collectAllPages<InventoryItem>(async (page, size) => {
+      const res = await fetch(inventoryQuery(page, size), { cache: "no-store" });
+      if (!res.ok) throw new Error(`inventory export request failed (${res.status})`);
       const body = (await res.json()) as { items?: InventoryItem[]; total?: number };
-      const batch = Array.isArray(body?.items) ? body.items : [];
-      rows.push(...batch);
-      if (batch.length < pageSize || rows.length >= (body?.total ?? 0)) break;
-    }
+      return { items: body.items ?? [], total: body.total };
+    }, { pageSize: 500 });
+    const rows = walk.rows;
     return {
+    ...(walk.complete ? {} : { note: shortExportNote(t, walk.rows.length) }),
     headers: [
       t("inventory.product"),
       t("inventory.product") + " SKU",
