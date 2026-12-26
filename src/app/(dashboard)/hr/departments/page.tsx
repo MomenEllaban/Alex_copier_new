@@ -570,11 +570,13 @@ export default function DepartmentsPage() {
               <input id="deptCodeLabel"
                 type="text"
                 required
+                dir="ltr"
                 value={deptForm.code}
-                onChange={(e) => setDeptForm({ ...deptForm, code: e.target.value })}
+                onChange={(e) => setDeptForm({ ...deptForm, code: e.target.value.replace(/[^A-Za-z0-9_-]/g, "") })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 placeholder={t("hr.departments.deptCodePlaceholder")}
               />
+              <p className="mt-1 text-[11px] text-gray-500">{t("hr.departments.deptCodeRule")}</p>
             </div>
 
             <div>

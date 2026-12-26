@@ -2274,7 +2274,8 @@
       "noDept": "No Department (General)",
       "noDepartment": "No department",
       "saveJob": "Save Job Title",
-      "statJobTitlesRegistered": "Registered titles"
+      "statJobTitlesRegistered": "Registered titles",
+      "deptCodeRule": "The department code is latin letters, digits, dash or underscore only — no spaces, no Arabic. The Arabic name goes in its own field below."
     },
     "leaves": {
       "loading": "Loading leave requests...",

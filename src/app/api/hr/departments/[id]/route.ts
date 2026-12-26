@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { departmentCodeError } from "@/lib/hr/department-code";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
@@ -51,6 +52,11 @@ async function PUT__raw(
         }
         nextManagerId = manager.id;
       }
+    }
+
+    const codeProblem = departmentCodeError(code);
+    if (codeProblem) {
+      return NextResponse.json({ error: codeProblem, code: "INVALID_DEPARTMENT_CODE", field: "code" }, { status: 400 });
     }
 
     if (code !== existing.code) {

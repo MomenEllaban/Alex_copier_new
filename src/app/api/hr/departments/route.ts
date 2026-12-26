@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { departmentCodeError } from "@/lib/hr/department-code";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { Prisma } from "@/generated/prisma/client";
@@ -50,6 +51,10 @@ async function POST__raw(request: Request) {
 
     if (!code || !name || !companyId) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+    }
+    const codeProblem = departmentCodeError(String(code).trim());
+    if (codeProblem) {
+      return NextResponse.json({ error: codeProblem, code: "INVALID_DEPARTMENT_CODE", field: "code" }, { status: 400 });
     }
 
     // A company id that does not exist used to reach the foreign key and come
