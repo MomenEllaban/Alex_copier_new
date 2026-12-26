@@ -62,7 +62,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         steps: [
           "افتح «كشوف الرواتب» ثم تبويب «سياسات الموارد البشرية والحسابات».",
           "اختار الشركة من القائمة فوق — الإعدادات لكل شركة لوحدها.",
-          "اربط: مصروف الرواتب، أجور مستحقة، سلف الموظفين، جزاءات وخصومات، التأمينات، مصلحة الضرائب، وحساب الخزينة/البنك.",
+          "اربط الحسابات السبعة اللي على الشاشة: مصروف الرواتب، أجور مستحقة، سلف الموظفين، قروض الموظفين، التأمينات، مصلحة الضرائب، وحساب الخزينة/البنك. (مفيش حساب منفصل للجزاءات والخصومات — دي بتترجع على حساب مصروف الرواتب نفسه.)",
           "احفظ، وبعدها اعتمد الكشف واقفله واصرفه.",
         ],
         effects: [
@@ -835,7 +835,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "افتح «سجل التغييرات» من مجموعة الإدارة في القائمة الجانبية.",
           "فلتر بالمستخدم أو الكيان أو نوع العملية (إضافة/تعديل/حذف) أو الشاشة أو التاريخ، أو ابحث بمعرّف السجل.",
           "اضغط على أي صف تشوف «قبل» و«بعد» كاملين والحقول اللي اتغيرت.",
-          "اضغط على اسم الكيان عشان تفتح السجل الأصلي (أمر البيع، العميل، الصنف...).",
+          "اضغط على اسم الكيان عشان تفتح السجل الأصلي — للأمر بيع والعميل والمورد والصنف والماكينة والفاتورة وسند الخزينة والكشف الرواتب والموظف. الكيانات اللي مالهاش شاشة بتظهر كنص عادي.",
         ],
         effects: [
           "التسجيل بيحصل في طبقة قاعدة البيانات، فأي مسار بيحفظ — شاشة أو API — بيتسجل من غير كود إضافي.",
@@ -2976,7 +2976,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Open Change log from the Administration group in the sidebar.",
           "Filter by user, entity, operation (create/update/delete), screen or date, or search by record id.",
           "Click a row to see the full before and after and the fields that changed.",
-          "Click the entity name to open the original record (sales order, customer, product...).",
+          "Click the entity name to open the original record — sales order, customer, supplier, product, machine, invoice, treasury voucher, payroll sheet and employee. Entities with no screen of their own are shown as plain text.",
         ],
         effects: [
           "Logging happens in the data layer, so every path that saves — a screen or an API — is recorded without extra code.",
@@ -3728,7 +3728,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         ],
         effects: [
           "Calculating neither locks the run nor pays anything; locking and payment stay two separate steps, as with the monthly run.",
-          "Locking needs the payroll accounts wired in HR settings (payroll expense, salaries payable, treasury/bank, advances, insurance, taxes). When one is missing the page shows the missing accounts and the company before you press lock, and a failed lock keeps the reason on screen until you wire them.",
+          "Locking needs the seven payroll accounts wired in HR settings (payroll expense, salaries payable, treasury/bank, advances, employee loans, insurance, taxes). When one is missing the page shows the missing accounts and the company before you press lock, and a failed lock keeps the reason on screen until you wire them. There is no separate penalties account: penalties and deductions credit back payroll expense.",
           "An employee calculated in an exceptional run is left out of the monthly run for the same month, and the other way round.",
         ],
         note: "An employee already inside a calculated monthly run appears in the excluded list and is never calculated twice.",

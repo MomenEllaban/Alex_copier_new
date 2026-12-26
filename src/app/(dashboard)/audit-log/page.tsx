@@ -50,11 +50,19 @@ const ENTITY_ROUTES: Record<string, (id: string) => string> = {
   Expense: (id) => `/expenses/${id}`,
   Treasury: (id) => `/treasury/${id}`,
   TreasuryTransaction: () => `/treasury`,
-  JournalEntry: () => `/reports`,
+  // The journal entry screen, not the reports landing page it pointed at.
+  JournalEntry: () => `/accounting/journal`,
   ReturnTransaction: (id) => `/returns/${id}`,
   Settlement: (id) => `/settlements/${id}`,
   User: () => `/users`,
   Company: () => `/companies`,
+  // Screens that hold the record, for the entities the office opens most: a
+  // payroll sheet and an employee had no link at all, so the help's «اضغط على
+  // اسم الكيان يفتح السجل الأصلي» was false for them.
+  PayrollRun: () => `/hr/payroll`,
+  Employee: () => `/hr/employees`,
+  EmployeeAdvance: () => `/hr/payroll`,
+  LeaveRequest: () => `/hr/leaves`,
 };
 
 const ACTION_LABEL: Record<string, { ar: string; en: string }> = {
@@ -368,7 +376,9 @@ export default function AuditLogPage() {
                         </td>
                         <td className="py-2 text-xs text-slate-600">
                           {Array.isArray(row.changes) && row.changes.length
-                            ? row.changes.slice(0, 5).map((change) => change.label).join("، ")
+                            ? `${row.changes.slice(0, 5).map((change) => change.label).join("، ")}${
+                                row.changes.length > 5 ? ` ${t("ui.andMore", { p1: String(row.changes.length - 5) })}` : ""
+                              }`
                             : "—"}
                         </td>
                       </tr>

@@ -2789,6 +2789,27 @@ export default function ComprehensivePayrollPage() {
                     </select>
                   </div>
 
+                  {/* The model and the journal have had a loans account all
+                      along; the screen never offered it, so loan repayments
+                      posted nowhere and the guide named a «جزاءات وخصومات»
+                      account that does not exist. */}
+                  <div>
+                    <label htmlFor="loansAccount" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.loansAccount")}</label>
+                    <select
+                      id="loansAccount"
+                      value={settings.loansAccountId || ""}
+                      onChange={(e) => setSettings({ ...settings, loansAccountId: e.target.value || null })}
+                      className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">{t("ui.chooseTheAccountFromThe")}</option>
+                      {accounts.map((acc) => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.code} - {acc.name} ({acc.accountType})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
                       {t("ui.socialInsuranceAuthorityAccount")}

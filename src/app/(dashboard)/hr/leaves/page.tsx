@@ -477,7 +477,14 @@ export default function LeavesPage() {
                     <td className="p-3 text-gray-600 max-w-xs truncate">
                       {l.reason || "-"}
                       {l.rejectReason && (
-                        <div className="text-xs text-rose-600 mt-0.5">{t("hr.leaves.rejectReasonPrefix")}{l.rejectReason}</div>
+                        // A cancelled leave kept its reason under «سبب الرفض»,
+                        // which said the request was refused when it was only
+                        // withdrawn. Approved is «مأذونة» everywhere now, and
+                        // the reason line names the thing that happened.
+                        <div className="text-xs text-rose-600 mt-0.5">
+                          {t(l.status === "CANCELLED" ? "hr.leaves.cancelReasonPrefix" : "hr.leaves.rejectReasonPrefix")}
+                          {l.rejectReason}
+                        </div>
                       )}
                     </td>
                     <td className="p-3">
