@@ -755,7 +755,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         // Name what is about to be saved: the amount, the treasury it leaves
         // from or lands in, and which of the two this voucher is. A generic
         // "do you want to continue" asks the person to remember the form.
-        const voucherWord = isReceipt ? t("ui.receipt") : t("ui.payment");
+        const voucherWord = isReceipt ? t("treasury.receiptVoucher") : t("treasury.paymentVoucher");
         const treasuryName = selectedFormTreasury?.name || t("ui.theDefaultTreasury");
         setSubmitting(false);
         const ok = await confirmAction({
@@ -824,7 +824,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       toastSuccess(
         successMessage({
           action: "saved",
-          entity: isReceipt ? "إذن استلام" : "إذن صرف",
+          entity: isReceipt ? t("treasury.receiptVoucher") : t("treasury.paymentVoucher"),
           reference: savedVoucherNumber,
           locale,
         }),
@@ -943,6 +943,11 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
               {isReceipt
                 ? t("ui.directCollectionFromCustomersContracts")
                 : t("ui.directPaymentToSuppliersEmployee")}
+            </p>
+            {/* One name for the document, here and on the guides page: the sweep
+                found the same paper called a receipt, a payment slip and a bond. */}
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              {isReceipt ? t("ui.whatThisVoucherIsCalled") : t("ui.whatThePaymentVoucherIsCalled")}
             </p>
           </div>
         </div>
