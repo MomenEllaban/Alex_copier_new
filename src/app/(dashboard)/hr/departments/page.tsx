@@ -15,6 +15,7 @@ import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
+import RowAction from "@/components/RowAction";
 import { dedupeJobTitles, summarizeDepartmentEmployeeCounts } from "@/lib/hr-department-summary";
 import { Building2, Plus, Briefcase, Users, Pencil, Trash2 } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -424,27 +425,29 @@ export default function DepartmentsPage() {
                           </span>
                           {d.id !== "__no_department__" && (
                             <div className="flex items-center gap-1">
-                              {canEdit && <button
-                                type="button"
-                                aria-label={t("ui.editP1", { p1: d.nameAr || d.name })}
+                              {/* The word, not only the icon: a row of bare
+                                  pencils and bins reads as a missing button, and
+                                  the label lived only in an aria-label nobody
+                                  sees. */}
+                              {canEdit && <RowAction
+                                label={t("common.edit")}
+                                hint={t("ui.editP1", { p1: d.nameAr || d.name })}
+                                icon={<Pencil size={14} className="shrink-0" />}
+                                tone="primary"
                                 onClick={() => {
                                   setFormError("");
                                   setEditingDeptId(d.id);
                                   setDeptForm({ code: d.code, name: d.name, nameAr: d.nameAr || "", companyId: d.companyId || "" });
                                   setShowDeptModal(true);
                                 }}
-                                className="rounded p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600"
-                              >
-                                <Pencil size={15} />
-                              </button>}
-                              {canDelete && <button
-                                type="button"
-                                aria-label={t("ui.deleteP1", { p1: d.nameAr || d.name })}
+                              />}
+                              {canDelete && <RowAction
+                                label={t("common.delete")}
+                                hint={t("ui.deleteP1", { p1: d.nameAr || d.name })}
+                                icon={<Trash2 size={14} className="shrink-0" />}
+                                tone="danger"
                                 onClick={() => void handleDeleteDept(d)}
-                                className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
-                              >
-                                <Trash2 size={15} />
-                              </button>}
+                              />}
                             </div>
                           )}
                         </div>
@@ -508,9 +511,11 @@ export default function DepartmentsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <span>{j.Department?.nameAr || j.Department?.name || t("hr.departments.general")}</span>
                           <div className="flex items-center gap-1">
-                            {canEdit && <button
-                              type="button"
-                              aria-label={t("ui.editP1", { p1: j.titleAr || j.title })}
+                            {canEdit && <RowAction
+                              label={t("common.edit")}
+                              hint={t("ui.editP1", { p1: j.titleAr || j.title })}
+                              icon={<Pencil size={14} className="shrink-0" />}
+                              tone="primary"
                               onClick={() => {
                                 setFormError("");
                                 setEditingJobId(j.id);
@@ -522,18 +527,14 @@ export default function DepartmentsPage() {
                                 });
                                 setShowJobModal(true);
                               }}
-                              className="rounded p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600"
-                            >
-                              <Pencil size={15} />
-                            </button>}
-                            {canDelete && <button
-                              type="button"
-                              aria-label={t("ui.deleteP1", { p1: j.titleAr || j.title })}
+                            />}
+                            {canDelete && <RowAction
+                              label={t("common.delete")}
+                              hint={t("ui.deleteP1", { p1: j.titleAr || j.title })}
+                              icon={<Trash2 size={14} className="shrink-0" />}
+                              tone="danger"
                               onClick={() => void handleDeleteJob(j)}
-                              className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2 size={15} />
-                            </button>}
+                            />}
                           </div>
                         </div>
                       </td>

@@ -54,7 +54,26 @@ async function GET__raw(request?: Request) {
         ledgers: { select: { balance: true, companyId: true } },
         purchaseOrders: {
           where: { status: { notIn: ["DRAFT", "CANCELLED"] } },
-          select: { id: true, supplierId: true, companyId: true, total: true, orderDate: true, createdAt: true, notes: true, status: true },
+          // The statement names each document by its own number and reads its
+          // payment terms off the order itself. Without these four the sheet fell
+          // back to an id-derived reference (PO-FBLSH1Z9) for an order the
+          // purchases screen shows as PO-2026-000009, and tagged every order as
+          // cash because it could not see how it was paid.
+          select: {
+            id: true,
+            supplierId: true,
+            companyId: true,
+            total: true,
+            orderDate: true,
+            createdAt: true,
+            notes: true,
+            status: true,
+            orderNumber: true,
+            paymentMethod: true,
+            paymentStatus: true,
+            paidAmount: true,
+            discountAmount: true,
+          },
           orderBy: { orderDate: "desc" },
         },
         returns: {

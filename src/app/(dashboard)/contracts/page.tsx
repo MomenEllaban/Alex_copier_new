@@ -1012,6 +1012,14 @@ export default function ContractsPage() {
                 <p className="text-sm text-slate-900">{viewingContract.notes}</p>
               </div>
             )}
+            {rentSchedule && rentSchedule.rows.length === 0 && (
+              // The panel answers even when there is no schedule: a contract that
+              // is not a deferred rent says so, instead of leaving a reader
+              // hunting a section that is not there.
+              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                {t("contracts.rentNoSchedule")}
+              </p>
+            )}
             {rentSchedule && rentSchedule.rows.length > 0 && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -790,7 +790,8 @@
     "rentRemaining": "Remaining",
     "rentTotalDue": "Total due from the customer",
     "rentCollected": "Collected on the contract",
-    "rentNothingCollected": "Nothing collected on this contract yet — all of it is due."
+    "rentNothingCollected": "Nothing collected on this contract yet — all of it is due.",
+    "rentNoSchedule": "This contract has no receivable schedule: one is created for a rent contract with the type «إيجار» and the payment type «آجل». This contract differs in one of the two, so revenue is recognised on collection like any other contract."
   },
   "purchases": {
     "title": "Purchases",

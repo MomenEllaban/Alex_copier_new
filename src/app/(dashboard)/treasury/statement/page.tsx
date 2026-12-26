@@ -307,8 +307,12 @@ export default function TreasuryStatementPage() {
                       <td className="whitespace-nowrap px-3 py-1.5 text-slate-700">{line.kind}</td>
                       <td className="px-3 py-1.5 text-slate-700">
                         {line.description}
-                        {line.isReversal && <span className="ms-1 text-xs font-semibold text-amber-700">(عكس)</span>}
-                        {line.reversed && <span className="ms-1 text-xs font-semibold text-rose-700">(معكوس)</span>}
+                        {/* A real space, not a margin: the margin put «(معكوس)»
+                            hard against the document number, so the row read
+                            «SO-2026-000122(معكوس)» as one word — on screen, in a
+                            copy and on the printed sheet. */}
+                        {line.isReversal && <>{" "}<span className="text-xs font-semibold text-amber-700">(عكس)</span></>}
+                        {line.reversed && <>{" "}<span className="text-xs font-semibold text-rose-700">(معكوس)</span></>}
                       </td>
                       <td className="px-3 py-1.5 text-slate-700">{line.party || "—"}</td>
                       <td className="px-3 py-1.5 font-mono text-xs text-slate-600" style={{ whiteSpace: "nowrap" }} dir="ltr">{line.voucherNumber}</td>

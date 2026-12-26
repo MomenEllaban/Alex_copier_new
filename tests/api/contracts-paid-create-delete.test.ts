@@ -87,3 +87,16 @@ describe("contracts with a paid amount (T8, T9)", () => {
     expect((await res.json()).error).toBe("الخزينة مغلقة");
   });
 });
+
+describe("the statement names a purchase order by its own number", () => {
+  it("the supplier list hands the statement the order's number and its terms", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/suppliers/route.ts"), "utf8");
+    // Without these the statement fell back to an id-derived reference
+    // (PO-FBLSH1Z9) for an order the purchases screen shows as PO-2026-000009.
+    for (const field of ["orderNumber: true", "paymentMethod: true", "paidAmount: true", "discountAmount: true"]) {
+      expect(route).toContain(field);
+    }
+  });
+});
