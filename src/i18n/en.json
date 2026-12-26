@@ -2841,6 +2841,7 @@
     "wagesAndSalariesExpenseAccount": "Wages and salaries expense account (debit) *",
     "chooseTheAccountFromThe": "-- choose the account from the chart of accounts --",
     "loansAccount": "Employee loans account",
+    "whatTheProductCardsCount": "The cards count what the table is showing after the filter, so they add up to the rows under them. The archived chip counts this company's archived products whatever the search says, because its job is to tell you there is something to go back to. The stock figure sums the filtered products' stock across every warehouse.",
     "andMore": "and {p1} more",
     "salariesPayableAccountCredit": "Salaries payable account (credit) *",
     "mainTreasuryCashAccount": "Main treasury / cash account *",

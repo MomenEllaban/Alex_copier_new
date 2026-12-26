@@ -89,18 +89,107 @@ async function GET__raw(request: Request) {
       createdAt: { createdAt: "desc" },
     });
 
-    const products = await prisma.product.findMany({
-      where: {
-        ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
-        ...(archivedParam === "1"
-          ? { isActive: false }
-          : archivedParam === "all"
+    // The duplicate-name check on the form must see the whole catalogue, filtered
+    // or not: a name that exists in a filter you cannot see is still a duplicate.
+    // So the page asks for the names on their own, which is a few columns instead
+    // of every product row.
+    if (urlParams.get("names") === "1") {
+      const names = await prisma.product.findMany({
+        where: scopedCompanyId ? { companyId: scopedCompanyId } : {},
+        select: { id: true, name: true, companyId: true, isActive: true },
+        orderBy: { name: "asc" },
+      });
+      return NextResponse.json(names);
+    }
+
+    // The list's filters, in the query: the search, the type, the company and the
+    // archived switch ran in the browser over the whole catalogue, and the page
+    // sliced 25 rows out of it (audit 2.3). «الكل» adds no clause.
+    const search = (urlParams.get("q") ?? "").trim();
+    const typeFilter = (urlParams.get("type") ?? "").trim();
+    const listCompanyId = (urlParams.get("filterCompanyId") ?? "").trim();
+    const activeParam = (urlParams.get("active") ?? "").trim();
+    const filterClauses: Record<string, unknown>[] = [];
+    if (search) {
+      filterClauses.push({
+        OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { sku: { contains: search, mode: "insensitive" } },
+          { egsCode: { contains: search, mode: "insensitive" } },
+        ],
+      });
+    }
+    if (typeFilter) filterClauses.push({ productType: typeFilter });
+    if (listCompanyId) filterClauses.push({ companyId: listCompanyId });
+    if (activeParam === "true" || activeParam === "false") {
+      filterClauses.push({ isActive: activeParam === "true" });
+    }
+    const where = {
+      ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
+      ...(archivedParam === "1"
+        ? { isActive: false }
+        : archivedParam === "all"
+          ? {}
+          : includeInactive
             ? {}
-            : includeInactive
-              ? {}
-              : { isActive: true }),
-        ...(tradeInOnly ? { isTradeIn: true } : {}),
-      },
+            : { isActive: true }),
+      ...(tradeInOnly ? { isTradeIn: true } : {}),
+      ...(filterClauses.length ? { AND: filterClauses } : {}),
+    };
+
+    // A paged request gets its page and the numbers the cards show. The three
+    // rules the screen follows:
+    //  - the cards count the filtered set, so they add up to the rows under them;
+    //  - the archived chip counts this company's archived rows whatever the text
+    //    filter says, because its job is to tell you there is something to go
+    //    back to;
+    //  - the stock card sums the filtered products' stock, which is a sum over
+    //    another table, so the ids come first and the inventory is grouped once.
+    const rawPage = Number(urlParams.get("page"));
+    const rawSize = Number(urlParams.get("pageSize"));
+    if (Number.isFinite(rawPage) && rawPage > 0 && Number.isFinite(rawSize) && rawSize > 0) {
+      const page = Math.floor(rawPage);
+      const pageSize = Math.min(Math.floor(rawSize), 200);
+      const [items, total, machineCount, sparePartCount, archivedCount, ids] = await Promise.all([
+        prisma.product.findMany({
+          where,
+          include: { company: true },
+          orderBy: [orderBy, { id: "asc" }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.product.count({ where }),
+        prisma.product.count({ where: { AND: [where, { productType: "MACHINE" }] } }),
+        prisma.product.count({ where: { AND: [where, { productType: "SPARE_PART" }] } }),
+        prisma.product.count({
+          where: {
+            ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
+            ...(listCompanyId ? { companyId: listCompanyId } : {}),
+            isActive: false,
+          },
+        }),
+        prisma.product.findMany({ where, select: { id: true } }),
+      ]);
+      const stockGroups = ids.length
+        ? await prisma.warehouseInventory.groupBy({
+            by: ["productId"],
+            where: { productId: { in: ids.map((row) => row.id) } },
+            _sum: { quantity: true },
+          })
+        : [];
+      const stockQty = stockGroups.reduce((sum, row) => sum + Number(row._sum.quantity ?? 0), 0);
+      return NextResponse.json({
+        items,
+        total,
+        page,
+        pageSize,
+        stats: { total, machines: machineCount, spareParts: sparePartCount, stockQty },
+        archivedCount,
+      });
+    }
+
+    const products = await prisma.product.findMany({
+      where,
       include: { company: true },
       // The order travels with the request; only a column this list offers is
       // accepted, and the default stays alphabetical.
