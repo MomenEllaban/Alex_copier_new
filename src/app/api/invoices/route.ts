@@ -312,6 +312,10 @@ async function GET__raw(request: Request) {
 
       invoiceData = {
         type: "contract",
+        // The document title follows the contract type (rental, maintenance,
+        // maintenance and parts, visits, archive) instead of one generic label
+        // (T5).
+        subType: contract.contractType,
         id: contract.id,
         referenceNumber: contract.contractNumber,
         date: contract.startDate.toISOString(),

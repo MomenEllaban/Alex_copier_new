@@ -72,9 +72,28 @@ const BASE_THEMES: Record<string, InvoiceTheme> = {
   return: { labelAr: "مرتجع", labelEn: "Return", accent: "#dc2626", dark: "#b91c1c", soft: "#fee2e2" },
 };
 
+/**
+ * A contract's paper follows the contract, not one generic label: a rental
+ * contract printed as «عقد صيانة» is a wrong document in the customer's hand
+ * (T5). Each type carries its own title in both languages.
+ */
+const CONTRACT_SUBTHEMES: Record<string, InvoiceTheme> = {
+  RENTAL: { labelAr: "عقد إيجار", labelEn: "Rental Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+  MAINTENANCE_ONLY: { labelAr: "عقد صيانة", labelEn: "Maintenance Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+  MAINTENANCE_AND_PARTS: { labelAr: "عقد صيانة وقطع غيار", labelEn: "Maintenance and Parts Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+  MAINTENANCE_AND_PRINTING: { labelAr: "عقد صيانة وطباعة", labelEn: "Maintenance and Printing Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+  VISIT: { labelAr: "عقد زيارات", labelEn: "Visit Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+  WARRANTY: { labelAr: "عقد ضمان", labelEn: "Warranty Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+  CONTRACT_REQUIRED: { labelAr: "عقد مطلوب", labelEn: "Required Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+  ARCHIVE: { labelAr: "عقد مؤرشف", labelEn: "Archived Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
+};
+
 function getTheme(data: InvoiceData): InvoiceTheme {
   if (data.type === "sale" && data.subType && SALE_SUBTHEMES[data.subType]) {
     return SALE_SUBTHEMES[data.subType];
+  }
+  if (data.type === "contract" && data.subType && CONTRACT_SUBTHEMES[data.subType]) {
+    return CONTRACT_SUBTHEMES[data.subType];
   }
   return BASE_THEMES[data.type] || BASE_THEMES.sale;
 }
