@@ -727,7 +727,10 @@ export default function MachinesPage() {
                 {paged.map((machine) => (
                   <tr key={machine.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm">
-                      {machine.serialNumber}
+                      <span>{machine.serialNumber}</span>
+                      {/* A real space between the serial and the chip: the margin
+                          alone glued them into «TEST-SN-0001بدون شركة». */}
+                      {" "}
                       {machine.isPrinter ? (<span className="ms-2 inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-700">{t("machines.printer")}</span>) : null}
                       {/* The machine's own company, not the product it came from: a machine
                         can have a company and no product, and the column used to read the
