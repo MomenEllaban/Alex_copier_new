@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { supplierBalanceStats } from "@/lib/supplier-balance-stats";
+import { supplierBalanceStats, supplierPurchasesCell, supplierPurchasesExport } from "@/lib/supplier-balance-stats";
 
 /**
  * «صافي المشتريات» مش رصيد المورد.
@@ -33,5 +33,26 @@ describe("the supplier balances figures", () => {
     const stats = supplierBalanceStats([{ balance: 9_000, purchaseOrders: [{}, {}] }]);
     expect(stats.ordersCount).toBe(2);
     expect(stats.totalPurchases).toBe(0);
+  });
+});
+
+describe("the purchases column reads like the card", () => {
+  it("shows zero for a supplier who only carries an opening balance", () => {
+    // The row under a card reading 0 must not print 711,000 in its purchases
+    // column, and neither must the printed sheet or the exported file.
+    const row = { balance: 711_000, totalPurchases: 0, ordersCount: 0 };
+    expect(supplierPurchasesCell(row)).toBe(0);
+    expect(supplierPurchasesExport(row)).toBe("0");
+    expect(supplierBalanceStats([row]).totalPurchases).toBe(0);
+  });
+
+  it("prints nothing when the row carries no purchases figure at all", () => {
+    expect(supplierPurchasesCell({ balance: 500 })).toBe(0);
+    expect(supplierPurchasesExport({ balance: 500 })).toBe("");
+  });
+
+  it("prints the purchases when there are purchases", () => {
+    expect(supplierPurchasesCell({ balance: 500, totalPurchases: 1_200 })).toBe(1_200);
+    expect(supplierPurchasesExport({ balance: 500, totalPurchases: 1_200 })).toBe("1200");
   });
 });

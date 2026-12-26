@@ -266,6 +266,25 @@ export async function GET(request: Request) {
   // its name, never by the id stored on the row. Resolve the page's ids in one
   // pass per table so the reader sees the number they can search for.
   const recordRefs = await resolveRecordRefs(rows);
+  // The approval note lived in the ApprovalLog row, and skipping that row in the
+  // audit hook (so an approval stopped appearing twice) took the note off the
+  // screen with it: the run's update was there, «قفل كشف رواتب … مع القيد» was
+  // not. The note is read from its own table and carried on the row it belongs
+  // to, so nothing an accountant used to see is lost.
+  const approvalIds = [...new Set(rows.map((row) => row.entityId).filter((id): id is string => Boolean(id)))];
+  const approvalNotes = approvalIds.length
+    ? await prisma.approvalLog.findMany({
+        where: { entityId: { in: approvalIds }, notes: { not: null } },
+        select: { entityId: true, notes: true },
+        orderBy: { createdAt: "asc" },
+      })
+    : [];
+  const noteByEntity = new Map<string, string>();
+  for (const note of approvalNotes) {
+    if (!note.notes) continue;
+    const existing = noteByEntity.get(note.entityId);
+    noteByEntity.set(note.entityId, existing ? `${existing} · ${note.notes}` : note.notes);
+  }
   const readable = rows.map((row) => {
     // The snapshots are the record, not the answer. Sending them put a user
     // row's passwordHash, tokenVersion and displayPassword in the browser's
@@ -277,7 +296,13 @@ export async function GET(request: Request) {
     return {
       ...rest,
       recordRef: auditRecordRef(row) ?? (row.entityId ? recordRefs.get(row.entityId) ?? null : null),
-      changes: describeAuditRow(row as never, { locale: "ar", names }),
+      changes: [
+        ...describeAuditRow(row as never, { locale: "ar", names }),
+        // The approval note is not a field change: it is what the approver wrote.
+        ...(row.entityId && noteByEntity.has(row.entityId)
+          ? [{ field: "approvalNote", label: "ملاحظة الاعتماد", from: "", to: noteByEntity.get(row.entityId) as string }]
+          : []),
+      ],
     };
   });
 
