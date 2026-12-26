@@ -275,15 +275,29 @@ export async function GET(request: Request) {
   const approvalNotes = approvalIds.length
     ? await prisma.approvalLog.findMany({
         where: { entityId: { in: approvalIds }, notes: { not: null } },
-        select: { entityId: true, notes: true },
+        // entityId + createdAt: the note is looked up by entity and placed by
+        // time, and the table grows with every approval. Indexed in
+        // 20261226230000_approvallog_entity_index.
+        select: { entityId: true, notes: true, createdAt: true },
         orderBy: { createdAt: "asc" },
       })
     : [];
-  const noteByEntity = new Map<string, string>();
+  // The note belongs to the row that records the same moment, not to every row
+  // that shares the entity: on a record with a create, an edit and an approval,
+  // all three carried it, and a reader scanning row by row would think the note
+  // belonged to the create. Each note goes to the closest row of its own entity.
+  const noteByRowId = new Map<string, string>();
   for (const note of approvalNotes) {
     if (!note.notes) continue;
-    const existing = noteByEntity.get(note.entityId);
-    noteByEntity.set(note.entityId, existing ? `${existing} · ${note.notes}` : note.notes);
+    let best: { id: string; distance: number } | null = null;
+    for (const row of rows) {
+      if (row.entityId !== note.entityId) continue;
+      const distance = Math.abs(new Date(row.createdAt).getTime() - new Date(note.createdAt).getTime());
+      if (!best || distance < best.distance) best = { id: row.id, distance };
+    }
+    if (!best) continue;
+    const existing = noteByRowId.get(best.id);
+    noteByRowId.set(best.id, existing ? `${existing} · ${note.notes}` : note.notes);
   }
   const readable = rows.map((row) => {
     // The snapshots are the record, not the answer. Sending them put a user
@@ -299,8 +313,8 @@ export async function GET(request: Request) {
       changes: [
         ...describeAuditRow(row as never, { locale: "ar", names }),
         // The approval note is not a field change: it is what the approver wrote.
-        ...(row.entityId && noteByEntity.has(row.entityId)
-          ? [{ field: "approvalNote", label: "ملاحظة الاعتماد", from: "", to: noteByEntity.get(row.entityId) as string }]
+        ...(noteByRowId.has(row.id)
+          ? [{ field: "approvalNote", label: "ملاحظة الاعتماد", from: "", to: noteByRowId.get(row.id) as string }]
           : []),
       ],
     };
