@@ -40,7 +40,6 @@ import {
   type PrintSummaryField,
 } from "@/lib/print-layout";
 import { displayOrderReference } from "@/lib/order-reference";
-import { getJumlaSupplierLedger } from "@/lib/jumla-suppliers-ledger";
 
 export interface PurchaseOrderLite {
   orderNumber?: string | null;
@@ -154,7 +153,6 @@ export function buildSupplierStatement(
   openingBalance: number = 0,
 ): SupplierStatement {
   const isEn = locale === "en";
-  const jumlaLedger = supplierName ? getJumlaSupplierLedger(supplierName) : null;
   const orders = allOrders
     .filter((o) => o.supplierId === supplierId && isPayableOrder(o.status))
     .sort(
@@ -178,106 +176,6 @@ export function buildSupplierStatement(
 
   const payments = allPayments.filter((p) => p.supplierId === supplierId);
 
-  // 1. If detailed Jumla Ledger exists, build canonical 7-column accounting ledger
-  if (jumlaLedger) {
-    let sumCredit = 0;
-    let sumDebit = 0;
-    const entries: SupplierStatementEntry[] = jumlaLedger.movements.map((m, idx) => {
-      sumCredit += m.credit;
-      sumDebit += m.debit;
-      let kind: SupplierStatementEntry["kind"] = "PURCHASE";
-      if (m.docType === "كاش" || m.docType === "صرف نقدية") kind = "PAYMENT";
-      else if (m.docType === "استلام نقدية") kind = "RECEIPT";
-      else if (m.docType === "رصيد افتتاحي موردين") kind = "OPENING";
-
-      return {
-        kind,
-        id: `mvt-${m.docNumber}-${idx}`,
-        date: m.date,
-        docNumber: m.docNumber,
-        docType: m.docType,
-        label: m.notes || m.docType,
-        debit: m.debit,
-        credit: m.credit,
-        runningBalance: m.runningBalance,
-        amount: m.credit > 0 ? m.credit : -m.debit,
-        status: "CONFIRMED",
-      };
-    });
-
-    // Check for any newly added database payments that exceed the historical seed
-    const historicalMovements = jumlaLedger.movements.filter((m) => m.debit > 0);
-    const historicalPaymentsCount = historicalMovements.length;
-    let running = entries.length > 0 ? entries[entries.length - 1].runningBalance : jumlaLedger.finalBalance;
-    let extraPaid = 0;
-    let latestPaymentDate = jumlaLedger.lastPaymentDate;
-    let latestPaymentAmount = jumlaLedger.lastPaymentAmount;
-
-    let extraList: SupplierPaymentLite[] = [];
-    if (payments.length > historicalPaymentsCount) {
-      const sortedNew = [...payments].sort(
-        (a, b) => new Date(a.paymentDate).getTime() - new Date(b.paymentDate).getTime()
-      );
-      extraList = sortedNew.slice(historicalPaymentsCount);
-    } else if (payments.length > 0) {
-      const historicalDocs = new Set(
-        historicalMovements.map((m) => m.docNumber).filter((d): d is string => Boolean(d && d !== "—"))
-      );
-      extraList = payments.filter((p) => p.docNumber && !historicalDocs.has(p.docNumber));
-    }
-
-    if (extraList.length > 0) {
-      for (const p of extraList) {
-        const isReceipt = p.paymentMethod === "RECEIPT" || p.amount < 0;
-        const absAmt = Math.abs(p.amount);
-        running -= p.amount;
-        extraPaid += p.amount;
-        if (!isReceipt) {
-          latestPaymentDate = new Date(p.paymentDate).toISOString().slice(0, 10);
-          latestPaymentAmount = p.amount;
-        }
-        entries.push({
-          kind: isReceipt ? "RECEIPT" : "PAYMENT",
-          id: p.id,
-          date: new Date(p.paymentDate).toISOString().slice(0, 10),
-          docNumber: p.docNumber || "—",
-          docType: isReceipt ? "استلام نقدية" : p.notes?.includes("صرف") ? "صرف نقدية" : "كاش",
-          label: p.notes || (isReceipt
-            ? (isEn ? "Cash received from the supplier" : "استلام نقدية من المورد")
-            : (isEn ? "Cash payment to the supplier" : "سداد دفعة نقدية للمورد")),
-          debit: isReceipt ? 0 : absAmt,
-          credit: isReceipt ? absAmt : 0,
-          runningBalance: running,
-          amount: isReceipt ? absAmt : -absAmt,
-          status: "COMPLETED",
-        });
-      }
-    }
-
-    const purchaseOrdersCount = jumlaLedger.movements.filter(
-      (m) => m.docType === "فاتورة مشتريات"
-    ).length;
-
-    return {
-      supplierId,
-      supplierName: jumlaLedger.name,
-      code: jumlaLedger.code,
-      orders,
-      returns,
-      payments,
-      entries,
-      ordersCount: purchaseOrdersCount || orders.length,
-      totalPurchases: sumCredit,
-      totalPaid: sumDebit + extraPaid,
-      returnsTotal: 0,
-      balance: running,
-      lastOrderDate: entries.length > 0 ? entries[entries.length - 1].date : null,
-      lastPaymentDate: latestPaymentDate,
-      lastPaymentAmount: latestPaymentAmount,
-    };
-  }
-
-  // 2. Standard DB supplier fallback
   const totalPurchases = orders.reduce((s, o) => s + (o.total || 0), 0);
   const returnsTotal = returns.reduce((s, r) => s + (r.total || 0), 0);
   const totalPayments = payments.reduce((s, p) => s + (p.amount || 0), 0);

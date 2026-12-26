@@ -1,5 +1,6 @@
 "use client";
 
+import type { SupplierInvoiceDetail } from "@/lib/jumla-suppliers-ledger";
 import { useState } from "react";
 import { formatNumberAr } from "@/lib/format-number";
 import { Printer, Download, Receipt, Package, FileText, CheckCircle2, ArrowDownLeft, ArrowUpRight, Wallet, Pencil, Trash2, Link2 } from "lucide-react";
@@ -16,7 +17,6 @@ import {
   type PurchaseReturnLite,
   type SupplierPaymentLite,
 } from "@/lib/supplier-statement";
-import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
 
 interface Props {
   open: boolean;
@@ -58,7 +58,11 @@ export default function SupplierStatementModal({
   if (!open) return null;
 
   const statement = buildSupplierStatement(supplierId, orders, returns, supplierName, payments, locale, Number(openingBalance ?? 0));
-  const invoiceDetails = getJumlaSupplierInvoices(supplierName);
+  // The old system's invoice breakdown is no longer a source: the books are.
+  // His purchase orders are the invoices now, and the statement's own ledger
+  // lines carry them. Nothing is drawn from the historical file any more, so
+  // this tab has nothing to show and stays hidden.
+  const invoiceDetails: SupplierInvoiceDetail[] = [];
   const paymentById = new Map((statement.payments || []).map((p) => [p.id, p]));
   const showActions = Boolean(onEditPayment || onDeletePayment);
 

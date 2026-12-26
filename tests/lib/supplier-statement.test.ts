@@ -146,7 +146,7 @@ describe("buildSupplierStatement", () => {
     expect(receiptEntry?.credit).toBe(1500);
   });
 
-  it("integrates new payments seamlessly into jumla ledger suppliers", () => {
+  it("builds from the books even for a name the old ledger carries", () => {
     const extraPayments = [
       {
         id: "pay-extra-1",
@@ -157,10 +157,12 @@ describe("buildSupplierStatement", () => {
         notes: "دفعة إضافية كاش",
       },
     ];
-    // "رضا امين" has base purchases 1,219,000, base payments 393,000 -> base balance 826,000
-    const st = buildSupplierStatement("any", [], [], "رضا امين", extraPayments);
-    expect(st.totalPurchases).toBe(1219000);
-    expect(st.totalPaid).toBe(393000 + 50000);
+    // The old جملة آلات file carries «رضا امين» with a closing balance of 826,000.
+    // It is history now: the sheet is the opening row on his ledger (826,000) plus
+    // his documents, and this payment brings it to 776,000.
+    const st = buildSupplierStatement("any", [], [], "رضا امين", extraPayments as never, "ar", 826000);
+    expect(st.totalPurchases).toBe(0);
+    expect(st.totalPaid).toBe(50000);
     expect(st.balance).toBe(826000 - 50000); // 776,000
   });
 });

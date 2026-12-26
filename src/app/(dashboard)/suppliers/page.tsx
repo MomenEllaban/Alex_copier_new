@@ -1,5 +1,6 @@
 "use client";
 
+import type { SupplierInvoiceDetail } from "@/lib/jumla-suppliers-ledger";
 import SortableTh from "@/components/SortableTh";
 import { arabicFieldError } from "@/lib/arabic-form-validation";
 import { useEffect, useState } from "react";
@@ -37,7 +38,6 @@ import {
   type PurchaseReturnLite,
   type SupplierPaymentLite,
 } from "@/lib/supplier-statement";
-import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
 import { openPrintUrl, printHtmlDocument } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -542,7 +542,9 @@ export default function SuppliersPage() {
       >
         {selected && (() => {
           const st = buildSupplierStatement(selected.id, orders, returns, selected.name, payments, locale, Number(selected.openingBalance ?? 0));
-          const invList = getJumlaSupplierInvoices(selected.name);
+          // The books are the source: his purchase orders are his invoices. The
+          // historical file's invoice breakdown is not read here any more.
+          const invList: SupplierInvoiceDetail[] = [];
           const dateFmt = (v: string) => {
             try {
               if (v.includes("/")) return v;

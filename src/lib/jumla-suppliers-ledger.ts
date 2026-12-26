@@ -1,4 +1,23 @@
 /**
+ * HISTORICAL DATA — NOT A SOURCE.
+ *
+ * This is the previous system's جملة آلات suppliers ledger, kept as a record of
+ * what it said. Its last movement is 31/8/2026 and its nine suppliers sum to
+ * 2,281,900, while the books' six suppliers with a balance sum to 711,000 — the
+ * figure the payables opening balance was loaded with and the one the dashboard's
+ * «مستحق علينا» shows.
+ *
+ * The books are the source of truth: a supplier's balance is his SupplierLedger
+ * opening row, his purchase orders, his supplier payments and his receipt
+ * vouchers (src/lib/supplier-statement-server.ts). Nothing at runtime reads this
+ * file, and nothing may: a statement taken from it carries a balance no account
+ * carries.
+ *
+ * Three suppliers in this file — رضا امين, سامح الشرقاوي, طارق سرحان — have no
+ * record in the system at all; whether to create them is the owner's decision.
+ */
+
+/**
  * Jumla Machines (شركة جملة آلات) Suppliers Detailed Ledger.
  * Source: ده ملف موردين. تبع شركه الجمله الات فقط.md
  * Exact accounting movements with dates, document numbers, types, debit, credit, running balance, and notes.
