@@ -1158,6 +1158,7 @@
     "searchPlaceholder": "Search by category, description, or company...",
     "categoryFilter": "Category",
     "expenseCategories": "Expense Categories",
+    "salesCategories": "Sales categories",
     "addCategory": "Add Category",
     "editCategory": "Edit Category",
     "categoryName": "Category Name",

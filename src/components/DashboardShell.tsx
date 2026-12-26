@@ -63,6 +63,24 @@ const pageTitles: Record<string, string> = {
   "/hr/payroll": "navigation.hrPayroll",
   "/hr/departments": "navigation.hrDepartments",
   "/error-reports": "navigation.errorReports",
+  // Routes that had no entry of their own. The header fell through to
+  // «لوحة التحكم» on all of them, and on /customers/balances the prefix rule
+  // below caught it first and printed «الاختبارات» above a page titled «أرصدة
+  // العملاء». Every screen gets its own name now.
+  "/accounting/journal": "ui.entries",
+  "/accounting/manual-entry": "ui.manualEntry",
+  "/accounts": "ui.chartOfAccounts",
+  "/accounts/opening-balances": "ui.openingBalances",
+  "/audit-log": "navigation.auditLog",
+  "/customers/balances": "customers.balancesTitle",
+  "/expenses/categories": "ui.expenseCategories",
+  "/reports/company-monthly": "reports.companyMonthly",
+  "/reports/company-treasury": "reports.treasuryBalance",
+  "/reports/stock-without-value": "reports.stockWithoutValue",
+  "/sales/categories": "ui.salesCategories",
+  "/suppliers/balances": "suppliers.balancesTitle",
+  "/treasury/statement": "ui.statement",
+  "/dashboard": "dashboard.title",
 };
 
 /**
@@ -71,7 +89,13 @@ const pageTitles: Record<string, string> = {
  * generic `/customers`.
  */
 const pageTitlePrefixes: [string, string][] = [
+  // A customer's own tests page. This used to be the bare prefix `/customers/`,
+  // which claimed every route under it — so /customers/balances showed
+  // «الاختبارات» above a table of balances.
   ["/customers/", "copierTests.title"],
+];
+const pageTitlePatterns: [RegExp, string][] = [
+  [/^\/customers\/[^/]+\/tests$/, "copierTests.title"],
 ];
 
 /**
@@ -96,8 +120,11 @@ export default function DashboardShell({
   const pathname = usePathname();
   const { t, dir } = useI18n();
 
+  // Exact route first, then a pattern that names the whole route shape, and only
+  // then a prefix — so a page never borrows a neighbour's title.
+  const patternTitle = pageTitlePatterns.find(([pattern]) => pattern.test(pathname))?.[1];
   const prefixTitle = pageTitlePrefixes.find(([prefix]) => pathname.startsWith(prefix))?.[1];
-  const titleKey = pageTitles[pathname] || prefixTitle || "dashboard.title";
+  const titleKey = pageTitles[pathname] || patternTitle || prefixTitle || "dashboard.title";
 
   return (
     <div

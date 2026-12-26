@@ -79,6 +79,17 @@ export default function JournalPage() {
   // that mixes three companies' books is not a trial balance. They say so and
   // point at the picker instead of quietly showing nothing (T14).
   const everyCompany = companyId === "all";
+  /**
+   * A trial balance and a ledger are one company's books. The screen opened on
+   * «كل الشركات», which has no meaning for them, so the accountant landed on
+   * zeros and «لا توجد بيانات» until he noticed the picker. Opening either tab
+   * now picks the first company he can see, and he can still change it.
+   */
+  const pickACompanyForTheBooks = () => {
+    if (companyId !== "all") return;
+    const first = companies[0]?.id;
+    if (first) setCompanyId(first);
+  };
   const [tab, setTab] = useState<"journal" | "trial" | "ledger">("journal");
   // دفتر الأستاذ: حركة حساب واحد بالتفصيل لنفس الفترة.
   const [ledgerAccounts, setLedgerAccounts] = useState<Array<{ id: string; code: string; name: string }>>([]);
@@ -534,11 +545,11 @@ export default function JournalPage() {
               className={`px-3 py-2 ${tab === "journal" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
             >{t("ui.entries")}</button>
             <button
-              onClick={() => setTab("trial")}
+              onClick={() => { setTab("trial"); pickACompanyForTheBooks(); }}
               className={`px-3 py-2 ${tab === "trial" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
             >{t("ui.trialBalance")}</button>
             <button
-              onClick={() => { setTab("ledger"); setLedgerPage(1); }}
+              onClick={() => { setTab("ledger"); setLedgerPage(1); pickACompanyForTheBooks(); }}
               className={`px-3 py-2 ${tab === "ledger" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
             >دفتر الأستاذ</button>
           </div>

@@ -22,6 +22,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { PurchaseOrderLite, PurchaseReturnLite, SupplierPaymentLite } from "@/lib/supplier-statement";
 import { formatNumberAr } from "@/lib/format-number";
+import { supplierBalanceStats } from "@/lib/supplier-balance-stats";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 
@@ -122,15 +123,10 @@ export default function SupplierBalancesPage() {
       (!companyFilter || s.companyId === companyFilter),
   );
 
-  const stats = useMemo(() => {
-    return {
-      count: filtered.length,
-      totalDue: filtered.reduce((sum, s) => sum + (s.balance || 0), 0),
-      totalPurchases: filtered.reduce((sum, s) => sum + (s.totalPurchases || s.balance || 0), 0),
-      ordersCount: filtered.reduce((sum, s) => sum + (s.ordersCount || s.purchaseOrders?.length || 0), 0),
-      returnsTotal: filtered.reduce((sum, s) => sum + (s.returnsTotal || 0), 0),
-    };
-  }, [filtered]);
+  // A purchases figure is the sum of purchase documents, never the payable: the
+  // card read «صافي المشتريات 711,000» over «0 فاتورة» because it fell back to
+  // the supplier's balance, which was an opening balance, not a purchase.
+  const stats = useMemo(() => supplierBalanceStats(filtered), [filtered]);
 
   const hasActiveFilters = search !== "" || companyFilter !== "";
   const resetFilters = () => {

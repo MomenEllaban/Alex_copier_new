@@ -1151,6 +1151,7 @@
     "searchPlaceholder": "ابحث بالفئة أو الوصف أو الشركة...",
     "categoryFilter": "الفئة",
     "expenseCategories": "فئات المصروفات",
+    "salesCategories": "فئات المبيعات",
     "addCategory": "إضافة فئة",
     "editCategory": "تعديل الفئة",
     "categoryName": "اسم الفئة",
