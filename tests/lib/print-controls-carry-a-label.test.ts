@@ -119,7 +119,7 @@ describe("a print control says what it prints", () => {
 describe("exporting an empty screen says so", () => {
   it("the journal refuses an empty export with a message instead of a blank file", () => {
     const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/accounting/journal/page.tsx"), "utf8");
-    const body = page.slice(page.indexOf("const exportCsv = () =>"));
+    const body = page.slice(page.indexOf("const exportCsv = async () =>"));
     const guard = body.indexOf('t("common.nothingToExport")');
     const write = body.indexOf("exportRowsToXlsx(");
     expect(guard).toBeGreaterThan(-1);

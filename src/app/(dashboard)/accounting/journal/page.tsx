@@ -372,7 +372,33 @@ export default function JournalPage() {
 
   // التصدير بيطلّع كل الصفوف المفلترة، مش الصفحة اللي على الشاشة بس.
   // xlsx بنفس شكل باقي الشاشات: ترويسة عربية واسم ورقة، مش CSV (T12).
-  const exportCsv = () => {
+  const [exporting, setExporting] = useState(false);
+
+  /**
+   * كل صفوف الفلتر، مش الصفحة اللي على الشاشة.
+   *
+   * The workbook used to be written from `entries` — the twenty-five rows the
+   * screen had loaded — so an accountant exported 682 journal entries and kept
+   * 25, with nothing on the sheet saying the rest were missing. The API pages,
+   * so the export walks the pages with the screen's own filters, exactly as the
+   * printed journal does.
+   */
+  const loadAllJournalEntries = async (): Promise<JournalEntryRow[]> => {
+    const all: JournalEntryRow[] = [];
+    let pageNumber = 1;
+    let pages = 1;
+    do {
+      const res = await fetch(`/api/accounting/journal?${query}&page=${pageNumber}&pageSize=200`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || t("ui.couldNotLoadTheEntries"));
+      all.push(...((data.entries || []) as JournalEntryRow[]));
+      pages = Math.max(1, Number(data.pages || 1));
+      pageNumber += 1;
+    } while (pageNumber <= pages);
+    return all;
+  };
+
+  const exportCsv = async () => {
     const name = companyName ? `${companyName} - ` : "";
     // ملف فاضي مش تصدير: من غير الكلمة دي الضغطة بتبان كأن الشاشة علّقت.
     const rowCount = tab === "journal" ? entries.length : tab === "ledger" ? (ledger?.rows?.length ?? 0) : rows.length;
@@ -383,7 +409,17 @@ export default function JournalPage() {
     if (tab === "journal") {
       const headers = [t("ui.entryNumber"), t("ui.date"), t("ui.account"), t("ui.debit"), t("ui.credit_3"), t("ui.description")];
       const body: string[][] = [];
-      for (const entry of entries) {
+      setExporting(true);
+      let allEntries: JournalEntryRow[];
+      try {
+        allEntries = await loadAllJournalEntries();
+      } catch {
+        toastError(t("ui.couldNotLoadTheEntries"));
+        return;
+      } finally {
+        setExporting(false);
+      }
+      for (const entry of allEntries) {
         entry.items.forEach((line, index) => {
           body.push([
             index === 0 ? entry.entryNumber : "",
@@ -518,7 +554,7 @@ export default function JournalPage() {
           <button onClick={() => print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
             <Printer size={15} /> {t("ui.print")}
           </button>
-          <button onClick={() => exportCsv()} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          <button onClick={() => void exportCsv()} disabled={exporting} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
             <FileSpreadsheet size={15} /> {t("ui.export")}
           </button>
         </div>
