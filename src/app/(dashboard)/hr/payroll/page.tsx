@@ -2852,6 +2852,9 @@ export default function ComprehensivePayrollPage() {
                       {t("ui.attendanceTrackingHint")}
                     </label>
                   </div>
+                  <div className="sm:col-span-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-6 text-sky-900">
+                    {t("ui.workDayExplainer", { p1: settings.workStartTime || "09:00", p2: settings.workEndTime || "17:00" })}
+                  </div>
                   <div>
                     <label htmlFor="daytimeOvertimeMultiplier" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.daytimeOvertimeMultiplier")}</label>
                     <input id="daytimeOvertimeMultiplier"

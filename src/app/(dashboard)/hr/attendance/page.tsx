@@ -348,6 +348,11 @@ export default function AttendancePage() {
         </div>
       </div>
 
+      {/* A line the accountant can read where he works: what the number means. */}
+      <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-6 text-sky-900">
+        {t("hr.attendance.lateExplainer")}
+      </p>
+
       {/* Attendance Records Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="overflow-x-auto">
@@ -359,7 +364,7 @@ export default function AttendancePage() {
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thInTime")}</th>
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thOutTime")}</th>
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thWorkHours")}</th>
-                <th className="p-3 font-semibold text-start">{t("hr.attendance.thLate")}</th>
+                <th className="p-3 font-semibold text-start" title={t("hr.attendance.lateExplainer")}>{t("hr.attendance.thLate")}</th>
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thStatus")}</th>
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thManual")}</th>
                 <th className="p-3 font-semibold text-start">{t("common.actions")}</th>
