@@ -2860,6 +2860,8 @@
     "maximumAdvanceOfSalary": "Maximum advance (% of salary)",
     "applySocialInsurance": "Apply social insurance",
     "applyIncomeTax": "Apply income tax",
+    "covered": "Covered",
+    "notCovered": "Not covered",
     "switchOffMeansNoDeduction": "Off means nothing is deducted from anyone, even an employee marked as covered.",
     "socialInsuranceAndIncomeTax": "Social insurance and income tax",
     "employeeSocialInsuranceShare": "Employee social insurance share (%)",

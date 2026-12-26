@@ -47,6 +47,9 @@ interface Employee {
   employmentType: string;
   status: string;
   baseSalary: number;
+  /** Whether the company policy reaches him: the switch decides, this says who. */
+  insuranceApplicable?: boolean;
+  taxApplicable?: boolean;
   jobTitleId?: string | null;
   shiftId?: string | null;
   companyId: string;
@@ -840,6 +843,21 @@ function EmployeesContent() {
               <div>
                 <span className="text-xs text-gray-500 block">{t("hr.employees.detailBaseSalary")}</span>
                 <span className="font-bold text-emerald-700">{formatNumberByLocale(selectedEmployee.baseSalary, locale)} {t("hr.currency")}</span>
+              </div>
+              {/* The two flags existed only on the edit form, so a detail screen
+                  could not answer "is this employee covered?" — the question the
+                  accountant asks. Same words as the settings screen. */}
+              <div>
+                <span className="text-xs text-gray-500 block">{t("ui.applySocialInsurance")}</span>
+                <span className={`font-bold ${selectedEmployee.insuranceApplicable ? "text-emerald-700" : "text-gray-500"}`}>
+                  {selectedEmployee.insuranceApplicable ? t("ui.covered") : t("ui.notCovered")}
+                </span>
+              </div>
+              <div>
+                <span className="text-xs text-gray-500 block">{t("ui.applyIncomeTax")}</span>
+                <span className={`font-bold ${selectedEmployee.taxApplicable ? "text-emerald-700" : "text-gray-500"}`}>
+                  {selectedEmployee.taxApplicable ? t("ui.covered") : t("ui.notCovered")}
+                </span>
               </div>
             </div>
 
