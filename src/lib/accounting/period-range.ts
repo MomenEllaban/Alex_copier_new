@@ -25,6 +25,8 @@ export interface PeriodRange {
   from: Date | null;
   /** Inclusive end, or null for "until now". */
   to: Date | null;
+  /** True when the typed start is after the typed end: the range matches nothing. */
+  reversed?: boolean;
 }
 
 /**
@@ -69,10 +71,13 @@ export function resolvePeriod(searchParams: URLSearchParams, now = new Date()): 
   const today = startOfOfficeDay(now);
 
   if (from || to) {
+    const rangeFrom = from ? startOfOfficeDay(from) : null;
+    const rangeTo = to ? endOfTypedDay(to) : null;
     return {
       preset: "custom",
-      from: from ? startOfOfficeDay(from) : null,
-      to: to ? endOfTypedDay(to) : null,
+      from: rangeFrom,
+      to: rangeTo,
+      reversed: Boolean(rangeFrom && rangeTo && rangeFrom.getTime() > rangeTo.getTime()),
     };
   }
 

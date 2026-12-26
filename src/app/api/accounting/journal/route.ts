@@ -80,6 +80,17 @@ async function GET__raw(request: Request) {
   // The period is resolved on the server, so the rows, the totals and the
   // printed sheet all describe the same dates.
   const period = resolvePeriod(searchParams);
+  // A reversed range used to answer with an empty page: the accountant read it as
+  // «no movements» instead of «the dates are the wrong way round».
+  if (period.reversed) {
+    return NextResponse.json(
+      {
+        error: "تاريخ «من» بعد تاريخ «إلى» — المدى مقلوب، فمفيش نتائج. بدّل التاريخين وأعد المحاولة.",
+        code: "REVERSED_DATE_RANGE",
+      },
+      { status: 400 },
+    );
+  }
   const range = periodWhere(period);
   // «إخفاء القيود الملغاة»: the reversal half of every deleted or edited document
   // stays in the ledger (that is the audit trail) but can be folded out of the
