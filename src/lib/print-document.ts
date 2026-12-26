@@ -35,8 +35,38 @@ export function openPrintTab(title: string): Window | null {
  * it nothing. localStorage is shared by every tab of the origin, so the print
  * page finds the sheet in one store or the other.
  */
+/**
+ * How long a sheet waits for its print tab.
+ *
+ * The sheet is payroll and customer money sitting in a browser's storage on a
+ * machine two accountants share. A tab that never loads — closed, blocked, the
+ * browser killed — would otherwise leave it there for the next person at that
+ * screen. Ten minutes is longer than a print takes and shorter than a shift.
+ */
+const PRINT_SHEET_TTL_MS = 10 * 60 * 1000;
+
+/** Drop the sheets whose print tab never came, before adding another. */
+function sweepStalePrintSheets(now: number): void {
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    try {
+      const stale: string[] = [];
+      for (let index = 0; index < store.length; index += 1) {
+        const key = store.key(index);
+        if (!key || !key.startsWith("print-")) continue;
+        const stamp = Number(key.slice("print-".length).split("-")[0]);
+        if (!Number.isFinite(stamp) || now - stamp > PRINT_SHEET_TTL_MS) stale.push(key);
+      }
+      for (const key of stale) store.removeItem(key);
+    } catch {
+      /* storage refused: nothing to sweep */
+    }
+  }
+}
+
 function storePrintSheet(html: string): string | null {
-  const key = `print-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const now = Date.now();
+  sweepStalePrintSheets(now);
+  const key = `print-${now}-${Math.random().toString(36).slice(2, 10)}`;
   let stored = false;
   try {
     window.sessionStorage.setItem(key, html);

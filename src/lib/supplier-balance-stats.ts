@@ -28,3 +28,19 @@ export function supplierBalanceStats(rows: SupplierStatsInput[]) {
     returnsTotal: rows.reduce((sum, row) => sum + (row.returnsTotal || 0), 0),
   };
 }
+
+/**
+ * The purchases column, on the screen, in the print view and in the file.
+ *
+ * All three read this so they cannot disagree with each other or with the card
+ * above them. A supplier who carries only an opening balance has no purchases,
+ * and the column shows zero rather than borrowing his payable.
+ */
+export function supplierPurchasesCell(row: SupplierStatsInput): number {
+  return row.totalPurchases || 0;
+}
+
+/** The same figure as the exported file writes it: empty when there is none. */
+export function supplierPurchasesExport(row: SupplierStatsInput): string {
+  return row.totalPurchases == null ? "" : String(row.totalPurchases);
+}

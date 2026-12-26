@@ -22,7 +22,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { PurchaseOrderLite, PurchaseReturnLite, SupplierPaymentLite } from "@/lib/supplier-statement";
 import { formatNumberAr } from "@/lib/format-number";
-import { supplierBalanceStats } from "@/lib/supplier-balance-stats";
+import { supplierBalanceStats, supplierPurchasesCell, supplierPurchasesExport } from "@/lib/supplier-balance-stats";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 
@@ -206,7 +206,8 @@ export default function SupplierBalancesPage() {
       s.company?.name || "",
       s.phone || "",
       s.ordersCount == null && s.purchaseOrders?.length == null ? "" : String(s.ordersCount ?? s.purchaseOrders?.length),
-      s.totalPurchases == null && s.balance == null ? "" : String(s.totalPurchases ?? s.balance),
+      // The file says what the column says: purchases, or nothing.
+      supplierPurchasesExport(s),
       s.returnsTotal == null ? "" : String(s.returnsTotal),
       s.balance == null ? "" : String(s.balance),
       s.lastOrderDate ? formatEgyptDateISO(s.lastOrderDate) : "",
@@ -362,7 +363,10 @@ export default function SupplierBalancesPage() {
                       <td className="px-4 py-3 text-sm"><span dir="ltr">{supplier.phone || "—"}</span></td>
                       <td className="px-4 py-3 text-sm font-medium text-slate-700">{supplier.ordersCount || supplier.purchaseOrders?.length || 0}</td>
                       <td className="px-4 py-3 text-sm font-medium text-slate-900">
-                        {t("ui.p1Egp_2", { p1: formatNumberAr((supplier.totalPurchases || supplier.balance || 0)) })}
+                        {/* Purchases are purchases: a supplier who carries only
+                            an opening balance has no purchases, and the column
+                            must not borrow his payable. */}
+                        {t("ui.p1Egp_2", { p1: formatNumberAr(supplierPurchasesCell(supplier)) })}
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <span className="inline-flex rounded-lg bg-amber-100 px-2.5 py-1 text-sm font-black text-amber-800">
@@ -470,7 +474,7 @@ export default function SupplierBalancesPage() {
                       <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{s.phone || "—"}</td>
                       <td className="py-2 px-2 text-center font-medium text-slate-700">{s.ordersCount || s.purchaseOrders?.length || 0}</td>
                       <td className="py-2 px-2 text-end font-medium text-slate-800">
-                        {t("ui.p1Egp_2", { p1: formatNumberAr((s.totalPurchases || s.balance || 0)) })}
+                        {t("ui.p1Egp_2", { p1: formatNumberAr(supplierPurchasesCell(s)) })}
                       </td>
                       <td className="py-2 px-2 text-end font-black text-amber-800">
                         {t("ui.p1Egp_2", { p1: formatNumberAr((s.balance || 0)) })}

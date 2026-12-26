@@ -53,3 +53,33 @@ describe("the payroll print goes through the print page", () => {
     expect(window.sessionStorage.getItem(keys[0])).toContain("كشف");
   });
 });
+
+describe("a sheet does not stay in storage", () => {
+  it("drops a stale sheet the next time anything is printed", async () => {
+    const oldKey = `print-${Date.now() - 60 * 60 * 1000}-stale01`;
+    window.localStorage.setItem(oldKey, "<html>payroll</html>");
+    window.sessionStorage.setItem(oldKey, "<html>payroll</html>");
+    const realClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = () => {};
+    try {
+      await printHtmlPage("<html><body>fresh</body></html>", "كشف");
+    } finally {
+      HTMLAnchorElement.prototype.click = realClick;
+    }
+    expect(window.localStorage.getItem(oldKey)).toBeNull();
+    expect(window.sessionStorage.getItem(oldKey)).toBeNull();
+  });
+
+  it("keeps a sheet that is still within its ten minutes", async () => {
+    const recent = `print-${Date.now() - 60 * 1000}-recent1`;
+    window.localStorage.setItem(recent, "<html>just printed</html>");
+    const realClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = () => {};
+    try {
+      await printHtmlPage("<html><body>fresh</body></html>", "كشف");
+    } finally {
+      HTMLAnchorElement.prototype.click = realClick;
+    }
+    expect(window.localStorage.getItem(recent)).toContain("just printed");
+  });
+});
