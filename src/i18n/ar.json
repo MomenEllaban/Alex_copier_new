@@ -772,7 +772,17 @@
     "deleteConsequenceVisits": "زيارات الصيانة المرتبطة بالعقد هتفضل مسجلة، بس هتتفك من العقد.",
     "deleteConsequenceMachines": "الماكينات المرتبطة ({p1}) هتفضل في سجل الماكينات، بس مش هتبقى تحت عقد.",
     "deleteConsequenceNoMachines": "مفيش ماكينات مربوطة بالعقد ده.",
-    "exampleContractOpenedByMistake": "مثال: العقد اتفتح على العميل الغلط"
+    "exampleContractOpenedByMistake": "مثال: العقد اتفتح على العميل الغلط",
+    "rentScheduleTitle": "مستحقات العقد — الإيجار الآجل",
+    "rentScheduleNote": "الإيجار بيتحسب مستحق على العميل من أول يوم في العقد، مش لما التحصيل يوصل: العقد اتقيد مصروف على العميل بقيمته كاملة، والمبلغ اتقسم على دورة الفوترة. المحصّل بيتخصم من أقدم قسط الأول.",
+    "rentCycle": "الدورة",
+    "rentDueDate": "تاريخ الاستحقاق",
+    "rentAmount": "المبلغ",
+    "rentPaid": "المحصّل",
+    "rentRemaining": "المتبقي",
+    "rentTotalDue": "إجمالي المستحق على العميل",
+    "rentCollected": "المحصّل من العقد",
+    "rentNothingCollected": "لسه مفيش تحصيل على العقد — كله مستحق."
   },
   "purchases": {
     "title": "المشتريات",

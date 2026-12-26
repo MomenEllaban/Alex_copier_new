@@ -779,7 +779,17 @@
     "deleteConsequenceVisits": "The service visits linked to it stay recorded, but they are detached from the contract.",
     "deleteConsequenceMachines": "The {p1} linked machines stay in the machine register, but no longer under a contract.",
     "deleteConsequenceNoMachines": "No machines are linked to this contract.",
-    "exampleContractOpenedByMistake": "Example: the contract was opened on the wrong customer"
+    "exampleContractOpenedByMistake": "Example: the contract was opened on the wrong customer",
+    "rentScheduleTitle": "Contract receivable — deferred rent",
+    "rentScheduleNote": "The rent is due from the customer on the contract's first day, not when the money arrives: the contract was booked on him in full and split over its billing cycles. Collections settle the oldest cycle first.",
+    "rentCycle": "Cycle",
+    "rentDueDate": "Due date",
+    "rentAmount": "Amount",
+    "rentPaid": "Collected",
+    "rentRemaining": "Remaining",
+    "rentTotalDue": "Total due from the customer",
+    "rentCollected": "Collected on the contract",
+    "rentNothingCollected": "Nothing collected on this contract yet — all of it is due."
   },
   "purchases": {
     "title": "Purchases",

@@ -134,6 +134,16 @@ interface Contract {
 }
 
 /**
+ * The rent schedule a deferred («آجل») rent contract carries: one row per billing
+ * cycle, with what was collected applied to the oldest cycle first.
+ */
+interface RentSchedule {
+  rows: Array<{ sequence: number; dueDate: string; amount: number; paid: number; remaining: number }>;
+  collected: number;
+  scheduledTotal: number;
+}
+
+/**
  * Add months to a `yyyy-mm-dd` day without passing through a Date's local/UTC
  * conversion, which turned midnight into the previous day whenever the range
  * crossed the daylight-saving change (17/12 + 6 months gave 16/06).
@@ -532,7 +542,25 @@ export default function ContractsPage() {
     setShowForm(true);
   };
 
-  const openView = (c: Contract) => setViewingContract(c);
+  // The rent schedule is not on the list rows: it is read with the contract
+  // itself, so the panel shows the cycles and what each still owes.
+  const [rentSchedule, setRentSchedule] = useState<RentSchedule | null>(null);
+  const openView = (c: Contract) => {
+    setViewingContract(c);
+    setRentSchedule(null);
+    fetch(`/api/contracts/${c.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const rows = Array.isArray(data.installments) ? data.installments : [];
+        setRentSchedule({
+          rows,
+          collected: Number(data.collected ?? 0),
+          scheduledTotal: Number(data.scheduledTotal ?? 0),
+        });
+      })
+      .catch(() => setRentSchedule({ rows: [], collected: 0, scheduledTotal: 0 }));
+  };
 
   const handleStatusToggle = async (id: string, currentStatus: string) => {
     const nextStatus = currentStatus === "ACTIVE" ? "TERMINATED" : "ACTIVE";
@@ -982,6 +1010,48 @@ export default function ContractsPage() {
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("common.notes")}</label>
                 <p className="text-sm text-slate-900">{viewingContract.notes}</p>
+              </div>
+            )}
+            {rentSchedule && rentSchedule.rows.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <label className="block text-sm font-medium text-slate-500">{t("contracts.rentScheduleTitle")}</label>
+                  <span className="text-xs text-slate-600">
+                    {t("contracts.rentTotalDue")}: <span className="font-semibold tabular-nums">{formatNumberAr(rentSchedule.scheduledTotal)}</span>
+                    {" · "}
+                    {t("contracts.rentCollected")}: <span className="font-semibold tabular-nums">{formatNumberAr(rentSchedule.collected)}</span>
+                    {" · "}
+                    {t("contracts.rentRemaining")}: <span className="font-semibold tabular-nums">{formatNumberAr(Math.max(0, rentSchedule.scheduledTotal - rentSchedule.collected))}</span>
+                  </span>
+                </div>
+                <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">{t("contracts.rentScheduleNote")}</p>
+                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-xs text-slate-600">
+                      <tr>
+                        <th className="px-2 py-1.5 text-right font-medium">{t("contracts.rentCycle")}</th>
+                        <th className="px-2 py-1.5 text-right font-medium">{t("contracts.rentDueDate")}</th>
+                        <th className="px-2 py-1.5 text-left font-medium">{t("contracts.rentAmount")}</th>
+                        <th className="px-2 py-1.5 text-left font-medium">{t("contracts.rentPaid")}</th>
+                        <th className="px-2 py-1.5 text-left font-medium">{t("contracts.rentRemaining")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rentSchedule.rows.map((row, index) => (
+                        <tr key={row.sequence} className={index % 2 === 1 ? "bg-slate-50/50" : ""}>
+                          <td className="px-2 py-1.5 text-right text-slate-700">{row.sequence}</td>
+                          <td className="px-2 py-1.5 text-right text-slate-700"><DateOnlyCell value={row.dueDate} /></td>
+                          <td className="px-2 py-1.5 text-left tabular-nums text-slate-800">{formatNumberAr(row.amount)}</td>
+                          <td className="px-2 py-1.5 text-left tabular-nums text-emerald-700">{row.paid > 0 ? formatNumberAr(row.paid) : "—"}</td>
+                          <td className={`px-2 py-1.5 text-left tabular-nums ${row.remaining > 0 ? "text-amber-800" : "text-slate-400"}`}>{row.remaining > 0 ? formatNumberAr(row.remaining) : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {rentSchedule.collected === 0 && (
+                  <p className="text-xs text-slate-600">{t("contracts.rentNothingCollected")}</p>
+                )}
               </div>
             )}
             <div className="flex justify-end">
