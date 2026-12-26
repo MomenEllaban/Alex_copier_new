@@ -27,26 +27,76 @@ export function openPrintTab(title: string): Window | null {
 }
 
 /**
- * Open the print page in this tab, and let it print itself.
+ * Leave the sheet where its page can find it, under a one-off key.
  *
- * Every attempt to reach it through a popup — a new window opened after the rows
- * were fetched, a pre-opened tab, a blob tab — ended the same way in the tester's
- * browser: a blocked popup, the hidden frame, and the browser's own dialog over
- * the list. A navigation cannot be blocked. The print page carries the sheet and
- * prints itself; Back returns to the list exactly as it was.
+ * Both stores are used on purpose. sessionStorage is the tidy home, but a tab
+ * opened with target=_blank is a browsing context of its own, and some browsers
+ * hand it a copy of the opener's session storage while others (noopener) hand
+ * it nothing. localStorage is shared by every tab of the origin, so the print
+ * page finds the sheet in one store or the other.
  */
-export function printHtmlPage(html: string, title: string): Promise<void> {
-  void title;
+function storePrintSheet(html: string): string | null {
   const key = `print-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  let stored = false;
   try {
     window.sessionStorage.setItem(key, html);
-    window.location.assign(`/print/view/${key}`);
-    return Promise.resolve();
+    stored = true;
   } catch {
+    /* quota full, or storage refused in private mode */
+  }
+  try {
+    window.localStorage.setItem(key, html);
+    stored = true;
+  } catch {
+    /* quota full */
+  }
+  return stored ? key : null;
+}
+
+/**
+ * Open an address in a new tab.
+ *
+ * A link with target=_blank is a navigation, not a popup: the browser allows it
+ * without a user gesture, which window.open after an await does not get. The
+ * list stays where it is — its filters, its page and its scroll position — and
+ * the print page prints itself once it is up.
+ */
+function openInNewTab(url: string): boolean {
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Open the print page in a new tab, and let it print itself.
+ *
+ * Navigating this tab printed the report but lost the list behind it, and the
+ * popup routes before it were blocked. A new tab keeps both: the sheet prints,
+ * and Back (or simply closing the tab) returns to the list exactly as it was.
+ */
+export function printHtmlPage(html: string, title: string): Promise<void> {
+  const key = storePrintSheet(html);
+  if (!key) {
     // Storage refused: the frame path below still prints the sheet, with the
     // browser's dialog over the page, which is better than nothing.
     return printHtmlDocument(html, title, null);
   }
+  const url = `/print/view/${key}`;
+  if (openInNewTab(url)) return Promise.resolve();
+  // No anchor available: the sheet still has to reach the printer, and a
+  // navigation cannot be blocked even where a popup can.
+  window.location.assign(url);
+  return Promise.resolve();
 }
 
 /** Print an isolated document without needing a user-activated popup. */

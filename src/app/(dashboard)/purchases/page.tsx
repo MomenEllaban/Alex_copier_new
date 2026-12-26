@@ -187,6 +187,16 @@ export default function PurchasesPage() {
   const [dateTo, setDateTo] = useState("");
   const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CREDIT", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
   const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId: string | null }[]>([]);
+  /**
+   * What the chosen supplier is owed before this order.
+   *
+   * The order's own «المتبقي» says what it leaves unpaid; it cannot say whether
+   * that is a change to anything, so a 1,000 credit order on a supplier who is
+   * already owed 711,000 looked like it moved nothing. This is his balance as his
+   * statement reads it, keyed by company+supplier so a stale answer for another
+   * supplier is never shown.
+   */
+  const [supplierPayable, setSupplierPayable] = useState<{ key: string; payable: number; name: string } | null>(null);
   const [itemRows, setItemRows] = useState<ItemRow[]>(() => [blankItemRow()]);
   /** The stores the receipt can be received into, for the chosen company. */
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
@@ -679,6 +689,39 @@ export default function PurchasesPage() {
       isCredit,
     };
   }, [invoicePricing.netTotal, form.paymentMethod, form.paidAmount]);
+
+  const supplierPayableKey = form.companyId && form.supplierId ? `${form.companyId}:${form.supplierId}` : "";
+  useEffect(() => {
+    if (!supplierPayableKey) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    const key = supplierPayableKey;
+    const qs = new URLSearchParams({ companyId: form.companyId, supplierId: form.supplierId });
+    fetch(`/api/purchases/supplier-balance?${qs.toString()}`, { signal: controller.signal, cache: "no-store" })
+      .then(async (res) => (res.ok ? ((await res.json()) as { payable?: number; name?: string }) : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setSupplierPayable({ key, payable: Number(data.payable ?? 0), name: data.name ?? "" });
+      })
+      .catch(() => {
+        /* no figure is better than a wrong one: the line simply does not show */
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [supplierPayableKey, form.companyId, form.supplierId]);
+
+  const supplierOwed = supplierPayableKey && supplierPayable?.key === supplierPayableKey ? supplierPayable : null;
+  // The name comes from the list the form is already holding: the balance
+  // endpoint is a second source, and a label with no name reads worse than the
+  // one the person just picked.
+  const supplierOwedName = suppliers.find((row) => row.id === form.supplierId)?.name || supplierOwed?.name || "";
+  // A credit order adds its unpaid part to what the supplier is owed; a cash one
+  // leaves his balance exactly where it was.
+  const supplierOwedAfter = supplierOwed
+    ? Math.round((supplierOwed.payable + (livePurchaseTotals.isCredit ? livePurchaseTotals.remaining : 0)) * 100) / 100
+    : 0;
 
   const viewingTotals = useMemo(() => {
     if (!viewingOrder) return previewPurchaseTotals({ subtotal: 0 });
@@ -1335,6 +1378,22 @@ export default function PurchasesPage() {
                 <p className="mt-2 text-xs text-purple-800 leading-relaxed">
                   {t("ui.theRemainingAmount_2")}<strong>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseTotals.remaining) })}</strong>{t("ui.willBeEnteredInThe")}
                 </p>
+                {/* What this order does to the supplier's account, not just to
+                    its own remainder: the same before → after the preview window
+                    shows, read from his statement. */}
+                {supplierOwed && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-purple-300 bg-white/80 px-2.5 py-2">
+                    <span className="text-xs font-semibold text-purple-900">
+                      {t("ui.supplierBalanceBeforeAfter", { p1: supplierOwedName })}
+                    </span>
+                    <span className="text-sm font-bold text-slate-900">
+                      <span className="text-slate-500">{t("ui.p1Egp_2", { p1: formatNumberAr(supplierOwed.payable) })}</span>
+                      <span className="mx-1 text-slate-400">←</span>
+                      <span>{t("ui.p1Egp_2", { p1: formatNumberAr(supplierOwedAfter) })}</span>
+                    </span>
+                    <p className="w-full text-xs text-purple-800">{t("ui.theSupplierBalanceComesFrom")}</p>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -44,7 +44,7 @@ export default function AlertsSection({
                       {labels.alerts.kinds[alert.kind] ?? alert.kind} ({count(alert.count, locale)})
                     </span>
                     {labels.alerts.notes[alert.kind] ? (
-                      <span className="mt-0.5 block text-[10.5px] font-normal opacity-80">
+                      <span className="mt-0.5 block text-xs font-normal opacity-80">
                         {labels.alerts.notes[alert.kind]}
                       </span>
                     ) : null}

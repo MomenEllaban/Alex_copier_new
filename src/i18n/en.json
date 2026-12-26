@@ -3652,6 +3652,8 @@
     "purchaseOrderTotal": "Purchase order total",
     "paidUpFrontToThe": "Paid up front to the supplier",
     "remainingToTheSupplierBefore": "Remaining to the supplier (before unallocated payments)",
+"supplierBalanceBeforeAfter": "Owed to {p1}: before ← after",
+"theSupplierBalanceComesFrom": "The figure comes from the supplier's statement: a credit order adds the unpaid part to what he is owed, a cash order leaves it as it is.",
     "theRemainingAmount_2": "The remaining amount (",
     "willBeEnteredInThe": ") will be entered in the supplier statement as a credit debt due, and an automatic payment movement will be created for any down payment made now.",
     "payment_2": "Payment",

@@ -314,14 +314,14 @@ export default function Sidebar() {
                   type="button"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={groupOpen}
-                  className="flex w-full items-center justify-between rounded-lg px-6 py-1.5 text-[11px] font-semibold tracking-wide text-gray-500 transition-colors hover:bg-gray-800 hover:text-gray-300 min-h-11"
+                  className="flex w-full items-center justify-between rounded-lg px-6 py-1.5 text-xs font-semibold tracking-wide text-gray-500 transition-colors hover:bg-gray-800 hover:text-gray-300 min-h-11"
                 >
                   <span>{t(group.key)}</span>
                   {groupOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
               ) : (
                 !isCollapsed && (
-                  <p className="px-6 mb-1 text-[11px] font-semibold tracking-wide text-gray-500">
+                  <p className="px-6 mb-1 text-xs font-semibold tracking-wide text-gray-500">
                     {t(group.key)}
                   </p>
                 )
@@ -385,7 +385,7 @@ export default function Sidebar() {
       <div className="border-t border-gray-700 p-3">
         {!isCollapsed && (
           <p
-            className="mb-2 px-2 text-[10px] leading-4 text-gray-500"
+            className="mb-2 px-2 text-xs leading-4 text-gray-500"
             title={t("ui.lastBuildUpdateP1", { p1: buildInfoLabel(locale) })}
           >
             {buildInfoLabel(locale)}

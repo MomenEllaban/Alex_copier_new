@@ -21,7 +21,18 @@ export default function PrintViewPage({ params }: { params: Promise<{ key: strin
       if (cancelled) return;
       const html = (() => {
         try {
-          return window.sessionStorage.getItem(key);
+          const session = window.sessionStorage.getItem(key);
+          if (session) return session;
+        } catch {
+          /* storage refused: try the shared store */
+        }
+        // A tab opened with target=_blank may get an empty session storage of its
+        // own, so the sheet is also left in the store every tab shares. It is
+        // removed as soon as it is read: one sheet, one page.
+        try {
+          const shared = window.localStorage.getItem(key);
+          if (shared) window.localStorage.removeItem(key);
+          return shared;
         } catch {
           return null;
         }

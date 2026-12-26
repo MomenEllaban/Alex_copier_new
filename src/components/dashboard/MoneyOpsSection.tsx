@@ -65,7 +65,7 @@ export default function MoneyOpsSection({
                 <ul className="mt-1 space-y-1">
                   {suppliers.ageing.map((row) => (
                     <li key={row.key}>
-                      <div className="flex items-baseline justify-between gap-2 text-[10.5px] text-slate-600">
+                      <div className="flex items-baseline justify-between gap-2 text-xs text-slate-600">
                         <span>{labels.moneyOps.ageingBuckets[row.key] ?? row.key}</span>
                         <span className="font-semibold tabular-nums text-slate-800">
                           {moneyExact(row.amount, locale)}
