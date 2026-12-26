@@ -4683,7 +4683,8 @@
     "theRunIsLoggedWithItsReason": "The whole sheet is recorded in the change log with the reason before it is deleted",
     "deleteCustomerReason": "Reason for deleting the customer",
     "writeTheReasonForDeletingCustomer": "Write the reason for deleting the customer…",
-    "theCustomerDeleteIsLoggedWithItsReason": "The customer's full record is written into the change log with the reason before it is deleted"
+    "theCustomerDeleteIsLoggedWithItsReason": "The customer's full record is written into the change log with the reason before it is deleted",
+    "whatTheServiceRequestCardsCount": "The cards count the same requests the table is showing after the filter, so they add up to the rows under them. «Open», «urgent» and «no engineer» read the status as it is, so one request can appear under more than one card when it is urgent and still open. An engineer sees only his own requests, and the figures above count only his."
   },
   "guides": {
     "contentsNav": "Guides contents",

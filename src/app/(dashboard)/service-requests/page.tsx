@@ -11,10 +11,10 @@ import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
-import SearchInput, { matchesQuery } from "@/components/SearchInput";
+import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import { CheckCircle2, ClipboardList, Pencil, Save, Trash2, TriangleAlert, X } from "lucide-react";
-import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
+import DateRangeFilter from "@/components/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -103,7 +103,6 @@ const statusColors: Record<string, string> = {
   CLOSED: "bg-gray-100 text-gray-800",
 };
 
-const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "NOT_RESOLVED", "REASSIGNED"];
 
 export default function ServiceRequestsPage() {
   const { t, dir } = useI18n();
@@ -153,12 +152,46 @@ export default function ServiceRequestsPage() {
   });
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 25;
+  // Any change of filter starts again at the first page: staying on page 4 of a
+  // narrower result would show an empty table that looks like "no results".
+  const filterSignature = [scope, statusFilter, priorityFilter, engineerFilter, dateFrom, dateTo, search].join("|");
+  const filterRef = useRef(filterSignature);
+  useEffect(() => {
+    if (filterRef.current === filterSignature) return;
+    filterRef.current = filterSignature;
+    setPage(1);
+  }, [filterSignature]);
+  // The route answers the page and the four cards together, so the numbers under
+  // the cards always add up to the rows beneath them.
+  const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState({ total: 0, open: 0, urgent: 0, resolved: 0 });
+
+  // Every filter on this screen is a clause of the query, not a pass over rows
+  // the browser already received: an engineer's browser must not receive another
+  // engineer's requests at all, and a page of 25 must not cost the whole table.
+  const listQuery = (extra: Record<string, string> = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries({
+      status: statusFilter,
+      priority: priorityFilter,
+      engineer: engineerFilter,
+      q: search,
+      scope,
+      from: dateFrom,
+      to: dateTo,
+      ...extra,
+    })) {
+      if (value) params.set(key, value);
+    }
+    return params.toString();
+  };
 
   const fetchData = async () => {
     const revision = requestRevision.current;
     try {
+      const query = listQuery({ page: String(page), pageSize: String(PAGE_SIZE) });
       const [reqRes, custRes, engRes, machineRes] = await Promise.all([
-        fetch("/api/service-requests", { cache: "no-store" }),
+        fetch(`/api/service-requests?${query}`, { cache: "no-store" }),
         fetch("/api/customers?fields=id,name&archived=0"),
         fetch("/api/engineers"),
         fetch("/api/machines"),
@@ -179,7 +212,16 @@ export default function ServiceRequestsPage() {
         machineRes.json(),
       ]);
       if (revision === requestRevision.current) {
-        setRequests(Array.isArray(requestsData) ? requestsData : []);
+        const pageData = requestsData as {
+          items?: ServiceRequest[];
+          total?: number;
+          stats?: { total: number; open: number; urgent: number; resolved: number };
+        };
+        // A bare array is the route's unpaged shape; keep reading it so an older
+        // response in flight cannot blank the table.
+        setRequests(Array.isArray(requestsData) ? requestsData : pageData.items ?? []);
+        setTotal(Array.isArray(requestsData) ? requestsData.length : pageData.total ?? 0);
+        if (!Array.isArray(requestsData) && pageData.stats) setStats(pageData.stats);
         setLoadError("");
       }
       setCustomers(Array.isArray(customersData) ? customersData : []);
@@ -374,51 +416,12 @@ export default function ServiceRequestsPage() {
     );
   };
 
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  const filtered = requests.filter((request) => {
-    if (isEngineer && myEngineerId && request.engineerId !== myEngineerId) {
-      return false;
-    }
-    if (isEngineer && !myEngineerId) {
-      return false;
-    }
-
-    const matchesScope =
-      !scope ||
-      (scope === "month"
-        ? (request.visits ?? []).some((v) => new Date(v.visitedAt) >= monthStart)
-        : OPEN_STATUSES.includes(request.status) &&
-          (scope !== "urgent" || request.priority === "URGENT" || request.priority === "EMERGENCY") &&
-          (scope !== "unassigned" || !request.engineerId));
-
-    return (
-      matchesScope &&
-      (!statusFilter || request.status === statusFilter) &&
-      (!priorityFilter || request.priority === priorityFilter) &&
-      (!engineerFilter || request.engineerId === engineerFilter) &&
-      inDateRange(request.createdAt, dateFrom, dateTo) &&
-      (matchesQuery(request.requestNumber, search) ||
-        matchesQuery(request.description, search) ||
-        matchesQuery(request.customer?.name, search) ||
-        matchesQuery(request.machine?.serialNumber, search) ||
-        matchesQuery(request.engineer?.name, search))
-    );
-  });
   const hasActiveFilters = scope !== "" || statusFilter !== "" || priorityFilter !== "" || (!isEngineer && engineerFilter !== "") || dateFrom !== "" || dateTo !== "" || search !== "";
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = requests;
 
-  const openStatuses = ["NEW", "ASSIGNED", "VISITED", "REASSIGNED", "NOT_RESOLVED"];
-  const urgentPriorities = ["URGENT", "EMERGENCY"];
-  const stats = {
-    total: filtered.length,
-    open: filtered.filter((r) => openStatuses.includes(r.status)).length,
-    urgent: filtered.filter((r) => urgentPriorities.includes(r.priority) && openStatuses.includes(r.status)).length,
-    resolved: filtered.filter((r) => r.status === "RESOLVED").length,
-  };
-
-  const exportRequests = () => ({
+  const exportRequests = async () => ({
     headers: [
       t("serviceRequests.requestNumber"),
       t("serviceRequests.customer"),
@@ -430,7 +433,13 @@ export default function ServiceRequestsPage() {
       t("serviceRequests.problems"),
       t("serviceRequests.rating"),
     ],
-    rows: filtered.map((req) => [
+    // The export is the filtered set, not the 25 rows on screen: it asks the
+    // route for every matching row with the same clauses.
+    rows: (await (async () => {
+      const res = await fetch(`/api/service-requests?${listQuery()}`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      return Array.isArray(data) ? (data as ServiceRequest[]) : [];
+    })()).map((req) => [
       req.requestNumber,
       req.customer.name,
       req.machine?.serialNumber || "",
@@ -472,6 +481,7 @@ export default function ServiceRequestsPage() {
           { label: t("serviceRequests.stats.resolved"), value: formatNumberAr(stats.resolved), icon: <CheckCircle2 size={18} />, tone: "green" },
         ]}
       />
+      <p className="text-xs leading-relaxed text-slate-500">{t("ui.whatTheServiceRequestCardsCount")}</p>
 
       <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("serviceRequests.newRequest")}>
         <form noValidate onSubmit={handleCreate} className="space-y-4">
@@ -571,7 +581,7 @@ export default function ServiceRequestsPage() {
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <TablePrintButton page="serviceRequests" title={t("serviceRequests.title")} filename="service-requests" getRows={exportRequests} />
-            <ExportButton filename="service-requests" getExport={exportRequests} disabled={filtered.length === 0} />
+            <ExportButton filename="service-requests" getExport={exportRequests} disabled={total === 0} />
           </div>
         </div>
         {loading ? (
@@ -581,10 +591,6 @@ export default function ServiceRequestsPage() {
         ) : loadError ? (
           <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : requests.length === 0 ? (
-          <div className="flex min-h-[200px] items-center justify-center">
-            <p className="text-sm text-gray-400">{t("common.noData")}</p>
-          </div>
-        ) : filtered.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>
           </div>
@@ -721,7 +727,7 @@ export default function ServiceRequestsPage() {
               </tbody>
             </table>
           </div>
-          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
+          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={total} pageSize={PAGE_SIZE} />
           </>
         )}
       </div>
