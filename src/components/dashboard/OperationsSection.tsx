@@ -69,7 +69,7 @@ export default function OperationsSection({
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {machineStats.map((machine) => (
             <div key={machine.key} className="rounded-lg border border-slate-100 bg-slate-50/60 px-2 py-2 text-center">
-              <p className="text-[11px] text-slate-500">{machine.label}</p>
+              <p className="text-xs text-slate-500">{machine.label}</p>
               <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-800">
                 {count(machines[machine.key] ?? 0, locale)}
               </p>

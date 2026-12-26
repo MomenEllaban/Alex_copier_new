@@ -115,12 +115,12 @@ export default function TopStrip({
             className={`rounded-2xl border px-4 py-3 shadow-sm ${theme.border} ${theme.surface}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold text-slate-600">{tile.label}</p>
+              <p className="text-xs font-semibold text-slate-600">{tile.label}</p>
               <Icon className={`h-4 w-4 ${theme.accent}`} strokeWidth={ICON_STROKE} aria-hidden />
             </div>
             <p className={`mt-1 text-xl font-bold tabular-nums ${toneClass}`}>{tile.value}</p>
             {tile.hint ? (
-              <p className="mt-1 text-[10px] leading-relaxed text-slate-500">{tile.hint}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{tile.hint}</p>
             ) : null}
           </div>
         );

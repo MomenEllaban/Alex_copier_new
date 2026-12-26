@@ -67,7 +67,7 @@ export default function CashSection({
           hint={`${count(data.count, locale)} ${labels.cash.movements}`}
         />
         <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-          <p className="text-[11px] font-medium text-slate-500">{labels.cash.today}</p>
+          <p className="text-xs font-medium text-slate-500">{labels.cash.today}</p>
           {data.todayCount === 0 ? (
             <p className="mt-1 text-sm text-slate-400">{labels.cash.todayEmpty}</p>
           ) : (
@@ -82,13 +82,13 @@ export default function CashSection({
               </p>
             </div>
           )}
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-400">
             {count(data.todayCount, locale)} {labels.cash.movements}
           </p>
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2 text-[11px] text-slate-600">
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2 text-xs text-slate-600">
         <span>
           {labels.cash.transfers}:{" "}
           <span className="font-semibold tabular-nums">{money(data.transfers.amount, locale)}</span>{" "}
@@ -128,7 +128,7 @@ export default function CashSection({
                 >
                   {moneyExact(treasury.balance, locale)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-400">
                   {treasury.companyName ?? labels.cash.shared}
                 </p>
               </div>

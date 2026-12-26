@@ -88,7 +88,7 @@ export default function ReceivablesSection({
         />
       </div>
 
-      <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+      <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
         {labels.receivables.ledgerNote}
       </p>
       {gap !== 0 &&
@@ -96,11 +96,11 @@ export default function ReceivablesSection({
           // The whole difference is opening balances: there is no invoice to
           // compare against, so this is an explanation, not a warning. Saying
           // "needs review" here made the page contradict its own clean strip.
-          <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+          <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
             {labels.receivables.openingGapNote.replace("{opening}", moneyExact(openingOnly, locale))}
           </p>
         ) : (
-          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
             {labels.receivables.gapWarning.replace("{gap}", `${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`)}
           </p>
         ))}
@@ -119,7 +119,7 @@ export default function ReceivablesSection({
               />
             ))}
           </div>
-          <div className="mb-5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+          <div className="mb-5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
             {BUCKET_ORDER.map((key) => {
               const amount = data.buckets.find((bucket) => bucket.key === key)?.amount ?? 0;
               return (
@@ -169,7 +169,7 @@ export default function ReceivablesSection({
           </div>
 
           {Math.abs(gap) > 0.5 ? (
-            <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
+            <p className="mt-3 text-xs leading-relaxed text-slate-400">
               {labels.receivables.reconciliation}
             </p>
           ) : null}

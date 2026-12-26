@@ -54,7 +54,7 @@ export function EmptyCard({
     >
       {Icon ? <Icon className={`h-4 w-4 ${theme?.accent}`} strokeWidth={ICON_STROKE} aria-hidden /> : null}
       <span className="text-xs font-semibold text-slate-700">{title}</span>
-      <span className="text-[11px] text-slate-500">— {reason}</span>
+      <span className="text-xs text-slate-500">— {reason}</span>
     </section>
   );
 }
@@ -164,9 +164,9 @@ export function Stat({
           : "text-slate-800";
   return (
     <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-      <p className="text-[11px] font-medium text-slate-500">{label}</p>
+      <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className={`mt-1 text-lg font-bold tabular-nums ${toneClass}`}>{value}</p>
-      {hint ? <p className="mt-0.5 text-[11px] text-slate-400">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 text-xs text-slate-400">{hint}</p> : null}
     </div>
   );
 }

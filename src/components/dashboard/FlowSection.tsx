@@ -41,12 +41,12 @@ export default function FlowSection({
               </p>
             </div>
             {column.rows.length === 0 ? (
-              <p className="text-[11px] text-slate-400">{labels.common.noData}</p>
+              <p className="text-xs text-slate-400">{labels.common.noData}</p>
             ) : (
               <ul className="space-y-1.5">
                 {column.rows.map((row) => (
                   <li key={row.key}>
-                    <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                    <div className="flex items-baseline justify-between gap-2 text-xs">
                       <span className="text-slate-600">{labels.flow.parties[row.key] ?? row.key}</span>
                       <span className="font-semibold tabular-nums text-slate-800">
                         {moneyExact(row.amount, locale)}

@@ -67,7 +67,7 @@ export default function StockSection({
         />
       </div>
 
-      <p className="mb-3 text-[11px] text-slate-400">
+      <p className="mb-3 text-xs text-slate-400">
         {labels.stock.dead}: {labels.stock.deadHint}
       </p>
 

@@ -48,7 +48,7 @@ export default function MoneyOpsSection({
               tone={suppliers.payable > 0 ? "warning" : "default"}
             />
             {!suppliers.openingPosted ? (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
                 {labels.moneyOps.openingMissing}
               </p>
             ) : null}
@@ -56,12 +56,12 @@ export default function MoneyOpsSection({
               <Stat label={labels.moneyOps.purchases} value={money(suppliers.purchases, locale)} />
               <Stat label={labels.moneyOps.payments} value={money(suppliers.payments, locale)} />
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400">
               {count(suppliers.count, locale)} {labels.moneyOps.suppliers}
             </p>
             {suppliers.ageing.some((row) => row.amount > 0) ? (
               <div className="rounded-xl border border-white/70 bg-white/70 px-3 py-2">
-                <p className="text-[11px] font-semibold text-slate-700">{labels.moneyOps.ageing}</p>
+                <p className="text-xs font-semibold text-slate-700">{labels.moneyOps.ageing}</p>
                 <ul className="mt-1 space-y-1">
                   {suppliers.ageing.map((row) => (
                     <li key={row.key}>
@@ -106,7 +106,7 @@ export default function MoneyOpsSection({
               }
             />
             <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-              <p className="text-[11px] font-medium text-slate-500">{labels.moneyOps.latest}</p>
+              <p className="text-xs font-medium text-slate-500">{labels.moneyOps.latest}</p>
               {payroll.latest ? (
                 <p className="mt-1 text-sm text-slate-700">
                   <span className="font-semibold tabular-nums">{payroll.latest.period}</span>
@@ -120,7 +120,7 @@ export default function MoneyOpsSection({
               ) : (
                 <p className="mt-1 text-sm text-slate-400">{labels.moneyOps.noRun}</p>
               )}
-              <p className="mt-0.5 text-[11px] text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-400">
                 {count(payroll.employees, locale)} {labels.moneyOps.employees}
               </p>
             </div>
@@ -153,7 +153,7 @@ export default function MoneyOpsSection({
               value={moneyExact(investors.pending, locale)}
               tone={investors.pending > 0 ? "warning" : "default"}
             />
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400">
               {labels.moneyOps.lastDistribution}:{" "}
               {investors.lastDistributionAt
                 ? new Date(investors.lastDistributionAt).toLocaleDateString(
