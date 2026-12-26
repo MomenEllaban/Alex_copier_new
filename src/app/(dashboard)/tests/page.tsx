@@ -28,6 +28,7 @@ import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
@@ -85,6 +86,8 @@ export default function CopierTestsPage() {
 
   // ── list state ───────────────────────────────────────────────────────────
   const [rows, setRows] = useState<TestRow[]>([]);
+  const [testDelete, setTestDelete] = useState<{ id: string; label?: string } | null>(null);
+  const [testDeleteBusy, setTestDeleteBusy] = useState(false);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({ total: 0, collectedTotal: 0, blackTotal: 0, colorTotal: 0 });
@@ -534,13 +537,26 @@ export default function CopierTestsPage() {
   };
 
   const handleDelete = async (row: TestRow) => {
-    if (!(await confirmAction({ title: t("common.delete"), message: t("copierTests.deleteTestConfirm") }))) return;
-    const res = await fetch(`/api/tests/${row.id}`, { method: "DELETE" });
+    setTestDelete({ id: row.id, label: row.machine?.serialNumber || row.customer?.name });
+  };
+
+  const handleTestDelete = async (reason: string) => {
+    const target = testDelete;
+    if (!target) return;
+    setTestDeleteBusy(true);
+    const res = await fetch(`/api/tests/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
       toastError(apiErrorMessage(data, t));
+      setTestDeleteBusy(false);
       return;
     }
+    setTestDelete(null);
+    setTestDeleteBusy(false);
     notifyDataChanged(["customers", "sales", "settlements"]);
     refresh();
     toastSuccess(t("copierTests.testDeleted"));
@@ -1154,6 +1170,21 @@ export default function CopierTestsPage() {
           </div>
         </div>
       )}
+      <GuardedDeleteDialog
+        open={Boolean(testDelete)}
+        title={t("common.delete")}
+        subject={testDelete?.label}
+        consequences={[
+          t("copierTests.deleteConsequenceRecord"),
+          t("copierTests.deleteConsequenceMeter"),
+        ]}
+        confirmLabel={t("common.delete")}
+        busyLabel={t("common.deleting")}
+        placeholder={t("copierTests.exampleTestRecordedByMistake")}
+        busy={testDeleteBusy}
+        onCancel={() => setTestDelete(null)}
+        onConfirm={(reason) => void handleTestDelete(reason)}
+      />
     </div>
   );
 }

@@ -221,7 +221,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -236,6 +236,21 @@ async function DELETE__raw(
     }
     const scoped = await engineerScopeCheck(actor, existing.customerId);
     if (scoped) return scoped;
+
+    // A test carries a machine meter reading, so removing it moves the counters
+    // on that machine. The reason is asked for and kept with the removal (T3).
+    const body = await request.json().catch(() => ({} as { reason?: string }));
+    const reason = String((body as { reason?: string })?.reason ?? "").trim();
+    if (reason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف الاختبار الأول (٣ حروف على الأقل) — السبب بيتحفظ في سجل التغييرات.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
 
     await prisma.copierTest.delete({ where: { id } });
     await deleteMachineMeterForTest(id).catch(() => undefined);

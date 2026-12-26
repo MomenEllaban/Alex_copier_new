@@ -286,7 +286,10 @@ describe("copier tests API", () => {
   it("DELETE removes the record and its Cloudinary image for admins", async () => {
     mocks.prisma.copierTest.findUnique.mockResolvedValue({ id: "t1", imagePublicId: "pub_1" });
     mocks.prisma.copierTest.delete.mockResolvedValue({ id: "t1" });
-    const res = await deleteTest(new Request("http://localhost/x", { method: "DELETE" }), params("t1"));
+    const res = await deleteTest(
+      new Request("http://localhost/x", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "اتسجل على ماكينة غلط" }) }),
+      params("t1"),
+    );
     expect(res.status).toBe(200);
     expect(mocks.deleteCopierTestImage).toHaveBeenCalledWith("pub_1");
   });
@@ -298,7 +301,10 @@ describe("copier tests API", () => {
     );
     mocks.prisma.copierTest.findUnique.mockResolvedValue({ id: "t1", imagePublicId: null });
     mocks.prisma.copierTest.delete.mockResolvedValue({ id: "t1" });
-    const res = await deleteTest(new Request("http://localhost/x", { method: "DELETE" }), params("t1"));
+    const res = await deleteTest(
+      new Request("http://localhost/x", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "اتسجل على ماكينة غلط" }) }),
+      params("t1"),
+    );
     expect(res.status).toBe(200);
   });
 

@@ -1991,7 +1991,10 @@
     "collectedTotal": "Collected total",
     "noResults": "No tests match the current filters",
     "noTestsYet": "No tests recorded for this customer yet",
-    "filteredToCustomer": "The list is now filtered to that customer so the new test shows"
+    "filteredToCustomer": "The list is now filtered to that customer so the new test shows",
+    "deleteConsequenceRecord": "The test is removed from the customer and machine record.",
+    "deleteConsequenceMeter": "The machine's meter goes back to the reading before it, so the counters shown for that machine change.",
+    "exampleTestRecordedByMistake": "Example: the test was recorded on the wrong machine"
   },
   "tradeIns": {
     "title": "Trade-In Products",
