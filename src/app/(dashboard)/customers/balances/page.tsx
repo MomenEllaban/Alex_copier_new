@@ -455,7 +455,7 @@ export default function CustomerBalancesPage() {
                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
                                 <span>{t("ui.p1Egp_2", { p1: formatNumberAr(c.payments[0].amount) })}</span>
                               </span>
-                              <span className="text-[11px] font-medium text-slate-500 tracking-tight ps-1" dir="ltr">
+                              <span className="text-xs font-medium text-slate-500 tracking-tight ps-1" dir="ltr">
                                 {dateFmt(c.payments[0].paymentDate)}
                               </span>
                             </div>
@@ -497,7 +497,7 @@ export default function CustomerBalancesPage() {
           <div className="border-b-2 border-slate-900 pb-3 mb-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Alex Copier ERP</p>
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Alex Copier ERP</p>
                 <h1 className="text-2xl font-black text-slate-900 mt-0.5">{t("customers.balancesTitle")}</h1>
                 <p className="text-xs text-slate-600 mt-1">{t("ui.aFullReportOfCustomer")}</p>
               </div>
@@ -510,15 +510,15 @@ export default function CustomerBalancesPage() {
 
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-300 pt-2 text-xs font-medium text-slate-800">
               <div className="rounded border border-red-200 bg-red-50/50 p-2">
-                <span className="block text-[10px] text-red-600 font-bold">{t("customers.statsDebtors")}</span>
+                <span className="block text-xs text-red-600 font-bold">{t("customers.statsDebtors")}</span>
                 <span className="text-sm font-bold text-red-700">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.debtorsCount), p2: formatNumberAr(stats.totalDebt) })}</span>
               </div>
               <div className="rounded border border-green-200 bg-green-50/50 p-2">
-                <span className="block text-[10px] text-green-700 font-bold">{t("customers.statsTotalCredit")}</span>
+                <span className="block text-xs text-green-700 font-bold">{t("customers.statsTotalCredit")}</span>
                 <span className="text-sm font-bold text-green-800">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.creditCount), p2: formatNumberAr(stats.totalCredit) })}</span>
               </div>
               <div className="rounded border border-slate-300 bg-slate-50 p-2">
-                <span className="block text-[10px] text-slate-600 font-bold">{t("ui.p1Net", { p1: statsTotalLabel })}</span>
+                <span className="block text-xs text-slate-600 font-bold">{t("ui.p1Net", { p1: statsTotalLabel })}</span>
                 <span className="text-sm font-black text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.net) })}</span>
               </div>
             </div>
@@ -551,7 +551,7 @@ export default function CustomerBalancesPage() {
                   const balance = rowBalance(c);
                   return (
                     <tr key={c.id} className="border-b border-slate-200">
-                      <td className="py-2 px-2 text-slate-400 font-mono text-[10px]">{idx + 1}</td>
+                      <td className="py-2 px-2 text-slate-400 font-mono text-xs">{idx + 1}</td>
                       <td className="py-2 px-2 font-bold text-slate-900">{c.name}</td>
                       <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{c.phone || "—"}</td>
                       <td className="py-2 px-2 text-slate-600">{TYPE_LABELS(t)[c.customerType] || c.customerType}</td>
@@ -571,7 +571,7 @@ export default function CustomerBalancesPage() {
                         {c.payments?.[0] ? (
                           <div>
                             <span className="font-bold text-emerald-800">{t("ui.p1Egp_2", { p1: formatNumberAr(c.payments[0].amount) })}</span>
-                            <span className="text-[10px] text-slate-500 ms-1" dir="ltr">({dateFmt(c.payments[0].paymentDate)})</span>
+                            <span className="text-xs text-slate-500 ms-1" dir="ltr">({dateFmt(c.payments[0].paymentDate)})</span>
                           </div>
                         ) : c.lastPaymentDate ? (
                           <span dir="ltr">{dateFmt(c.lastPaymentDate)}</span>

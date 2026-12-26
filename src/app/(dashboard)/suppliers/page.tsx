@@ -580,7 +580,7 @@ export default function SuppliersPage() {
                     {t("ui.recordAPayment")}
                   </button>
                   <div className="rounded-lg bg-amber-100 border border-amber-300 px-3 py-1.5 text-end">
-                    <span className="block text-[10px] font-bold text-amber-800">{t("ui.netBalanceDueCredit")}</span>
+                    <span className="block text-xs font-bold text-amber-800">{t("ui.netBalanceDueCredit")}</span>
                     <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: formatNumberAr(st.balance) })}</span>
                   </div>
                 </div>
@@ -655,23 +655,23 @@ export default function SuppliersPage() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
-                      <span className="block text-[11px] font-semibold text-blue-700">{t("ui.totalInvoicesCredit")}</span>
+                      <span className="block text-xs font-semibold text-blue-700">{t("ui.totalInvoicesCredit")}</span>
                       <span className="text-base font-black text-blue-900">{t("ui.p1Egp_2", { p1: formatNumberAr(st.totalPurchases) })}</span>
                     </div>
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5">
-                      <span className="block text-[11px] font-semibold text-emerald-700">{t("ui.paidInCashAndPayments")}</span>
+                      <span className="block text-xs font-semibold text-emerald-700">{t("ui.paidInCashAndPayments")}</span>
                       <span className="text-base font-black text-emerald-900">{t("ui.p1Egp_2", { p1: formatNumberAr(st.totalPaid) })}</span>
                     </div>
                     <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5">
-                      <span className="block text-[11px] font-semibold text-amber-700">{t("ui.netDueCredit")}</span>
+                      <span className="block text-xs font-semibold text-amber-700">{t("ui.netDueCredit")}</span>
                       <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: formatNumberAr(st.balance) })}</span>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                      <span className="block text-[11px] font-semibold text-slate-500">{t("ui.lastCashPayment")}</span>
+                      <span className="block text-xs font-semibold text-slate-500">{t("ui.lastCashPayment")}</span>
                       <span className="text-sm font-bold text-slate-800">
                         {st.lastPaymentAmount ? t("ui.p1Egp", { p1: formatNumberAr(st.lastPaymentAmount) }) : "—"}
                       </span>
-                      <span className="block text-[10px] text-slate-500">{st.lastPaymentDate || ""}</span>
+                      <span className="block text-xs text-slate-500">{st.lastPaymentDate || ""}</span>
                     </div>
                   </div>
 
@@ -694,7 +694,7 @@ export default function SuppliersPage() {
                             <td className="whitespace-nowrap px-3 py-2 text-slate-700">{dateFmt(e.date)}</td>
                             <td className="whitespace-nowrap px-3 py-2 text-center font-mono font-bold text-slate-900">{e.docNumber || "—"}</td>
                             <td className="whitespace-nowrap px-3 py-2">
-                              <span className={`inline-flex rounded px-2 py-0.5 text-[10px] font-semibold ${
+                              <span className={`inline-flex rounded px-2 py-0.5 text-xs font-semibold ${
                                 e.debit > 0 ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"
                               }`}>
                                 {e.docType || (e.kind === "PURCHASE" ? t("ui.purchaseInvoice_3") : t("ui.return"))}
@@ -726,7 +726,7 @@ export default function SuppliersPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-sky-100 pb-2 gap-2">
                         <div>
                           <span className="font-bold text-xs text-slate-900">{t("ui.invoiceNumberP1", { p1: inv.invoiceNumber })}</span>
-                          <span className="text-[11px] text-gray-500 ms-2">{inv.date}</span>
+                          <span className="text-xs text-gray-500 ms-2">{inv.date}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
@@ -774,15 +774,15 @@ export default function SuppliersPage() {
               {/* TAB 3: Contact & Info */}
               {detailsTab === "contact" && (
                 <div className="grid grid-cols-1 gap-3 text-xs text-slate-700 md:grid-cols-2 xl:grid-cols-3">
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.supplierName")}</span><span className="mt-1 block font-bold text-slate-800">{selected.name || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.company_3")}</span><span className="mt-1 block font-medium text-slate-800">{selected.company?.name || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.contact")}</span><span className="mt-1 block font-medium text-slate-800">{selected.contactName || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.email")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.email || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.address")}</span><span className="mt-1 block font-medium text-slate-800">{selected.address || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.taxRecord")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.status")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${selected.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>{selected.isActive ? t("ui.active") : t("ui.inactive")}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.created")}</span><span className="mt-1 block font-medium text-slate-800"><DateTimeCell value={selected.createdAt} /></span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.supplierName")}</span><span className="mt-1 block font-bold text-slate-800">{selected.name || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.company_3")}</span><span className="mt-1 block font-medium text-slate-800">{selected.company?.name || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.contact")}</span><span className="mt-1 block font-medium text-slate-800">{selected.contactName || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.email")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.email || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.address")}</span><span className="mt-1 block font-medium text-slate-800">{selected.address || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.taxRecord")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.status")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${selected.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>{selected.isActive ? t("ui.active") : t("ui.inactive")}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("ui.created")}</span><span className="mt-1 block font-medium text-slate-800"><DateTimeCell value={selected.createdAt} /></span></div>
                 </div>
               )}
 

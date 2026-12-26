@@ -263,12 +263,12 @@ export default function AuditLogPage() {
           {/* The browser prints its own date order here (12/24/2026) while the
               table below prints 24/12/2026 for the same day. The chosen day is
               echoed in the table's format so the two never disagree. */}
-          {from && <span className="mt-1 block text-[11px] text-slate-500">{when(from)}</span>}
+          {from && <span className="mt-1 block text-xs text-slate-500">{when(from)}</span>}
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.to")}</span>
           <DateField value={to} onChange={(iso) => { setTo(iso); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          {to && <span className="mt-1 block text-[11px] text-slate-500">{when(to)}</span>}
+          {to && <span className="mt-1 block text-xs text-slate-500">{when(to)}</span>}
         </label>
         <label className="block sm:col-span-2">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.search")}</span>
@@ -278,7 +278,7 @@ export default function AuditLogPage() {
           </div>
           {/* A filtered list has to say how much it found, or the reader cannot
               tell an empty filter from a list that ends on this page. */}
-          <span className="mt-1 block text-[11px] text-slate-500">{t("ui.p1Results", { p1: data.total })}</span>
+          <span className="mt-1 block text-xs text-slate-500">{t("ui.p1Results", { p1: data.total })}</span>
         </label>
       </div>
 
@@ -335,7 +335,7 @@ export default function AuditLogPage() {
                             {actorText(row)}
                           </div>
                           {row.actorRole && (
-                            <div className="text-[11px] text-slate-500">{roleLabel(row.actorRole, locale)}</div>
+                            <div className="text-xs text-slate-500">{roleLabel(row.actorRole, locale)}</div>
                           )}
                         </td>
                         <td className="py-2 text-xs">
@@ -360,7 +360,7 @@ export default function AuditLogPage() {
                             entityLabel(row.entity, locale)
                           )}
                           {row.recordRef && (
-                            <div className="text-[11px] text-slate-500">{row.recordRef}</div>
+                            <div className="text-xs text-slate-500">{row.recordRef}</div>
                           )}
                         </td>
                         <td className="py-2 text-xs text-slate-600">
@@ -431,10 +431,10 @@ export default function AuditLogPage() {
                       <span
                         className={
                           row.action === "DELETE"
-                            ? "rounded-full bg-rose-50 px-2 py-0.5 text-[11px] text-rose-700"
+                            ? "rounded-full bg-rose-50 px-2 py-0.5 text-xs text-rose-700"
                             : row.action === "CREATE"
-                              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700"
-                              : "rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700"
+                              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700"
+                              : "rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700"
                         }
                       >
                         {actionLabel(row.action, locale)}
@@ -451,7 +451,7 @@ export default function AuditLogPage() {
                     </div>
                     <div className="mt-0.5 text-xs text-slate-600">{actorText(row)}</div>
                     {row.screen && (
-                      <div className="mt-0.5 text-[11px] text-slate-500">
+                      <div className="mt-0.5 text-xs text-slate-500">
                         {screenLabel(row.screen, locale)}
                       </div>
                     )}
@@ -460,7 +460,7 @@ export default function AuditLogPage() {
                     <div className="mt-2 space-y-1 rounded-lg bg-slate-50 p-2">
                       {Array.isArray(row.changes) && row.changes.length ? (
                         row.changes.map((change) => (
-                          <div key={change.field} className="text-[11px] leading-6 text-slate-700">
+                          <div key={change.field} className="text-xs leading-6 text-slate-700">
                             <span className="font-semibold">{change.label}</span>
                             {": "}
                             {row.action === "CREATE" ? (
@@ -476,7 +476,7 @@ export default function AuditLogPage() {
                           </div>
                         ))
                       ) : (
-                        <div className="text-[11px] text-slate-500">{t("auditLog.empty")}</div>
+                        <div className="text-xs text-slate-500">{t("auditLog.empty")}</div>
                       )}
                     </div>
                   )}

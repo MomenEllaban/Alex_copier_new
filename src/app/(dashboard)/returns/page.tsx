@@ -988,7 +988,7 @@ export default function ReturnsPage() {
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <TablePrintButton page="returns" title={t("returns.title")} filename="returns" getRows={exportReturns} />
             <ExportButton filename="returns" getExport={exportReturns} disabled={filteredReturns.length === 0} />
-            <span className="text-[11px] leading-4 text-gray-500" title={t("ui.theExportBringsEveryReturn")}>
+            <span className="text-xs leading-4 text-gray-500" title={t("ui.theExportBringsEveryReturn")}>
               {t("ui.theExportBringsEveryStatus")}
               <br />
               {t("ui.notOnlyTheApprovedOnes")}
@@ -1585,7 +1585,7 @@ export default function ReturnsPage() {
                   </option>
                 ))}
             </select>
-            <p className="text-[11px] text-slate-500">{t("ui.cashComesBackOnlyUpToWhat")}</p>
+            <p className="text-xs text-slate-500">{t("ui.cashComesBackOnlyUpToWhat")}</p>
           </div>
                 )}
               </>

@@ -625,7 +625,7 @@ export default function MachinesPage() {
                 <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
               ))}
             </select>
-            <p className="text-[11px] text-slate-500">{t("ui.theCompanyTheMachineBelongs")}</p>
+            <p className="text-xs text-slate-500">{t("ui.theCompanyTheMachineBelongs")}</p>
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("machines.deliveryCounters")}</label>
@@ -733,11 +733,11 @@ export default function MachinesPage() {
                         can have a company and no product, and the column used to read the
                         product and claim the machine was unlinked. */}
                     {machine.company ? (
-                      <span className="ms-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      <span className="ms-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                         {machine.company.nameAr || machine.company.name}
                       </span>
                     ) : (
-                      <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                      <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                         {t("ui.noCompany")}
                       </span>
                     )}
@@ -827,7 +827,7 @@ export default function MachinesPage() {
                   </button>
                   <button onClick={() => setSelected(null)} className="rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100">{t("common.close")}</button>
                 </div>
-                <p className="max-w-xs text-end text-[11px] leading-4 text-slate-500">{t("contracts.createContractHint")}</p>
+                <p className="max-w-xs text-end text-xs leading-4 text-slate-500">{t("contracts.createContractHint")}</p>
               </div>
             </div>
             {detailsLoading || !selected ? (

@@ -580,7 +580,7 @@ export default function DepartmentsPage() {
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
-              <p className="text-[11px] text-gray-500 mt-1">{t("hr.departments.deptCompanyHint")}</p>
+              <p className="text-xs text-gray-500 mt-1">{t("hr.departments.deptCompanyHint")}</p>
             </div>
 
             <div>
@@ -594,7 +594,7 @@ export default function DepartmentsPage() {
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 placeholder={t("hr.departments.deptCodePlaceholder")}
               />
-              <p className="mt-1 text-[11px] text-gray-500">{t("hr.departments.deptCodeRule")}</p>
+              <p className="mt-1 text-xs text-gray-500">{t("hr.departments.deptCodeRule")}</p>
             </div>
 
             <div>

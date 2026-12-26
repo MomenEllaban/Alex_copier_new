@@ -1503,7 +1503,7 @@ export default function TreasuryPage() {
         />
       )}
 
-      <p className="no-print text-[11px] text-slate-500">{t("ui.voucherNumberingRcvPayTrf")}</p>
+      <p className="no-print text-xs text-slate-500">{t("ui.voucherNumberingRcvPayTrf")}</p>
 
       {/* KPI Cards */}
       <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -1560,11 +1560,11 @@ export default function TreasuryPage() {
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {tr.isDefault && (
-                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
+                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">
                         {t("ui.default")}
                       </span>
                     )}
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                       {TREASURY_TYPE_LABELS(t)[tr.type] || tr.type}
                     </span>
                     {canDelete && (
@@ -1582,7 +1582,7 @@ export default function TreasuryPage() {
                         onKeyDown={(event) => event.stopPropagation()}
                         title={t("ui.deleteTheTreasuryP1", { p1: tr.name })}
                         aria-label={t("ui.deleteTheTreasuryP1", { p1: tr.name })}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         {t("ui.delete")}
@@ -1691,7 +1691,7 @@ export default function TreasuryPage() {
                   {row.voucherNumber}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{row.description}</span>
-                <span className="text-[11px] text-violet-700">{row.treasuryName}</span>
+                <span className="text-xs text-violet-700">{row.treasuryName}</span>
                 <span
                   className={`font-bold ${row.direction === "IN" ? "text-emerald-700" : "text-rose-700"}`}
                 >
@@ -1760,33 +1760,33 @@ export default function TreasuryPage() {
                             <span>{tx.voucherNumber}</span>
                           </a>
                           {tx.treasury?.companyId === null ? (
-                            <span className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-800">
+                            <span className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-xs font-semibold text-sky-800">
                               {t("ui.sharedTreasury")}
                             </span>
                           ) : (
                             (tx.company?.nameAr || tx.company?.name) && (
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-600">
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-xs font-medium text-slate-600">
                                 {tx.company.nameAr || tx.company.name}
                               </span>
                             )
                           )}
                           {tx.beneficiaryCompany && (
-                            <span className="rounded bg-violet-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-violet-800">
+                            <span className="rounded bg-violet-100 px-1.5 py-0.5 font-sans text-xs font-semibold text-violet-800">
                               {t("ui.onBehalfOfP1", { p1: tx.beneficiaryCompany.nameAr || tx.beneficiaryCompany.name })}
                             </span>
                           )}
                           {tx.isDeleted && (
-                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
                               {t("ui.deleted")}
                             </span>
                           )}
                           {tx.isReversed && !tx.isDeleted && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
                               {tx.reversedByVoucherNumber ? t("ui.reversedByP1", { p1: tx.reversedByVoucherNumber }) : t("ui.reversed")}
                             </span>
                           )}
                           {tx.reversedTransactionId && !tx.isDeleted && (
-                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
                               {t("ui.reversalVoucher_2")}
                             </span>
                           )}
@@ -1825,7 +1825,7 @@ export default function TreasuryPage() {
                         {/* The state used to be hidden inside the description and
                             the type: a reversed voucher read like a live one. */}
                         <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
                             tx.isDeleted
                               ? "bg-slate-200 text-slate-700"
                               : tx.reversedTransactionId
@@ -1884,13 +1884,13 @@ export default function TreasuryPage() {
                           {tx.reversedTransactionId && !tx.isDeleted && (
                             // A reversal is not deleted on its own: it goes with
                             // the voucher it reverses, so the pair stays whole.
-                            <span className="whitespace-nowrap text-[11px] text-slate-500">{t("ui.aReversalGoesWithItsVoucher")}</span>
+                            <span className="whitespace-nowrap text-xs text-slate-500">{t("ui.aReversalGoesWithItsVoucher")}</span>
                           )}
                           {tx.voucherType === "TRANSFER" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             // The server refuses to edit either leg of a transfer,
                             // so the button is not offered: the way to change a
                             // transfer is to reverse it and record a new one.
-                            <span className="whitespace-nowrap text-[11px] text-slate-500">{t("ui.toChangeATransferReverse")}</span>
+                            <span className="whitespace-nowrap text-xs text-slate-500">{t("ui.toChangeATransferReverse")}</span>
                           )}
                           {canAdd && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             <RowAction label={t("treasury.reverse")} icon={<RotateCcw className="h-4 w-4" />} onClick={() => handleReverse(tx)} tone="warning" />
@@ -2031,7 +2031,7 @@ export default function TreasuryPage() {
                       >
                         <Icon className="mb-1 h-4 w-4" />
                         <span className="block text-xs font-semibold">{card.label}</span>
-                        <span className="mt-0.5 block text-[10px] leading-tight opacity-70">{card.hint}</span>
+                        <span className="mt-0.5 block text-xs leading-tight opacity-70">{card.hint}</span>
                       </button>
                     );
                   })}
@@ -2076,7 +2076,7 @@ export default function TreasuryPage() {
                       toastSuccess(t("ui.theCustomerWasAddedAnd"));
                     }}
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     {voucherModal === "RECEIPT"
                       ? t("ui.theAmountWillBeDeducted")
                       : t("ui.theAmountWillBeRefunded")}
@@ -2118,11 +2118,11 @@ export default function TreasuryPage() {
                     }}
                   />
                   {formSuppliers.length === 0 && (
-                    <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                    <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
                       {t("ui.thisCompanyHasNoSuppliers")}
                     </p>
                   )}
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     {voucherModal === "RECEIPT"
                       ? t("ui.theCashReceiptFromThe")
                       : t("ui.thePaymentWillBeRecorded")}
@@ -2208,7 +2208,7 @@ export default function TreasuryPage() {
                   </div>
 
                   {formEmployeePaymentKind === "SALARY" && (
-                    <p className="text-[11px] leading-relaxed text-slate-600">
+                    <p className="text-xs leading-relaxed text-slate-600">
                       {t("ui.recordsASalaryPaymentAnd")}
                     </p>
                   )}
@@ -2217,7 +2217,7 @@ export default function TreasuryPage() {
                     <div className="space-y-2">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label htmlFor="deductionMonthFromTheSalary" className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionMonthFromTheSalary")}</label>
+                          <label htmlFor="deductionMonthFromTheSalary" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.deductionMonthFromTheSalary")}</label>
                           <select id="deductionMonthFromTheSalary"
                             value={formDeductMonth}
                             onChange={(e) => setFormDeductMonth(e.target.value)}
@@ -2231,7 +2231,7 @@ export default function TreasuryPage() {
                           </select>
                         </div>
                         <div>
-                          <label htmlFor="deductionYear_2" className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionYear_2")}</label>
+                          <label htmlFor="deductionYear_2" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.deductionYear_2")}</label>
                           <input id="deductionYear_2"
                             type="number"
                             min={2000}
@@ -2242,7 +2242,7 @@ export default function TreasuryPage() {
                           />
                         </div>
                       </div>
-                      <p className="text-[11px] leading-relaxed text-slate-600">
+                      <p className="text-xs leading-relaxed text-slate-600">
                         {t("ui.theAdvanceIsCreatedAnd")}
                       </p>
                     </div>
@@ -2291,7 +2291,7 @@ export default function TreasuryPage() {
                       toastSuccess(t("ui.theInvestorWasAddedAnd"));
                     }}
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     {voucherModal === "RECEIPT"
                       ? t("ui.theReceiptIsLinkedTo")
                       : t("ui.thePaymentIsLinkedTo")}
@@ -2375,7 +2375,7 @@ export default function TreasuryPage() {
                     }}
                   />
                   {selectedContract && (
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500">
                       {t("ui.contractTotalP1RemainingP2", { p1: moneyFormatter(selectedContract.value, locale), p2: moneyFormatter(contractRemaining, locale) })}
                     </p>
                   )}
@@ -2444,7 +2444,7 @@ export default function TreasuryPage() {
                     }}
                   />
                   {selectedContract && (
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500">
                       {t("ui.contractTotalP1RemainingP2", { p1: moneyFormatter(selectedContract.value, locale), p2: moneyFormatter(contractRemaining, locale) })}
                     </p>
                   )}
@@ -2477,12 +2477,12 @@ export default function TreasuryPage() {
                       toastSuccess(t("ui.theExpenseCategoryWasAdded"));
                     }}
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">{t("ui.theExpenseIsRecordedAutomatically")}</p>
+                  <p className="mt-1 text-xs text-slate-500">{t("ui.theExpenseIsRecordedAutomatically")}</p>
                 </div>
               )}
 
               {formPartyType === "OTHER" && (
-                <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
+                <p className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
                   {t("ui.aGeneralMovementWithNo")}
                 </p>
               )}
@@ -2513,7 +2513,7 @@ export default function TreasuryPage() {
                             <Wallet className="h-4 w-4 shrink-0 opacity-80" />
                           )}
                           <div>
-                            <span className="me-1.5 inline-block rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold">
+                            <span className="me-1.5 inline-block rounded-full bg-white/80 px-2 py-0.5 text-xs font-bold">
                               {activePartyBalance.standing === "RECEIVABLE"
                                 ? t("ui.heOwesTheCompany")
                                 : activePartyBalance.standing === "PAYABLE"
@@ -2530,7 +2530,7 @@ export default function TreasuryPage() {
                             <button
                               type="button"
                               onClick={() => setFormAmount(String(activePartyBalance.suggestedAmount))}
-                              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-sm ring-1 ring-slate-300/70 transition hover:bg-slate-100"
+                              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-sm ring-1 ring-slate-300/70 transition hover:bg-slate-100"
                             >
                               <Sparkles className="h-3 w-3 text-sky-600" />
                               {activePartyBalance.suggestedLabel || t("ui.fillInTheAmount")} (
@@ -2540,7 +2540,7 @@ export default function TreasuryPage() {
                       </div>
 
                       {activePartyBalance.subheadline && (
-                        <p className="text-[11px] opacity-85">{activePartyBalance.subheadline}</p>
+                        <p className="text-xs opacity-85">{activePartyBalance.subheadline}</p>
                       )}
 
                       {activePartyBalance.metrics.length > 0 && (
@@ -2550,9 +2550,9 @@ export default function TreasuryPage() {
                               key={metric.label}
                               className="rounded-lg bg-white/75 px-2.5 py-1.5 ring-1 ring-black/5"
                             >
-                              <div className="text-[10px] text-slate-500">{metric.label}</div>
+                              <div className="text-xs text-slate-500">{metric.label}</div>
                               <div
-                                className={`mt-0.5 text-[11px] font-bold ${metric.tone === "warning"
+                                className={`mt-0.5 text-xs font-bold ${metric.tone === "warning"
                                     ? "text-amber-700"
                                     : metric.tone === "positive"
                                       ? "text-emerald-700"
@@ -2594,7 +2594,7 @@ export default function TreasuryPage() {
                   />
                   {selectedContract &&
                     (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") && (
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500">
                         {t("ui.maximumP1", { p1: moneyFormatter(contractRemaining, locale) })}
                       </p>
                     )}
@@ -2640,7 +2640,7 @@ export default function TreasuryPage() {
               {impactList.length > 0 && (
                 <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                   <div className="mb-1 font-bold text-sky-950">{t("ui.whatThisVoucherWillAffect")}</div>
-                  <ul className="list-disc space-y-1 ps-4 text-[11px] leading-relaxed">
+                  <ul className="list-disc space-y-1 ps-4 text-xs leading-relaxed">
                     {impactList.map((line) => (
                       <li key={line}>{line}</li>
                     ))}

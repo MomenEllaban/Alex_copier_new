@@ -1894,7 +1894,7 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-bold text-gray-900">
                           {t("ui.monthP1P2_2", { p1: r.Period?.month, p2: r.Period?.year })}
                           {r.scopeKey && r.scopeKey !== "MONTHLY" && (
-                            <span className="ms-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="ms-2 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
                               {r.scopeKey.startsWith("EMP:") ? t("ui.exceptionalEmployee") : t("ui.exceptionalDepartment")}
                             </span>
                           )}
@@ -2087,7 +2087,7 @@ export default function ComprehensivePayrollPage() {
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <h4 className="font-bold text-sm text-gray-900 flex items-center gap-2">
                           <span>{t("ui.howAdvancesWorkWithThe")}</span>
-                          <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-[11px] font-semibold">{t("ui.immediateExecutionWithoutApprovals")}</span>
+                          <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">{t("ui.immediateExecutionWithoutApprovals")}</span>
                         </h4>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
@@ -2096,7 +2096,7 @@ export default function ComprehensivePayrollPage() {
                             <Calendar size={14} className="text-blue-600" />
                             {t("ui.1RecordAndPayAt")}
                           </p>
-                          <p className="text-gray-600 text-[11px] leading-relaxed">
+                          <p className="text-gray-600 text-xs leading-relaxed">
                             {t("ui.anyAdvanceRecordedHere")} <b>{t("ui.treasury")}</b> {t("ui.isPaidAndRecordedAt")} <b>{t("ui.settledByPayroll")}</b>.
                           </p>
                         </div>
@@ -2105,7 +2105,7 @@ export default function ComprehensivePayrollPage() {
                             <Wallet size={14} className="text-emerald-600" />
                             {t("ui.2DirectCashRepaymentEditing")}
                           </p>
-                          <p className="text-gray-600 text-[11px] leading-relaxed">
+                          <p className="text-gray-600 text-xs leading-relaxed">
                             {t("ui.youCanViewEditOr")} <b>{t("ui.directCashRepayment_2")}</b> {t("ui.toDepositItInThe")}
                           </p>
                         </div>
@@ -2122,7 +2122,7 @@ export default function ComprehensivePayrollPage() {
                       <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Coins size={16} /></div>
                     </div>
                     <p className="text-xl font-bold text-gray-900 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(totalAdvancesSum) })}</p>
-                    <span className="text-[11px] text-gray-500">{t("ui.p1ActiveAdvances", { p1: nonRejectedAdvances.length })}</span>
+                    <span className="text-xs text-gray-500">{t("ui.p1ActiveAdvances", { p1: nonRejectedAdvances.length })}</span>
                   </div>
 
                   <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
@@ -2131,7 +2131,7 @@ export default function ComprehensivePayrollPage() {
                       <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Calendar size={16} /></div>
                     </div>
                     <p className="text-xl font-bold text-indigo-700 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(activeAdvancesSum) })}</p>
-                    <span className="text-[11px] text-indigo-600 font-medium">{t("ui.p1ActiveAndToBe", { p1: activeAdvancesCount })}</span>
+                    <span className="text-xs text-indigo-600 font-medium">{t("ui.p1ActiveAndToBe", { p1: activeAdvancesCount })}</span>
                   </div>
 
                   <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
@@ -2140,7 +2140,7 @@ export default function ComprehensivePayrollPage() {
                       <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><CheckCircle2 size={16} /></div>
                     </div>
                     <p className="text-xl font-bold text-emerald-700 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(completedAdvancesSum) })}</p>
-                    <span className="text-[11px] text-emerald-600 font-medium">{t("ui.p1SettledByPayrollOr", { p1: completedAdvancesCount })}</span>
+                    <span className="text-xs text-emerald-600 font-medium">{t("ui.p1SettledByPayrollOr", { p1: completedAdvancesCount })}</span>
                   </div>
 
                   <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
@@ -2149,7 +2149,7 @@ export default function ComprehensivePayrollPage() {
                       <div className="p-2 bg-rose-50 text-rose-600 rounded-lg"><Clock size={16} /></div>
                     </div>
                     <p className="text-xl font-bold text-rose-700 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(cancelledAdvancesSum) })}</p>
-                    <span className="text-[11px] text-rose-600 font-medium">{t("ui.notDeductedFromTheSalary")}</span>
+                    <span className="text-xs text-rose-600 font-medium">{t("ui.notDeductedFromTheSalary")}</span>
                   </div>
                 </div>
               </div>
@@ -2256,14 +2256,14 @@ export default function ComprehensivePayrollPage() {
                                 </span>
                                 {Array.isArray((adv as unknown as { Schedules?: Array<{ month: number; year: number; amount: number }> }).Schedules) &&
                                   ((adv as unknown as { Schedules?: Array<{ month: number; year: number; amount: number }> }).Schedules?.length ?? 0) > 1 && (
-                                  <span className="block text-[11px] font-medium text-indigo-700">
+                                  <span className="block text-xs font-medium text-indigo-700">
                                     {t("ui.deductionSchedule")}
                                     {(adv as unknown as { Schedules: Array<{ month: number; year: number; amount: number }> }).Schedules
                                       .map((s) => t("ui.p1P2P3Egp", { p1: s.month, p2: s.year, p3: formatNumberByLocale(Number(s.amount), locale) }))
                                       .join(" | ")}
                                   </span>
                                 )}
-                                <span className="block text-[11px] font-normal text-gray-500">
+                                <span className="block text-xs font-normal text-gray-500">
                                   {t("ui.dateP1", { p1: new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG-u-nu-latn") })}
                                 </span>
                               </div>
@@ -2295,7 +2295,7 @@ export default function ComprehensivePayrollPage() {
                                     <CheckCircle2 size={12} />
                                     {t("ui.settledAndClosed")}
                                   </span>
-                                  <span className="text-[11px] text-gray-500">
+                                  <span className="text-xs text-gray-500">
                                     {adv.payrollItemId ? t("ui.deductedInThePayrollRun") : t("ui.repaidInCashToThe")}
                                   </span>
                                 </div>
@@ -2309,7 +2309,7 @@ export default function ComprehensivePayrollPage() {
                                     {t("ui.paidP1", { p1: new Date(adv.disbursedAt).toLocaleDateString("ar-EG-u-nu-latn") })}
                                   </span>
                                   {activePayoutTx?.treasury?.name && (
-                                    <span className="block text-[11px] text-gray-500">
+                                    <span className="block text-xs text-gray-500">
                                       {activePayoutTx.treasury.name} • {activePayoutTx.voucherNumber}
                                     </span>
                                   )}
@@ -2534,7 +2534,7 @@ export default function ComprehensivePayrollPage() {
                               </button>
                             )}
                             {b.payrollItemId && (
-                              <span className="text-[11px] text-gray-500">{t("ui.inAPayrollRun")}</span>
+                              <span className="text-xs text-gray-500">{t("ui.inAPayrollRun")}</span>
                             )}
                           </div>
                         </td>
@@ -2609,7 +2609,7 @@ export default function ComprehensivePayrollPage() {
                               </button>
                             )}
                             {p.payrollItemId && (
-                              <span className="text-[11px] text-gray-500">{t("ui.inAPayrollRun")}</span>
+                              <span className="text-xs text-gray-500">{t("ui.inAPayrollRun")}</span>
                             )}
                           </div>
                         </td>
@@ -2835,7 +2835,7 @@ export default function ComprehensivePayrollPage() {
                       onChange={(e) => setSettings({ ...settings, absenceDeductionMultiplier: parseFloat(e.target.value) || 1 })}
                       className="w-full border rounded-lg p-2 text-sm"
                     />
-                    <span className="text-[11px] text-gray-400">{t("ui.10OneDayFor")}</span>
+                    <span className="text-xs text-gray-400">{t("ui.10OneDayFor")}</span>
                   </div>
                   <div>
                     <label htmlFor="latenessGraceMinutes" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.latenessGraceMinutes")}</label>
@@ -3510,7 +3510,7 @@ export default function ComprehensivePayrollPage() {
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="p-2 font-bold text-gray-900">
                         {item.Employee?.fullNameAr || item.Employee?.fullName}
-                        <span className="block text-[10px] text-gray-400">{item.Employee?.code}</span>
+                        <span className="block text-xs text-gray-400">{item.Employee?.code}</span>
                       </td>
                       <td className="p-2 font-black text-blue-700 text-sm">{t("ui.p1Egp_2", { p1: fmt(item.netSalary) })}</td>
                       <td className="p-2 font-medium">{fmt(item.basicSalary)}</td>
@@ -3642,7 +3642,7 @@ export default function ComprehensivePayrollPage() {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-1">
                 {t("ui.paymentIsAllowedEvenIf")}
               </p>
             </div>
@@ -3667,7 +3667,7 @@ export default function ComprehensivePayrollPage() {
                 if (!emp || !pct) return null;
                 const max = (emp.baseSalary * pct) / 100;
                 return (
-                  <p className="text-[11px] text-gray-500 mt-1">
+                  <p className="text-xs text-gray-500 mt-1">
                     {t("ui.maximumAllowedP1EgpP2", { p1: formatNumberAr(max), p2: pct })}
                   </p>
                 );
@@ -3762,7 +3762,7 @@ export default function ComprehensivePayrollPage() {
                 <div>
                   <span className="text-gray-500 block">{t("ui.employee")}</span>
                   <span className="font-bold text-gray-900">{empName}</span>
-                  <span className="block text-[11px] text-gray-500">{t("ui.codeP1", { p1: adv.Employee?.code })}</span>
+                  <span className="block text-xs text-gray-500">{t("ui.codeP1", { p1: adv.Employee?.code })}</span>
                 </div>
                 <div>
                   <span className="text-gray-500 block">{t("ui.amount")}</span>

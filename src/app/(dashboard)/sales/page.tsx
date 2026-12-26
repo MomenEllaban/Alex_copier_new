@@ -1856,7 +1856,7 @@ export default function SalesPage() {
             })()}
             {formFieldErrors.customer && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.customer}</p>}
             {form.paymentMethod === "CASH" && (
-              <p className="text-[11px] leading-relaxed text-slate-500">{t("sales.cashCustomerHint")}</p>
+              <p className="text-xs leading-relaxed text-slate-500">{t("sales.cashCustomerHint")}</p>
             )}
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.engineerOptional")}</label><SearchableSelect value={form.engineerId} onChange={(v) => setForm({ ...form, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder={t("ui.engineerOptional")} /></div>
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.orderType")}</label><select value={form.orderType} onChange={(e) => setForm({ ...form, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="MACHINE_SALE">{ORDER_TYPE_LABELS(t).MACHINE_SALE}</option><option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS(t).SPARE_PART_SALE}</option></select></div>
@@ -1990,7 +1990,7 @@ export default function SalesPage() {
                       <button
                         type="button"
                         onClick={() => setForm({ ...form, paidAmount: "0" })}
-                        className="text-[11px] font-medium text-amber-700 hover:underline"
+                        className="text-xs font-medium text-amber-700 hover:underline"
                       >
                         {t("ui.withNoDownPayment0")}
                       </button>
@@ -1998,7 +1998,7 @@ export default function SalesPage() {
                       <button
                         type="button"
                         onClick={() => setForm({ ...form, paidAmount: String(liveSalesTotals.netPayable) })}
-                        className="text-[11px] font-medium text-blue-700 hover:underline"
+                        className="text-xs font-medium text-blue-700 hover:underline"
                       >
                         {t("ui.paidInFull")}
                       </button>
@@ -2170,7 +2170,7 @@ export default function SalesPage() {
                             {/* The balance is shown as it really stands: a deficit
                                 stays negative until a purchase covers it. */}
                             {form.companyId && availableQty < 0 && (
-                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
                             )}
                             {ph?.lastSalePrice != null && lastSaleTierLabel && (
                               <span>{t("ui.lastSale")} <span className="font-semibold text-slate-700">{formatNumberAr(ph.lastSalePrice)}</span> · <span className="font-medium text-blue-600">{lastSaleTierLabel}</span></span>
@@ -2219,7 +2219,7 @@ export default function SalesPage() {
                         )}
                       </div>
                       <div>
-                        <label htmlFor="unitPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{t("ui.free")}</span>}</label>
+                        <label htmlFor="unitPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{t("ui.free")}</span>}</label>
                         <input id="unitPrice" data-line={index} data-field="unitPrice" aria-invalid={rowErrors[index] ? true : undefined} aria-label={t("sales.unitPrice")} type="number" min="0" step="0.01" value={row.unitPrice} onChange={(e) => updateItemRow(index, { unitPrice: e.target.value })} placeholder={row.priceTier === "custom" ? t("ui.writeThePriceFreely") : undefined} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${row.priceTier === "custom" ? "border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
                         {row.productId && row.priceTier !== "custom" && !(Number(row.unitPrice) > 0) && (
                           <p className="mt-1 text-xs text-amber-700">{t("ui.thisTierSPriceIs")}</p>
@@ -2543,7 +2543,7 @@ export default function SalesPage() {
                         }}
                       />
                       {selectedProduct && (
-                        <div className="mt-1 text-[11px] text-slate-500">
+                        <div className="mt-1 text-xs text-slate-500">
                           {interFromWarehouseId || interWarehouses.some((w) => w.companyId === interForm.fromCompanyId)
                             ? t("ui.availableInThisWarehouse")
                             : t("ui.availableInTheChosenCompany")}{" "}
@@ -2552,28 +2552,28 @@ export default function SalesPage() {
                             <span className="ms-1 text-slate-400">{t("ui.ofP1AcrossAllWarehouses", { p1: totalAllWarehouses })}</span>
                           )}
                           {interForm.fromCompanyId && availableQty < 0 && (
-                            <span className="ms-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
+                            <span className="ms-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-xs font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
                           )}
                         </div>
                       )}
                     </div>
                     <div>
-                      <label htmlFor="qty-2" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.qty")}</label>
+                      <label htmlFor="qty-2" className="mb-1 block text-xs font-medium text-gray-500">{t("sales.qty")}</label>
                       <input id="qty-2" type="number" min="1" required value={row.quantity} onChange={(e) => updateInterRow(index, { quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
                     <div>
-                      <label htmlFor="interCompanyPrice" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.interCompanyPrice")}</label>
+                      <label htmlFor="interCompanyPrice" className="mb-1 block text-xs font-medium text-gray-500">{t("sales.interCompanyPrice")}</label>
                       <input id="interCompanyPrice" type="number" min="0.01" step="0.01" required value={row.internalPrice} onChange={(e) => updateInterRow(index, { internalPrice: e.target.value })} className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                       {hasMissingTierPrice && (
-                        <p className="mt-1 text-[11px] font-medium text-amber-600">{t("ui.theTierPriceIsNot")}</p>
+                        <p className="mt-1 text-xs font-medium text-amber-600">{t("ui.theTierPriceIsNot")}</p>
                       )}
                     </div>
                     <div>
-                      <label htmlFor="unitPrice-2" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.unitPrice")}</label>
+                      <label htmlFor="unitPrice-2" className="mb-1 block text-xs font-medium text-gray-500">{t("sales.unitPrice")}</label>
                       <input id="unitPrice-2" type="number" min="0" step="0.01" required value={row.customerPrice} onChange={(e) => updateInterRow(index, { customerPrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
                     <div>
-                      <label htmlFor="costPrice" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.costPrice")}</label>
+                      <label htmlFor="costPrice" className="mb-1 block text-xs font-medium text-gray-500">{t("sales.costPrice")}</label>
                       <input id="costPrice" type="number" min="0" step="0.01" value={row.costPrice} onChange={(e) => updateInterRow(index, { costPrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
                     {interRows.length > 1 && <button type="button" onClick={() => setInterRows((rows) => removeRowAt(rows, index))} className="rounded-lg border border-red-200 bg-red-50 px-2 text-red-600 transition hover:bg-red-100">×</button>}
@@ -2702,7 +2702,7 @@ export default function SalesPage() {
                       <div className={`p-2 rounded-lg border font-bold ${
                         remaining <= 0 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-amber-100 border-amber-300 text-amber-950"
                       }`}>
-                        <span className="block text-[11px] font-normal">{t("ui.remainingOnCredit")}</span>
+                        <span className="block text-xs font-normal">{t("ui.remainingOnCredit")}</span>
                         <span>{remaining <= 0 ? t("ui.p1EgpNet", { p1: formatNumberAr(0) }) : t("ui.p1Egp", { p1: formatNumberAr(remaining) })}</span>
                       </div>
                     </div>
@@ -2803,7 +2803,7 @@ export default function SalesPage() {
                 >
                   {t("contracts.createContractButton")}
                 </button>
-                <p className="max-w-xs text-end text-[11px] leading-4 text-slate-500">{t("contracts.createContractHint")}</p>
+                <p className="max-w-xs text-end text-xs leading-4 text-slate-500">{t("contracts.createContractHint")}</p>
               </div>
             </div>
           </div>
@@ -2897,7 +2897,7 @@ export default function SalesPage() {
                       <td className="px-4 py-3 text-sm">
                         <div className="flex flex-col gap-1">
                           <span>{ORDER_TYPE_LABELS(t)[order.orderType] || order.orderType}</span>
-                          <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${rowStyle.badge}`}>{ORDER_KIND_LABEL(t)[kind]}</span>
+                          <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-semibold ${rowStyle.badge}`}>{ORDER_KIND_LABEL(t)[kind]}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm">
@@ -2923,16 +2923,16 @@ export default function SalesPage() {
                           const isSettled = isCash || remaining <= 0;
                           return (
                             <div className="space-y-0.5">
-                              <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
                                 isSettled ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
                               }`}>
                                 {PAYMENT_METHOD_LABELS(t)[order.paymentMethod] || order.paymentMethod}
                                 {isSettled ? t("ui.paid_5") : ""}
                               </span>
                               {!isSettled && (
-                                <div className="text-[11px] font-medium text-amber-800">
+                                <div className="text-xs font-medium text-amber-800">
                                   <span>{t("ui.remainingP1Egp", { p1: formatNumberAr(remaining) })}</span>
-                                  {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: formatNumberAr(paid) })}</span>}
+                                  {paid > 0 && <span className="text-gray-400 block text-xs">{t("ui.paidP1Egp", { p1: formatNumberAr(paid) })}</span>}
                                 </div>
                               )}
                             </div>
@@ -2988,7 +2988,7 @@ export default function SalesPage() {
                                     {item.product.name}
                                     {item.tradeInProduct && (
                                       <div className="mt-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-1.5">
-                                        <div className="flex items-center gap-1 text-[11px] text-amber-700">
+                                        <div className="flex items-center gap-1 text-xs text-amber-700">
                                           <span>{t("ui.trade")}</span>
                                           <span className="font-medium">{item.tradeInProduct.name}</span>
                                           {item.tradeInProduct.brand && <span>({item.tradeInProduct.brand})</span>}

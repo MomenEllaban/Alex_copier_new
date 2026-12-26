@@ -56,7 +56,7 @@ export default function DashboardError({
           minified React in a <pre> reads as «the system broke» and says nothing
           they can act on. */}
       {error.digest && (
-        <p dir="ltr" className="mt-2 text-[11px] text-gray-400">{`ERROR ${error.digest}`}</p>
+        <p dir="ltr" className="mt-2 text-xs text-gray-400">{`ERROR ${error.digest}`}</p>
       )}
     </div>
   );

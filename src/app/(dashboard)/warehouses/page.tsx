@@ -353,7 +353,7 @@ export default function WarehousesPage() {
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             />
-            <p className="text-[11px] text-slate-500">{t("ui.theCompanyNameIsThe")}</p>
+            <p className="text-xs text-slate-500">{t("ui.theCompanyNameIsThe")}</p>
           </div>
           <div className="flex items-end gap-2 pb-1">
             <input
@@ -551,7 +551,7 @@ export default function WarehousesPage() {
                     <td className="px-4 py-3 text-sm font-medium">
                       {warehouse.name}
                       {warehouse.isActive === false && (
-                        <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                           {t("ui.archived_3")}
                         </span>
                       )}

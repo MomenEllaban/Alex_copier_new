@@ -990,7 +990,7 @@ export default function OpeningBalancesPage() {
                               <div className="truncate text-slate-700" title={supplier.name}>
                                 {supplier.name}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-xs text-slate-500">
                                 {locale === "en" ? "Supplier ledger today" : "دفتر الموردين حاليًا"}:{" "}
                                 <span dir="ltr">{formatNumberAr(Math.round(Number(supplier.ledger ?? 0)))}</span>
                               </div>
@@ -1052,7 +1052,7 @@ export default function OpeningBalancesPage() {
                               <div className="truncate text-slate-700" title={customer.name}>
                                 {customer.name}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-xs text-slate-500">
                                 {customerLedgerHead}:{" "}
                                 <span dir="ltr">{formatNumberAr(Math.round(Number(customer.ledger ?? 0)))}</span>
                               </div>
@@ -1096,7 +1096,7 @@ export default function OpeningBalancesPage() {
                 {(state.suggested?.treasuries ?? []).map((treasury) => (
                   <div key={treasury.id} className="flex flex-wrap items-center gap-3 border-b border-slate-100 pb-2 last:border-0">
                     <span className="flex-1 text-sm font-medium text-slate-700">{treasury.name}</span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-500" dir="ltr">
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-500" dir="ltr">
                       1001
                     </span>
                     <input

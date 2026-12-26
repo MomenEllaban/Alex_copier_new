@@ -951,23 +951,27 @@ export default function WorkshopDailyPage() {
                               by its revenue type, an outgoing one by its expense category.
                               The cell used to print both, so a row read «بدون تصنيف» next
                               to «خدمة ورشة». */}
-                          {(tx.direction !== "IN" || !tx.revenueType) && (
-                            <span className="font-medium text-slate-700">
-                              {workshopClassificationLabel(
-                                { direction: tx.direction, revenueType: tx.revenueType, categoryName: tx.category?.name },
-                                CLASSIFICATION_LABELS(t),
-                              )}
-                            </span>
-                          )}
-                          {tx.direction === "IN" && tx.revenueType && (
-                            <span className={`ms-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-                              tx.revenueType === "SERVICE_REVENUE" ? "bg-blue-50 text-blue-700" :
-                              tx.revenueType === "CASH_COLLECTION" ? "bg-amber-50 text-amber-700" : "bg-teal-50 text-teal-700"
-                            }`}>
-                              {tx.revenueType === "SERVICE_REVENUE" ? t("workshopDaily.serviceRevenue") :
-                               tx.revenueType === "CASH_COLLECTION" ? t("workshopDaily.cashCollection") : t("workshopDaily.otherIncome")}
-                            </span>
-                          )}
+                          {/* Exactly one value, always. Two branches that could both
+                              answer put «بدون تصنيف» and «خدمة ورشة» in one cell with
+                              nothing between them, and the row read as a single glued
+                              word. One label, one chip, and a direction that arrives
+                              in any case or with an empty type still lands on one. */}
+                          {(() => {
+                            const label = workshopClassificationLabel(
+                              { direction: String(tx.direction ?? "").toUpperCase(), revenueType: tx.revenueType || null, categoryName: tx.category?.name || null },
+                              CLASSIFICATION_LABELS(t),
+                            );
+                            const tone =
+                              tx.direction === "IN" && tx.revenueType === "SERVICE_REVENUE" ? "bg-blue-50 text-blue-700" :
+                              tx.direction === "IN" && tx.revenueType === "CASH_COLLECTION" ? "bg-amber-50 text-amber-700" :
+                              tx.direction === "IN" && tx.revenueType ? "bg-teal-50 text-teal-700" :
+                              "bg-slate-100 text-slate-700";
+                            return (
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap ${tone}`}>
+                                {label}
+                              </span>
+                            );
+                          })()}
                           {tx.direction === "IN" && tx.customerName && (
                             <span className="mt-0.5 block text-xs text-slate-500">👤 {tx.customerName}</span>
                           )}
@@ -1285,7 +1289,7 @@ export default function WorkshopDailyPage() {
                         <td className="px-4 py-2 text-sm">
                           <span className="font-medium text-slate-700">{tx.category?.name || t("workshopDaily.noCategory")}</span>
                           {tx.direction === "IN" && tx.revenueType && (
-                            <span className="ms-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap bg-blue-50 text-blue-700">
+                            <span className="ms-1.5 inline-flex rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap bg-blue-50 text-blue-700">
                               {tx.revenueType === "SERVICE_REVENUE" ? t("workshopDaily.serviceRevenue") :
                                tx.revenueType === "CASH_COLLECTION" ? t("workshopDaily.cashCollection") : t("workshopDaily.otherIncome")}
                             </span>
@@ -1447,6 +1451,10 @@ export default function WorkshopDailyPage() {
         confirmLabel={t("workshopDaily.reopenThisDay")}
         busyLabel={t("common.saving")}
         placeholder={t("workshopDaily.reopenReasonPlaceholder")}
+        // A reopening is not a deletion: the dialog must not ask for a «سبب الحذف»
+        // on a day nobody is deleting.
+        reasonLabel={t("workshopDaily.reopenReasonLabel")}
+        reasonRecordedLine={t("workshopDaily.reopenReasonIsRecorded")}
         busy={reopenBusy}
         onCancel={() => setReopenTarget(null)}
         onConfirm={(reason) => void handleReopenDay(reason)}

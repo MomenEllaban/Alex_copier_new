@@ -525,7 +525,7 @@ export default function CustomerTestsPage() {
                 ))}
               </select>
               {machines.length === 0 && (
-                <p className="mt-1 text-[11px] text-gray-500">
+                <p className="mt-1 text-xs text-gray-500">
                   {t("copierTests.noCustomerMachinesHint")}
                 </p>
               )}
@@ -782,19 +782,19 @@ export default function CustomerTestsPage() {
       {total > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-xl border border-gray-200 bg-white px-3 py-2">
-            <p className="text-[11px] text-gray-500">{t("copierTests.testsCount")}</p>
+            <p className="text-xs text-gray-500">{t("copierTests.testsCount")}</p>
             <p className="text-sm font-bold text-gray-900">{formatNum(total)}</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-white px-3 py-2">
-            <p className="text-[11px] text-gray-500">{t("copierTests.blackTotal")}</p>
+            <p className="text-xs text-gray-500">{t("copierTests.blackTotal")}</p>
             <p className="text-sm font-bold text-gray-900">{formatNum(summary.blackTotal)}</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-white px-3 py-2">
-            <p className="text-[11px] text-gray-500">{t("copierTests.colorTotal")}</p>
+            <p className="text-xs text-gray-500">{t("copierTests.colorTotal")}</p>
             <p className="text-sm font-bold text-gray-900">{formatNum(summary.colorTotal)}</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-white px-3 py-2">
-            <p className="text-[11px] text-gray-500">{t("copierTests.collectedTotal")}</p>
+            <p className="text-xs text-gray-500">{t("copierTests.collectedTotal")}</p>
             <p className="text-sm font-bold text-emerald-700">{formatNum(summary.collectedTotal)}</p>
           </div>
         </div>
@@ -864,14 +864,14 @@ export default function CustomerTestsPage() {
                 <tr key={row.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
                   <td className="px-3 py-2 text-sm whitespace-nowrap text-gray-700">
                     {formatDate(row.testDate ?? row.createdAt)}
-                    <span className="block text-[11px] text-gray-400">
+                    <span className="block text-xs text-gray-400">
                       {formatDateTime(row.createdAt)}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-sm whitespace-nowrap text-gray-700" dir="ltr">
                     {row.machine?.serialNumber ?? "—"}
                     {row.machine?.model && (
-                      <span className="block text-[11px] text-gray-400">{row.machine.model}</span>
+                      <span className="block text-xs text-gray-400">{row.machine.model}</span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-sm whitespace-nowrap text-gray-700">
@@ -886,7 +886,7 @@ export default function CustomerTestsPage() {
                       {row.repairStatement || "—"}
                     </p>
                     {row.notes && (
-                      <p className="truncate text-[11px] text-gray-400" title={row.notes}>
+                      <p className="truncate text-xs text-gray-400" title={row.notes}>
                         {row.notes}
                       </p>
                     )}
@@ -896,7 +896,7 @@ export default function CustomerTestsPage() {
                       {row.spareParts || "—"}
                     </p>
                     {row.collectionNote && (
-                      <p className="truncate text-[11px] text-gray-400" title={row.collectionNote}>
+                      <p className="truncate text-xs text-gray-400" title={row.collectionNote}>
                         {row.collectionNote}
                       </p>
                     )}

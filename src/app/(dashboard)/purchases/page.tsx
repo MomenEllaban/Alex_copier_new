@@ -1263,7 +1263,7 @@ export default function PurchasesPage() {
                       <button
                         type="button"
                         onClick={() => setForm((f) => ({ ...f, paidAmount: "0" }))}
-                        className="text-[11px] font-medium text-purple-700 hover:underline"
+                        className="text-xs font-medium text-purple-700 hover:underline"
                       >
                         {t("ui.withNoDownPayment0")}
                       </button>
@@ -1271,7 +1271,7 @@ export default function PurchasesPage() {
                       <button
                         type="button"
                         onClick={() => setForm((f) => ({ ...f, paidAmount: String(livePurchaseTotals.total) }))}
-                        className="text-[11px] font-medium text-emerald-700 hover:underline"
+                        className="text-xs font-medium text-emerald-700 hover:underline"
                       >
                         {t("ui.paidInFull")}
                       </button>
@@ -1454,14 +1454,14 @@ export default function PurchasesPage() {
                         const isCashSettled = pm === "CASH" || due <= 0;
                         return (
                           <div className="space-y-0.5">
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${isCashSettled ? "bg-emerald-100 text-emerald-700" : "bg-purple-100 text-purple-900"}`}>
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${isCashSettled ? "bg-emerald-100 text-emerald-700" : "bg-purple-100 text-purple-900"}`}>
                               {PAYMENT_METHOD_LABELS(t)[pm] || (pm === "CASH" ? t("ui.cash_3") : t("ui.credit"))}
                               {isCashSettled ? t("ui.paid_5") : ""}
                             </span>
                             {!isCashSettled && (
-                              <div className="text-[11px] font-medium text-purple-800">
+                              <div className="text-xs font-medium text-purple-800">
                                 <span>{t("ui.remainingP1Egp", { p1: formatNumberAr(due) })}</span>
-                                {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: formatNumberAr(paid) })}</span>}
+                                {paid > 0 && <span className="text-gray-400 block text-xs">{t("ui.paidP1Egp", { p1: formatNumberAr(paid) })}</span>}
                               </div>
                             )}
                           </div>

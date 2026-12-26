@@ -101,7 +101,7 @@ export default function StockWithoutValueReportPage() {
           r.productArchived ? (
             <span className="inline-flex flex-wrap items-center gap-1">
               {r.productName}
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                 {ar ? "صنف مؤرشف — مش في الكتالوج" : "Archived — not in the catalogue"}
               </span>
             </span>

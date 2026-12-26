@@ -672,7 +672,7 @@ export default function CompaniesPage() {
                         <h2 className="font-bold text-lg leading-tight text-slate-900">
                           {company.name}
                           {company.archivedAt && (
-                            <span className="mr-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 align-middle">
+                            <span className="mr-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 align-middle">
                               {t("ui.archived")}
                             </span>
                           )}

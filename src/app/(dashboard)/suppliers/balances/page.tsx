@@ -417,7 +417,7 @@ export default function SupplierBalancesPage() {
           <div className="border-b-2 border-slate-900 pb-3 mb-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Alex Copier ERP</p>
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Alex Copier ERP</p>
                 <h1 className="text-2xl font-black text-slate-900 mt-0.5">{t("suppliers.balancesTitle")}</h1>
                 <p className="text-xs text-slate-600 mt-1">{t("ui.aFullReportOfSupplier")}</p>
               </div>
@@ -429,15 +429,15 @@ export default function SupplierBalancesPage() {
 
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-300 pt-2 text-xs font-medium text-slate-800">
               <div className="rounded border border-amber-300 bg-amber-50/70 p-2">
-                <span className="block text-[10px] text-amber-700 font-bold">{t("ui.p1TotalCredit", { p1: t("suppliers.balanceDue") })}</span>
+                <span className="block text-xs text-amber-700 font-bold">{t("ui.p1TotalCredit", { p1: t("suppliers.balanceDue") })}</span>
                 <span className="text-sm font-black text-amber-800">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.totalDue) })}</span>
               </div>
               <div className="rounded border border-blue-200 bg-blue-50/70 p-2">
-                <span className="block text-[10px] text-blue-700 font-bold">{t("suppliers.totalPurchases")}</span>
+                <span className="block text-xs text-blue-700 font-bold">{t("suppliers.totalPurchases")}</span>
                 <span className="text-sm font-bold text-blue-800">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.totalPurchases) })}</span>
               </div>
               <div className="rounded border border-slate-300 bg-slate-50 p-2">
-                <span className="block text-[10px] text-slate-600 font-bold">{t("ui.totalInvoicesRecorded")}</span>
+                <span className="block text-xs text-slate-600 font-bold">{t("ui.totalInvoicesRecorded")}</span>
                 <span className="text-sm font-black text-slate-900">{t("ui.p1Invoices", { p1: stats.ordersCount })}</span>
               </div>
             </div>
@@ -468,7 +468,7 @@ export default function SupplierBalancesPage() {
                   )}
                   {filtered.map((s, idx) => (
                     <tr key={s.id} className="border-b border-slate-200">
-                      <td className="py-2 px-2 text-slate-400 font-mono text-[10px]">{idx + 1}</td>
+                      <td className="py-2 px-2 text-slate-400 font-mono text-xs">{idx + 1}</td>
                       <td className="py-2 px-2 font-bold text-slate-900">{s.name}</td>
                       <td className="py-2 px-2 text-slate-700">{s.company?.name || "—"}</td>
                       <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{s.phone || "—"}</td>

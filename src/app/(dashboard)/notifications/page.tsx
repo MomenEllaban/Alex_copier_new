@@ -308,12 +308,12 @@ export default function NotificationsPage() {
                           {!notification.isRead && <span className="w-2 h-2 bg-blue-500 rounded-full shrink-0" aria-hidden />}
                           {notification.title}
                         </span>
-                        <span className="text-[11px] text-gray-400 whitespace-nowrap" dir="ltr">
+                        <span className="text-xs text-gray-400 whitespace-nowrap" dir="ltr">
                           {relativeTime(notification.createdAt, locale)}
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-gray-600">{notification.message}</p>
-                      <div className="mt-2 flex items-center gap-2 flex-wrap text-[11px]">
+                      <div className="mt-2 flex items-center gap-2 flex-wrap text-xs">
                         <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{typeLabel}</span>
                         {notification.priority !== "NORMAL" && (
                           <span className={`px-2 py-0.5 rounded-full font-medium ${PRIORITY_BADGE[notification.priority] ?? ""}`}>

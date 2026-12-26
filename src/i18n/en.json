@@ -1064,7 +1064,9 @@
     "reopenConsequenceOne": "The day goes back to open, and you can reverse the wrong movement with its own reversal entry carrying the reason.",
     "reopenConsequenceTwo": "The close stays in the change log, and who reopened the day and why is recorded with it.",
     "reopenReasonPlaceholder": "Example: a movement was booked by mistake and has to be reversed",
-    "reopenFailed": "Could not reopen the day. It is still closed — try again."
+    "reopenFailed": "Could not reopen the day. It is still closed — try again.",
+    "reopenReasonLabel": "Reason for reopening the day",
+    "reopenReasonIsRecorded": "The reopening reason is recorded in the day's history and in the change log"
   },
   "workshop": {
     "title": "Workshop",

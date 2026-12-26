@@ -278,9 +278,9 @@ export default function ErrorReportsPage() {
                       and P2028 are different problems. The label alone printed the
                       same sentence on every row, so the code leads and the label
                       explains it underneath. */}
-                  <span dir="ltr" className="font-mono text-[11px] text-slate-600">{report.code}</span>
+                  <span dir="ltr" className="font-mono text-xs text-slate-600">{report.code}</span>
                   <span
-                    className={`ms-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                    className={`ms-1 inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${
                       report.kind === "REFUSAL"
                         ? "bg-amber-100 text-amber-800"
                         : report.kind === "USER"
@@ -294,7 +294,7 @@ export default function ErrorReportsPage() {
                         ? t("common.errorInbox.KindUser")
                         : t("common.errorInbox.KindFault")}
                   </span>
-                  <span className="mt-0.5 block text-[11px] font-normal text-slate-500">{errorCodeLabel(report.code, locale)}</span>
+                  <span className="mt-0.5 block text-xs font-normal text-slate-500">{errorCodeLabel(report.code, locale)}</span>
                 </td>
                 <td className="p-3">
                   {/* The stored message is what was actually sent. The catalogue
@@ -304,7 +304,7 @@ export default function ErrorReportsPage() {
                       hide the message the reporter wrote. */}
                   <p dir="rtl" className="font-medium text-slate-900">{report.messageAr}</p>
 
-                  {report.requestId && <p dir="ltr" className="mt-1 text-start font-mono text-[11px] text-slate-400">#{report.requestId}</p>}
+                  {report.requestId && <p dir="ltr" className="mt-1 text-start font-mono text-xs text-slate-400">#{report.requestId}</p>}
                 </td>
                 <td className="p-3 text-xs text-slate-600" title={report.path || undefined}>
                   {errorPathLabel(report.path, locale)}
@@ -371,7 +371,7 @@ export default function ErrorReportsPage() {
                       </div>
                       <div>
                         <div className="mb-1 text-xs font-semibold text-slate-700">{t("ui.theErrorDetailsAsThey")}</div>
-                        <pre dir="ltr" className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-[11px] leading-relaxed">
+                        <pre dir="ltr" className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-xs leading-relaxed">
                           {report.details ? report.details : t("ui.noDetailsWereSavedFor")}
                         </pre>
                       </div>

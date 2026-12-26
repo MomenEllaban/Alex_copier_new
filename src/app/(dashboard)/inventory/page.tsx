@@ -580,7 +580,7 @@ export default function InventoryPage() {
                           deficit that a purchase has to cover. */}
                       <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${item.quantity < 0 ? "bg-rose-100 text-rose-800 ring-1 ring-rose-300" : item.quantity > 10 ? "bg-emerald-100 text-emerald-700" : item.quantity > 0 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
                         {item.quantity}
-                        {item.quantity < 0 && <span className="text-[10px] font-bold uppercase">({t("inventory.negativeShort")})</span>}
+                        {item.quantity < 0 && <span className="text-xs font-bold uppercase">({t("inventory.negativeShort")})</span>}
                       </span>
                     </td>
                     {canDelete && (

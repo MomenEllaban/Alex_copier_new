@@ -757,7 +757,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                                 <p className="text-sm font-semibold text-gray-900 truncate">
                                   {user.name}
                                   {isSelf && (
-                                    <span className="ms-2 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 align-middle">
+                                    <span className="ms-2 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 align-middle">
                                       {t("settings.you")}
                                     </span>
                                   )}

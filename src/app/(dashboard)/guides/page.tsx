@@ -42,7 +42,7 @@ function GuideList({
         {items.map((item, index) => (
           <li key={`${label}-${index}`} className="flex gap-2">
             {ordered ? (
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-[11px] font-bold text-sky-700">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
                 {index + 1}
               </span>
             ) : (

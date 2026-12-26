@@ -737,7 +737,7 @@ function EmployeesContent() {
 
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <p className="text-xs font-bold text-slate-700">{t("hr.employees.coverageTitle")}</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{t("hr.employees.coverageHint")}</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">{t("hr.employees.coverageHint")}</p>
                 <label className="mt-2 flex items-start gap-2 text-xs font-medium text-slate-700">
                   <input
                     type="checkbox"

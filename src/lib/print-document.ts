@@ -1,5 +1,33 @@
+/**
+ * A tab opened inside the click, before anything is awaited.
+ *
+ * Browsers only allow a popup from a handler that is still running in the user's
+ * gesture. A print button that fetches its rows first (the list screens walk the
+ * pages from the server) awaited before opening, so the popup was blocked and the
+ * sheet fell through to the hidden-frame path — the browser's own dialog over the
+ * app, which is what «زر الطباعة بيفتح chrome://print» was. Opening the tab first
+ * and filling it afterwards keeps the print on its own page.
+ */
+export function openPrintTab(title: string): Window | null {
+  try {
+    if (typeof window === "undefined" || typeof window.open !== "function") return null;
+    const tab = window.open("", "_blank");
+    if (!tab) return null;
+    try {
+      tab.document.title = title;
+      tab.document.body.innerHTML =
+        '<p style="font-family:system-ui,sans-serif;padding:24px;color:#334155">…</p>';
+    } catch {
+      /* the tab is there; filling it is the next step's job */
+    }
+    return tab;
+  } catch {
+    return null;
+  }
+}
+
 /** Print an isolated document without needing a user-activated popup. */
-export function printHtmlDocument(html: string, title: string): Promise<void> {
+export function printHtmlDocument(html: string, title: string, preOpened?: Window | null): Promise<void> {
   // A real tab with the document in it, opened synchronously on the click: the
   // browser prints a page it has actually loaded. The hidden frame below is only
   // for the case where the popup is blocked.
@@ -22,6 +50,23 @@ export function printHtmlDocument(html: string, title: string): Promise<void> {
           return false;
         }
       })();
+      // The tab was opened in the click, so it is not a blocked popup: point it
+      // at the print page instead of asking for a second window.
+      if (stored && preOpened && !preOpened.closed) {
+        try {
+          preOpened.location.href = `/print/view/${key}`;
+          window.setTimeout(() => {
+            try {
+              window.sessionStorage.removeItem(key);
+            } catch {
+              /* the tab already has the document */
+            }
+          }, 120_000);
+          return Promise.resolve();
+        } catch {
+          /* fall through to opening a fresh tab */
+        }
+      }
       if (stored) {
         const tab = window.open(`/print/view/${key}`, "_blank");
         if (tab) {

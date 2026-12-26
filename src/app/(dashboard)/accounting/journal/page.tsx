@@ -591,12 +591,12 @@ export default function JournalPage() {
                       the row, so the pair reads as one story and not as a second
                       movement. The document's number is in the description. */}
                   {everyCompany && (
-                    <span className="ms-2 rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                    <span className="ms-2 rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-medium text-slate-700">
                       {entry.company?.nameAr || entry.company?.name || ""}
                     </span>
                   )}
                   {isReversalReferenceType(entry.referenceType) && (
-                    <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                    <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                       عكس قيد
                     </span>
                   )}
@@ -845,7 +845,7 @@ export default function JournalPage() {
                   <th colSpan={2} className="border-b border-s border-slate-200 bg-blue-50 px-2 py-1.5 text-center font-semibold text-blue-800">{t("period.movement")}</th>
                   {!movementOnly && <th colSpan={2} className="border-b border-s border-slate-200 bg-slate-100/70 px-2 py-1.5 text-center font-semibold">{t("period.closing")}</th>}
                 </tr>
-                <tr className="bg-slate-50 text-[11px] text-slate-500">
+                <tr className="bg-slate-50 text-xs text-slate-500">
                   {!movementOnly && <><th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th><th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th></>}
                   <th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th>
                   <th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th>

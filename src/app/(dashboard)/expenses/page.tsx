@@ -716,7 +716,7 @@ export default function FinancePage() {
                 <div key={row.key} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
                   <div className="mb-2.5 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-white px-1.5 text-[11px] text-slate-500 ring-1 ring-slate-200">{index + 1}</span>
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-white px-1.5 text-xs text-slate-500 ring-1 ring-slate-200">{index + 1}</span>
                       {t("finance.rowNumber")}
                     </span>
                     {!editingId && rows.length > 1 && (
@@ -915,7 +915,7 @@ export default function FinancePage() {
                       <td className="px-4 py-3 text-sm">
                         {expense.treasury?.name || expense.treasuryTransaction?.treasury?.name || t("ui.noVoucher")}
                         {expense.treasuryTransaction?.partyType === "INVESTOR" && (
-                          <span className="ms-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700">{t("ui.investor_2")}</span>
+                          <span className="ms-1 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700">{t("ui.investor_2")}</span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-sm">{payerName(expense)}</td>

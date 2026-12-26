@@ -20,6 +20,13 @@ export type GuardedDeleteDialogProps = {
   confirmLabel?: string;
   busyLabel?: string;
   placeholder?: string;
+  /**
+   * What the reason is for. The dialog is also used for a reopening, and calling
+   * that «سبب الحذف» told the reader he was deleting a day he was reopening.
+   */
+  reasonLabel?: string;
+  /** The line that says the reason is kept, when it is not a deletion. */
+  reasonRecordedLine?: string;
   /** Minimum characters; mirrors the server's rule so the button can stay disabled. */
   minReasonLength?: number;
   busy?: boolean;
@@ -36,6 +43,8 @@ export default function GuardedDeleteDialog({
   confirmLabel: confirmLabelProp,
   busyLabel: busyLabelProp,
   placeholder: placeholderProp,
+  reasonLabel: reasonLabelProp,
+  reasonRecordedLine: reasonRecordedLineProp,
   minReasonLength = 3,
   busy = false,
   error,
@@ -46,6 +55,8 @@ export default function GuardedDeleteDialog({
   const confirmLabel = confirmLabelProp ?? t("ui.deletePermanently");
   const busyLabel = busyLabelProp ?? t("ui.deleting");
   const placeholder = placeholderProp ?? t("ui.writeTheReasonForDeleting_4");
+  const reasonLabel = reasonLabelProp ?? t("ui.deletionReason");
+  const reasonRecordedLine = reasonRecordedLineProp ?? t("ui.theDeletionReasonIsRecorded");
   const [reason, setReason] = useState("");
 
   // Every open starts from an empty reason: a reason typed for the previous row
@@ -72,12 +83,12 @@ export default function GuardedDeleteDialog({
             {consequences.map((line) => (
               <li key={line}>{line}</li>
             ))}
-            <li>{t("ui.theDeletionReasonIsRecorded")}</li>
+            <li>{reasonRecordedLine}</li>
           </ul>
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="guarded-delete-reason">
-            {t("ui.deletionReason")} <span className="text-rose-600">*</span>
+            {reasonLabel} <span className="text-rose-600">*</span>
           </label>
           <textarea
             id="guarded-delete-reason"

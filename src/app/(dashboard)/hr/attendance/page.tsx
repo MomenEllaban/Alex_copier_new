@@ -429,7 +429,7 @@ export default function AttendancePage() {
                     <td className="p-3">
                       {getStatusBadge(rec.status)}
                       {rec.isManual && (
-                        <span className="mt-1 block text-[11px] font-medium text-sky-700" title={rec.notes || t("ui.aManualEditWithNo")}>
+                        <span className="mt-1 block text-xs font-medium text-sky-700" title={rec.notes || t("ui.aManualEditWithNo")}>
                           {t("ui.manualEditP1", { p1: rec.notes ? `: ${rec.notes}` : "" })}
                         </span>
                       )}
@@ -565,7 +565,7 @@ export default function AttendancePage() {
                 placeholder={t("ui.exampleTheClockInDid")}
                 required
               />
-              <p className="mt-1 text-[11px] text-gray-500">{t("ui.theReasonIsRequiredIt")}</p>
+              <p className="mt-1 text-xs text-gray-500">{t("ui.theReasonIsRequiredIt")}</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-gray-200">
