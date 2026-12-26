@@ -96,14 +96,27 @@ function DateField({
   );
 }
 
+/** A range whose start is after its end filters everything out, silently. */
+export function isReversedRange(from: string, to: string): boolean {
+  return Boolean(from && to && from > to);
+}
+
 export default function DateRangeFilter({ from, to, onFromChange, onToChange }: DateRangeFilterProps) {
   const { t } = useI18n();
   const placeholder = t("common.datePlaceholder");
+  const reversed = isReversedRange(from, to);
   return (
-    <div className="flex items-center gap-1">
-      <DateField value={from} onChange={onFromChange} title={t("common.from")} placeholder={placeholder} />
-      <span className="text-gray-400 text-sm">—</span>
-      <DateField value={to} onChange={onToChange} title={t("common.to")} placeholder={placeholder} />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1">
+        <DateField value={from} onChange={onFromChange} title={t("common.from")} placeholder={placeholder} />
+        <span className="text-gray-400 text-sm">—</span>
+        <DateField value={to} onChange={onToChange} title={t("common.to")} placeholder={placeholder} />
+      </div>
+      {reversed && (
+        <p role="alert" className="text-[11px] font-medium text-rose-600">
+          {t("common.reversedDateRange")}
+        </p>
+      )}
     </div>
   );
 }

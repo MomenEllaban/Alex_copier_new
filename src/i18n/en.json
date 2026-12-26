@@ -334,7 +334,8 @@
     "total": "Total",
     "datePlaceholder": "dd/mm/yyyy",
     "openCalendar": "Open the calendar",
-    "deleting": "Deleting..."
+    "deleting": "Deleting...",
+    "reversedDateRange": "The «from» date is after the «to» date — the range is reversed, so nothing will show. Swap the two dates."
   },
   "pagination": {
     "showing": "Showing",
