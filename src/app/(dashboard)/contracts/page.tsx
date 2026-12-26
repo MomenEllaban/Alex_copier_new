@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { arabicFieldError } from "@/lib/arabic-form-validation";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -194,6 +195,8 @@ export default function ContractsPage() {
   // Only the chosen customer's machines: the covered-machines picker never
   // showed anything else, and the whole book was 274 KB for 2,353 rows.
   const [machines, setMachines] = useState<Machine[]>([]);
+  const [contractDelete, setContractDelete] = useState<{ id: string; number: string; collected: number; machines: number } | null>(null);
+  const [contractDeleteBusy, setContractDeleteBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -483,10 +486,27 @@ export default function ContractsPage() {
             p2: formatNumberByLocale(collected, locale),
           })
         : t("common.deleteConfirm");
-    if (!(await confirmAction({ title: `${t("common.delete")}: ${contract?.contractNumber || id}`, message }))) return;
-    const res = await fetch(`/api/contracts/${id}`, { method: "DELETE" });
+    setContractDelete({
+      id,
+      number: contract?.contractNumber || id,
+      collected,
+      machines: contract?.machines?.length ?? 0,
+    });
+  };
+
+  const handleContractDelete = async (reason: string) => {
+    const target = contractDelete;
+    if (!target) return;
+    setContractDeleteBusy(true);
+    const res = await fetch(`/api/contracts/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const data = await res.json().catch(() => null);
-    if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+    if (!res.ok) { toastError(apiErrorMessage(data, t)); setContractDeleteBusy(false); return; }
+    setContractDelete(null);
+    setContractDeleteBusy(false);
     setViewingContract(null);
     await refresh();
     notifyDataChanged(["contracts", "machines", "customers", "treasury"]);
@@ -977,6 +997,26 @@ export default function ContractsPage() {
         entity="contracts"
         title={`${t("common.import")} — ${t("contracts.title")}`}
         onImported={() => { void refresh(); }}
+      />
+      <GuardedDeleteDialog
+        open={Boolean(contractDelete)}
+        title={t("common.delete")}
+        subject={contractDelete?.number}
+        consequences={[
+          contractDelete && contractDelete.collected > 0
+            ? t("contracts.deleteConsequenceReversesReceipt", { p1: formatNumberByLocale(contractDelete.collected, locale) })
+            : t("contracts.deleteConsequenceNoCollection"),
+          t("contracts.deleteConsequenceVisits"),
+          contractDelete && contractDelete.machines > 0
+            ? t("contracts.deleteConsequenceMachines", { p1: String(contractDelete.machines) })
+            : t("contracts.deleteConsequenceNoMachines"),
+        ]}
+        confirmLabel={t("common.delete")}
+        busyLabel={t("common.deleting")}
+        placeholder={t("contracts.exampleContractOpenedByMistake")}
+        busy={contractDeleteBusy}
+        onCancel={() => setContractDelete(null)}
+        onConfirm={(reason) => void handleContractDelete(reason)}
       />
     </div>
   );

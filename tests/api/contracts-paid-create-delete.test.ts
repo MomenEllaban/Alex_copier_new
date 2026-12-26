@@ -64,7 +64,10 @@ describe("contracts with a paid amount (T8, T9)", () => {
   it("deletes a paid contract by reversing the receipt first", async () => {
     tx.contract.findUnique.mockResolvedValue({ contractNumber: "CTR-1" });
     tx.treasuryTransaction.findMany.mockResolvedValue([{ id: "r1" }]);
-    const res = await DELETE(new Request("http://x"), { params: Promise.resolve({ id: "ct1" }) });
+    const res = await DELETE(
+      new Request("http://x", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "العقد اتفتح على العميل الغلط" }) }),
+      { params: Promise.resolve({ id: "ct1" }) },
+    );
     expect(res.status).toBe(200);
     expect(reverse).toHaveBeenCalledWith(tx, "r1", "u1", expect.stringContaining("CTR-1"));
     expect(tx.treasuryTransaction.updateMany).toHaveBeenCalled();
@@ -76,7 +79,10 @@ describe("contracts with a paid amount (T8, T9)", () => {
     tx.treasuryTransaction.findMany.mockResolvedValue([{ id: "r1" }]);
     const { TreasuryError } = await import("@/lib/treasury");
     reverse.mockRejectedValueOnce(new TreasuryError("الخزينة مغلقة", "TREASURY_CLOSED", 409));
-    const res = await DELETE(new Request("http://x"), { params: Promise.resolve({ id: "ct1" }) });
+    const res = await DELETE(
+      new Request("http://x", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "العقد اتفتح على العميل الغلط" }) }),
+      { params: Promise.resolve({ id: "ct1" }) },
+    );
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("الخزينة مغلقة");
   });

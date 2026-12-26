@@ -2,7 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, reverseTreasuryTransaction, TreasuryError } from "@/lib/treasury";
@@ -247,6 +247,21 @@ async function DELETE__raw(
     if (before.companyId && !canViewCompanyReport(actor, before.companyId)) {
       return NextResponse.json({ error: "هذا العقد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
+    // A contract that collected money reverses its receipts, so the delete takes
+    // a reason and the reason rides on the reversal and in the change log (T3).
+    const body = await request.json().catch(() => ({} as { reason?: string }));
+    const reason = String((body as { reason?: string })?.reason ?? "").trim();
+    if (reason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف العقد الأول (٣ حروف على الأقل) — السبب بيتكتب على السند العكسي وفي سجل التغييرات.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
+
     await auditTransaction(async (tx) => {
       const original = await tx.contract.findUnique({ where: { id }, select: { contractNumber: true } });
       if (!original) throw Object.assign(new Error("العقد غير موجود"), { code: "P2025" });
@@ -254,13 +269,23 @@ async function DELETE__raw(
         where: { contractId: id, partyType: { in: ["MAINTENANCE_CONTRACT", "RENTAL"] }, voucherType: "RECEIPT", status: "POSTED", isDeleted: false, reversedTransactionId: null },
         select: { id: true },
       });
-      for (const receipt of receipts) await reverseTreasuryTransaction(tx, receipt.id, actor.id, `حذف العقد ${original.contractNumber}`);
+      for (const receipt of receipts) {
+        await reverseTreasuryTransaction(tx, receipt.id, actor.id, `حذف العقد ${original.contractNumber} — ${reason}`);
+      }
       // The receipt and its reversal stay in the treasury as history. Detach
       // them (and other soft links) explicitly so the delete never depends on
       // how the foreign key was created in an older migration.
       await tx.treasuryTransaction.updateMany({ where: { contractId: id }, data: { contractId: null } });
       await tx.visit.updateMany({ where: { contractId: id }, data: { contractId: null } });
       await tx.contract.delete({ where: { id } });
+      claimAudit("Contract");
+      await recordAudit(tx, {
+        entity: "Contract",
+        entityId: id,
+        action: "DELETE",
+        before,
+        after: { reason, receiptsReversed: receipts.length },
+      });
     });
     return NextResponse.json({ message: "تم حذف العقد" });
   } catch (error: unknown) {

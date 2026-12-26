@@ -771,7 +771,13 @@
       "totalValue": "Contract Value",
       "noValuesEntered": "No active contracts with a recorded value"
     },
-    "deleteWithCollection": "Delete contract {p1}? It carries a recorded collection of {p2} EGP. Deleting reverses the receipt in the treasury and moves the customer balance back. Continue?"
+    "deleteWithCollection": "Delete contract {p1}? It carries a recorded collection of {p2} EGP. Deleting reverses the receipt in the treasury and moves the customer balance back. Continue?",
+    "deleteConsequenceReversesReceipt": "The collected {p1} goes back: the receipt gets a reversal voucher in the treasury and the customer's balance returns to what it was.",
+    "deleteConsequenceNoCollection": "This contract collected no money, so no voucher is reversed.",
+    "deleteConsequenceVisits": "The service visits linked to it stay recorded, but they are detached from the contract.",
+    "deleteConsequenceMachines": "The {p1} linked machines stay in the machine register, but no longer under a contract.",
+    "deleteConsequenceNoMachines": "No machines are linked to this contract.",
+    "exampleContractOpenedByMistake": "Example: the contract was opened on the wrong customer"
   },
   "purchases": {
     "title": "Purchases",
