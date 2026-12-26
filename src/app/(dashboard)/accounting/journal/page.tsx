@@ -11,7 +11,7 @@ import JournalEntryDeleteDialog from "@/components/accounting/JournalEntryDelete
 import { afterEntryDeleted } from "@/lib/journal-list-state";
 import { isReversalReferenceType } from "@/lib/journal-reversal-entry";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
-import { exportRowsToCsv } from "@/lib/csv";
+import { exportRowsToXlsx } from "@/lib/xlsx";
 import { useI18n } from "@/i18n/context";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { sourceText } from "@/lib/journal-source-label";
@@ -323,6 +323,7 @@ export default function JournalPage() {
   };
 
   // التصدير بيطلّع كل الصفوف المفلترة، مش الصفحة اللي على الشاشة بس.
+  // xlsx بنفس شكل باقي الشاشات: ترويسة عربية واسم ورقة، مش CSV (T12).
   const exportCsv = () => {
     const name = companyName ? `${companyName} - ` : "";
     // ملف فاضي مش تصدير: من غير الكلمة دي الضغطة بتبان كأن الشاشة علّقت.
@@ -346,7 +347,7 @@ export default function JournalPage() {
           ]);
         });
       }
-      exportRowsToCsv(`${name}${t("ui.journal")}`, headers, body);
+      exportRowsToXlsx(`${name}${t("ui.journal")}`, headers, body);
       return;
     }
     if (tab === "ledger") {
@@ -359,7 +360,7 @@ export default function JournalPage() {
         String(row.credit),
         String(row.balance),
       ]);
-      exportRowsToCsv(`${name}${ledger?.account?.name ?? ""}`, headers, body);
+      exportRowsToXlsx(`${name}${ledger?.account?.name ?? ""}`, headers, body);
       return;
     }
     const headers = movementOnly
@@ -370,7 +371,7 @@ export default function JournalPage() {
         ? [row.code, row.name, String(row.movementDebit ?? 0), String(row.movementCredit ?? 0)]
         : [row.code, row.name, String(row.openingDebit ?? 0), String(row.openingCredit ?? 0), String(row.movementDebit ?? 0), String(row.movementCredit ?? 0), String(row.closingDebit ?? 0), String(row.closingCredit ?? 0)],
     );
-    exportRowsToCsv(`${name}${t("ui.trialBalance")}`, headers, body);
+    exportRowsToXlsx(`${name}${t("ui.trialBalance")}`, headers, body);
   };
 
   const balanced = Math.abs(trialTotals.movementDebit - trialTotals.movementCredit) < 0.005;
