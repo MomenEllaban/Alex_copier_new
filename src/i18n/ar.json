@@ -3741,6 +3741,7 @@
     "customerPaymentsApprovedCollections": "مدفوعات العملاء (تحصيلات معتمدة)",
     "cashFromSales": "نقد من المبيعات",
     "otherTreasuryReceiptsContractsCustomers": "متحصلات خزينة أخرى (عقود/عملاء/أخرى)",
+    "otherTreasuryMovements": "حركات خزينة أخرى (ورشة/موظفين/أخرى)",
     "total_4": "اجمالي الداخل",
     "cashOutflows": "التدفقات النقدية الخارجة",
     "cashExpenses": "المصروفات النقدية",

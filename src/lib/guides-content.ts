@@ -1153,6 +1153,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "الأرصدة بتقرا من الخزائن، والحركة من السندات.",
           "«محصّل» في التقرير بيعد التسويات المعتمدة بس، مش كل وارد خزينة.",
           "كل بنود الموقف النقدي بقت مجموعات من سندات الخزينة المرحّلة، فمجموع البنود = الإجمالي = كشف الخزينة.",
+          "وأي سند مش داخل في أي بند معروف — زي سند ورشة أو سند موظف — بيتجمع في بند «حركات خزينة أخرى»، فمفيش حركة بتسقط من الإجمالي.",
         ],
         note: "لو رصيد التقرير مختلف عن شاشة الخزينة، الفرق غالبًا في سند لسه مش معتمد.",
       },
@@ -2235,7 +2236,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "cash-position-report",
         category: "التقارير",
         title: "الموقف النقدي: رقم واحد ليه مصدر واحد",
-        summary: "كل بنود الموقف النقدي بقت مجموعات من سندات الخزينة المرحّلة في الفترة: تحصيلات عملاء، تسويات، إيصالات تانية، تحويلات، ومصروفات ودفعات موردين ورواتب وسلف وقروض. مجموع البنود = الإجمالي، والإجمالي = كشف الخزينة.",
+        summary: "كل بنود الموقف النقدي بقت مجموعات من سندات الخزينة المرحّلة في الفترة: تحصيلات عملاء، تسويات، إيصالات تانية، تحويلات، ومصروفات ودفعات موردين ورواتب وسلف وقروض، وأي سند مش داخل فيهم بيتجمع في «حركات خزينة أخرى». مجموع البنود = الإجمالي، والإجمالي = كشف الخزينة — مفيش حركة بتسقط من الإجمالي.",
         screens: ["الشركات ← التقرير المالي ← الموقف النقدي", "التقارير ← التقرير الشهري"],
         steps: [
           "اختار الشركة والفترة، وافتح «الموقف النقدي» في التقرير المالي.",
@@ -3226,6 +3227,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Balances come from the boxes, movement from the vouchers.",
           "'Collected' counts approved settlements only, not every treasury receipt.",
           "Every cash-position line is now a group of posted treasury vouchers, so the lines add up to the total and match the treasury statement.",
+          "Any voucher no line names — a workshop voucher, an employee voucher — goes into «other treasury movements», so no movement falls out of the total.",
         ],
         note: "When the report balance differs from the treasury screen, the difference is usually a voucher that is not approved yet.",
       },
@@ -4265,7 +4267,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "cash-position-report",
         category: "Reports",
         title: "Cash position: one number, one source",
-        summary: "Every line of the cash position is now a group of posted treasury vouchers in the period: customer collections, settlements, other receipts, transfers, expenses, supplier payments, salaries, advances and loans. The lines add up to the totals, and the totals match the treasury statement.",
+        summary: "Every line of the cash position is now a group of posted treasury vouchers in the period: customer collections, settlements, other receipts, transfers, expenses, supplier payments, salaries, advances and loans, and any voucher none of those name goes into «other treasury movements». The lines add up to the totals, and the totals match the treasury statement — no movement falls out of the total.",
         screens: ["Companies → financial report → cash position", "Reports → monthly report"],
         steps: [
           "Pick the company and period and open the cash position in the financial report.",

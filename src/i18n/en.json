@@ -3741,6 +3741,7 @@
     "customerPaymentsApprovedCollections": "Customer payments (approved collections)",
     "cashFromSales": "Cash from sales",
     "otherTreasuryReceiptsContractsCustomers": "Other treasury receipts (contracts/customers/other)",
+    "otherTreasuryMovements": "Other treasury movements (workshop/employees/other)",
     "total_4": "Total in",
     "cashOutflows": "Cash outflows",
     "cashExpenses": "Cash expenses",

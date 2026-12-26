@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAnyPage } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
+import { cashRemainders } from "@/lib/company-report-cash";
 import { purchaseCostOfGoodsSold } from "@/lib/purchase-pricing";
 import { computeGrossProfit } from "@/lib/report-profit";
 import { egyptDayStart, egyptDayEnd } from "@/lib/datetime";
@@ -761,20 +762,6 @@ async function GET__raw(
         !movement.employeePaymentKind,
     );
 
-    const cashIn = round2(settlementsVerified + cashSalesReceipts + treasuryReceipts + transfersIn);
-    const cashOut = round2(
-      cashExpenses +
-        cashPurchasePayments +
-        cashSalariesPaid +
-        cashAdvancesPaid +
-        cashLoansPaid +
-        treasuryPayments +
-        transfersOut,
-    );
-    const netCash = round2(cashIn - cashOut);
-
-    // The same movements, unsigned, for the treasury block below: what the box
-    // took in and paid out in the period, and what it holds now.
     // A voucher and its reversal are one movement that was undone, not two
     // movements: the summary figures leave the pair out so a month where
     // everything was reversed reads 0/0 here, on the treasury cards and in the
@@ -794,6 +781,36 @@ async function GET__raw(
     const treasuryTotalOut = round2(
       activeCashMovements.filter((m) => m.direction === "OUT").reduce((sum, m) => sum + m.amount, 0),
     );
+
+    // The lines below name a category each. Anything the categories do not name
+    // — a WORKSHOP voucher, an EMPLOYEE voucher with no employee payment kind —
+    // used to fall out of the total, so the report understated real spend: on
+    // company3 for 01–26/12 it showed 512,109 in and 511,609 out beside a
+    // treasury that moved 512,109 both ways, and reported a 500 net where the
+    // cash actually netted to zero.
+    //
+    // The totals are the treasury's own, and the categories are lines inside
+    // them; whatever is left over is its own named line, so the lines always add
+    // up to the total and no movement can go missing again.
+    const classifiedIn = round2(settlementsVerified + cashSalesReceipts + treasuryReceipts + transfersIn);
+    const classifiedOut = round2(
+      cashExpenses +
+        cashPurchasePayments +
+        cashSalariesPaid +
+        cashAdvancesPaid +
+        cashLoansPaid +
+        treasuryPayments +
+        transfersOut,
+    );
+    const { otherCashIn, otherCashOut } = cashRemainders({
+      classifiedIn,
+      classifiedOut,
+      totalIn: treasuryTotalIn,
+      totalOut: treasuryTotalOut,
+    });
+    const cashIn = treasuryTotalIn;
+    const cashOut = treasuryTotalOut;
+    const netCash = round2(cashIn - cashOut);
     const treasuryOwnBalance = round2(
       treasuries.reduce((sum, treasury) => sum + (treasury.currentBalance || 0), 0),
     );
@@ -899,6 +916,9 @@ async function GET__raw(
         loansDisbursed: cashLoansPaid,
         treasuryPayments,
         transfersOut,
+        // The remainder, named instead of dropped.
+        otherCashIn,
+        otherCashOut,
       },
       treasury: {
         ownBalance: treasuryOwnBalance,

@@ -117,6 +117,9 @@ interface ReportData {
     advancesDisbursed: number;
     loansDisbursed: number;
     treasuryPayments?: number;
+    /** Vouchers no category names, so the lines still add up to the total. */
+    otherCashIn?: number;
+    otherCashOut?: number;
     transfersIn?: number;
     transfersOut?: number;
   };
@@ -813,6 +816,12 @@ export default function CompanyReportPage() {
                         <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.transfersIn ?? 0)}</td>
                       </tr>
                     )}
+                    {(report.cashPosition.otherCashIn ?? 0) !== 0 && (
+                      <tr className="border-b border-gray-100">
+                        <td className="px-5 py-2 text-sm text-gray-600">{t("ui.otherTreasuryMovements")}</td>
+                        <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.otherCashIn ?? 0)}</td>
+                      </tr>
+                    )}
                     <tr className="border-b border-gray-100">
                       <td className="px-5 py-2 text-sm font-semibold text-gray-700">{t("ui.total_4")}</td>
                       <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.cashIn)}</td>
@@ -858,6 +867,12 @@ export default function CompanyReportPage() {
                       <tr className="border-b border-gray-100">
                         <td className="px-5 py-2 text-sm text-gray-600">{t("ui.transfersToMainTreasury")}</td>
                         <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-(report.cashPosition.transfersOut ?? 0))}</td>
+                      </tr>
+                    )}
+                    {(report.cashPosition.otherCashOut ?? 0) !== 0 && (
+                      <tr className="border-b border-gray-100">
+                        <td className="px-5 py-2 text-sm text-gray-600">{t("ui.otherTreasuryMovements")}</td>
+                        <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-(report.cashPosition.otherCashOut ?? 0))}</td>
                       </tr>
                     )}
                     <tr className="border-b border-gray-100">
