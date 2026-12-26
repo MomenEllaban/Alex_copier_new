@@ -1016,6 +1016,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "للشراء: اعمل أمر شراء على نفس المورد من «المشتريات» — الآجل بيزوّد رصيده.",
           "للدفع: من كارت المورد اضغط «تسجيل دفعة» واختار الخزينة وطريقة الدفع والمبلغ.",
           "راجع رصيد المورد بعد الدفعة — لازم يقل بالمبلغ بالظبط.",
+          "«كشف حساب» بيفتح كشف المورد، وزر الطباعة بيفتح الكشف في تاب جديد على صفحته الخاصة (/print/statement/supplier) — الورق بيطلع بنفس أرقام الشاشة، والشاشة بتفضل مكانها.",
         ],
         effects: [
           "أمر الشراء المستلم بيدخل المخزون ويزوّد رصيد المورد لو آجل.",
@@ -3100,6 +3101,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "To buy: raise a purchase order to the same supplier from Purchases; credit raises their balance.",
           "To pay: from the supplier card press Record payment, then choose the treasury, the method and the amount.",
           "Check the supplier balance after the payment: it must drop by exactly the amount.",
+          "«Statement» opens the supplier statement, and its print button opens that statement in a new tab at its own address (/print/statement/supplier): the paper carries the numbers on the screen, and the screen stays where it was.",
         ],
         effects: [
           "A received purchase order enters stock and raises the supplier balance when it is on credit.",

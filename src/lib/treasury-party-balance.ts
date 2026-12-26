@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { formatNumberAr } from "@/lib/format-number";
-import { buildSupplierStatement } from "@/lib/supplier-statement";
+import { loadSupplierStatement } from "@/lib/supplier-statement-server";
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import type { TreasuryPartyType, TreasuryVoucherType } from "@/generated/prisma/client";
 
@@ -177,107 +177,12 @@ export async function getTreasuryPartyBalance(params: {
   }
 
   if (partyType === "SUPPLIER") {
-    const supplier = await prisma.supplier.findUnique({
-      where: { id: partyId },
-      select: { id: true, name: true, companyId: true },
-    });
-    if (!supplier || supplier.companyId !== companyId) return null;
-
-    const [orders, returns, supplierLedgers, payments, treasuryTxs] = await Promise.all([
-      prisma.purchaseOrder.findMany({
-        where: { supplierId: partyId },
-        select: {
-          id: true,
-          supplierId: true,
-          companyId: true,
-          status: true,
-          total: true,
-          orderDate: true,
-          createdAt: true,
-          notes: true,
-          paymentMethod: true,
-          paidAmount: true,
-        },
-      }),
-      prisma.returnTransaction.findMany({
-        where: { supplierId: partyId, status: { in: ["APPROVED", "COMPLETED"] } },
-        select: {
-          id: true,
-          supplierId: true,
-          purchaseOrderId: true,
-          total: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-      // What the books carry for him before his first invoice: the voucher
-      // screen must suggest the same balance the statement shows.
-      prisma.supplierLedger.findMany({
-        where: { supplierId: partyId },
-        select: { balance: true },
-      }),
-      prisma.supplierPayment.findMany({
-        where: { supplierId: partyId },
-        select: {
-          id: true,
-          supplierId: true,
-          companyId: true,
-          purchaseOrderId: true,
-          amount: true,
-          paymentDate: true,
-          paymentMethod: true,
-          docNumber: true,
-          notes: true,
-          createdAt: true,
-        },
-      }),
-      prisma.treasuryTransaction.findMany({
-        where: { supplierId: partyId, partyType: "SUPPLIER", status: "POSTED" },
-        select: {
-          id: true,
-          companyId: true,
-          voucherType: true,
-          voucherNumber: true,
-          amount: true,
-          transactionDate: true,
-          description: true,
-          reversedTransactionId: true,
-          createdAt: true,
-        },
-      }),
-    ]);
-
-    const treasuryReceipts = activeNonReversedIds(treasuryTxs)
-      .filter((t) => t.voucherType === "RECEIPT")
-      .map((t) => ({
-        id: `treasury-${t.id}`,
-        supplierId: supplier.id,
-        companyId: t.companyId,
-        purchaseOrderId: null,
-        amount: -t.amount,
-        paymentDate: t.transactionDate,
-        paymentMethod: "RECEIPT",
-        docNumber: t.voucherNumber,
-        notes: `استلام نقدية من المورد: ${t.description}`,
-        createdAt: t.createdAt,
-      }));
-
-    const statement = buildSupplierStatement(
-      supplier.id,
-      orders.map((o) => ({
-        ...o,
-        orderDate: o.orderDate?.toISOString() ?? null,
-        createdAt: o.createdAt.toISOString(),
-      })),
-      returns.map((r) => ({
-        ...r,
-        createdAt: r.createdAt.toISOString(),
-      })),
-      supplier.name,
-      [...payments, ...treasuryReceipts],
-      "ar",
-      -supplierLedgers.reduce((sum, row) => sum + Number(row.balance || 0), 0),
-    );
+    // One loader for every screen: the statement is assembled in
+    // supplier-statement-server, so the voucher suggestion, the purchase form
+    // and the printed statement cannot read different numbers.
+    const loaded = await loadSupplierStatement(partyId, "ar");
+    if (!loaded || loaded.supplier.companyId !== companyId) return null;
+    const { supplier, statement } = loaded;
 
     const balance = round2(statement.balance);
     let standing: PartyBalanceSummary["standing"] = "SETTLED";

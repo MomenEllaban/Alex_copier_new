@@ -25,6 +25,10 @@ async function GET__raw(
       where: { id },
       include: {
         company: true,
+        // The opening balance the books carry for him (2001). The list adds it
+        // and this route did not, so any screen or export fed by this endpoint
+        // dropped it and read a payable that was short by the opening figure.
+        ledgers: { select: { balance: true, companyId: true } },
         purchaseOrders: {
           orderBy: { orderDate: "desc" },
           include: {
@@ -104,7 +108,10 @@ async function GET__raw(
     const returnsTotal = supplier.returns
       .filter((r) => r.status === "APPROVED" || r.status === "COMPLETED")
       .reduce((sum, r) => sum + (r.total || 0), 0);
-    const balance = totalPurchases - totalPayments;
+    // SupplierLedger keeps the sign the books use (a payable is negative), and
+    // the screen's balance is positive when the company owes him.
+    const openingBalance = -Number((supplier.ledgers ?? []).reduce((sum, row) => sum + Number(row.balance || 0), 0));
+    const balance = totalPurchases - totalPayments + openingBalance;
     const lastPayment = mergedPayments.find((p) => p.amount > 0) || null;
 
     return NextResponse.json({
@@ -113,6 +120,7 @@ async function GET__raw(
       totalPurchases,
       totalPayments,
       returnsTotal,
+      openingBalance,
       balance,
       ordersCount: supplier.purchaseOrders.length,
       paymentsCount: mergedPayments.length,

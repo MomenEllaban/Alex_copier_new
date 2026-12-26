@@ -8,6 +8,12 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { companyScopeFilter, canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
 import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
+import {
+  buildSupplierStatement,
+  type PurchaseOrderLite,
+  type PurchaseReturnLite,
+  type SupplierPaymentLite,
+} from "@/lib/supplier-statement";
 
 async function GET__raw(request?: Request) {
   try {
@@ -128,9 +134,26 @@ async function GET__raw(request?: Request) {
       const mergedPayments = [...s.payments, ...treasuryReceipts].sort(
         (a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime(),
       );
-      const totalPurchases = s.purchaseOrders.reduce((sum, o) => sum + (o.total || 0), 0);
-      const totalPayments = mergedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-      const returnsTotal = s.returns.reduce((sum, r) => sum + (r.total || 0), 0);
+      // One definition, the statement's own: the list used to add up orders and
+      // payments by itself, so a supplier carried in the imported جملة آلات
+      // ledger (by name) showed 342,000 in his statement and 0 in this column —
+      // two numbers for one supplier on two screens an accountant reads together.
+      const openingBalanceForStatement = -Number((s.ledgers ?? []).reduce((sum, row) => sum + Number(row.balance || 0), 0));
+      const statement = buildSupplierStatement(
+        s.id,
+        s.purchaseOrders as unknown as PurchaseOrderLite[],
+        s.returns as unknown as PurchaseReturnLite[],
+        // No name: the statement's arithmetic, but not its imported جملة آلات
+        // ledger. Whether that file may override a live supplier is a business
+        // decision, and this column keeps showing the books until it is made.
+        undefined,
+        mergedPayments as unknown as SupplierPaymentLite[],
+        "ar",
+        openingBalanceForStatement,
+      );
+      const totalPurchases = statement.totalPurchases;
+      const totalPayments = statement.totalPaid;
+      const returnsTotal = statement.returnsTotal;
       // The balance must NOT subtract returnsTotal again: approving a purchase
       // return already reduces the order total it came from, so the returned
       // value is out of totalPurchases. Proven on a test supplier: order 2,000,
@@ -138,9 +161,9 @@ async function GET__raw(request?: Request) {
       // payable is 1,000. Subtracting returns here made it 0.
       // SupplierLedger keeps the sign the books use (a payable is negative),
       // and the screen's balance is positive when the company owes him.
-      const openingBalance = -Number((s.ledgers ?? []).reduce((sum, row) => sum + Number(row.balance || 0), 0));
-      const balance = totalPurchases - totalPayments + openingBalance;
-      const ordersCount = s.purchaseOrders.length;
+      const openingBalance = openingBalanceForStatement;
+      const balance = statement.balance;
+      const ordersCount = statement.ordersCount;
       const paymentsCount = mergedPayments.length;
       const lastOrderDate = s.purchaseOrders[0]?.orderDate || s.purchaseOrders[0]?.createdAt || null;
       const lastPayment = mergedPayments.find((p) => p.amount > 0) || null;

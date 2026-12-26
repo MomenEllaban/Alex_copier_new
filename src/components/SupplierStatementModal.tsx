@@ -6,7 +6,7 @@ import { Printer, Download, Receipt, Package, FileText, CheckCircle2, ArrowDownL
 import { useI18n } from "@/i18n/context";
 import FormModal from "@/components/FormModal";
 import { useToast } from "@/components/UIProvider";
-import { printHtmlDocument } from "@/lib/print-document";
+import { openPrintUrl, printHtmlDocument } from "@/lib/print-document";
 import type { PrintCompany } from "@/lib/print-layout";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import {
@@ -72,6 +72,15 @@ export default function SupplierStatementModal({
   };
 
   const handlePrint = () => {
+    // The statement has a page of its own now: /print/statement/supplier/<id>.
+    // It is built on the server from the same loader the list and the voucher
+    // screen read, so the paper cannot disagree with the screen — and the window
+    // keeps the statement open behind it instead of replacing it.
+    const opened = openPrintUrl(
+      `/print/statement/supplier/${encodeURIComponent(supplierId)}?lang=${locale === "en" ? "en" : "ar"}`,
+    );
+    if (opened) return;
+    // No tab available: the sheet is still printed, built from what is on screen.
     const html = buildSupplierStatementPrintHtml(
       supplierName,
       company ?? (companyName ? { name: companyName } : null),
@@ -79,7 +88,6 @@ export default function SupplierStatementModal({
       new Date().toISOString(),
       locale,
     );
-    // A hidden frame prints without a popup and leaves no empty tab behind.
     void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
   };
 

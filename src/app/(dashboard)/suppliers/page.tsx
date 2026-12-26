@@ -38,7 +38,7 @@ import {
   type SupplierPaymentLite,
 } from "@/lib/supplier-statement";
 import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
-import { printHtmlDocument } from "@/lib/print-document";
+import { openPrintUrl, printHtmlDocument } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -631,6 +631,12 @@ export default function SuppliersPage() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => {
+                      // The statement's own page, in a new tab: the sheet is
+                      // built on the server from the same loader the list reads.
+                      const opened = openPrintUrl(
+                        `/print/statement/supplier/${encodeURIComponent(selected.id)}?lang=${locale === "en" ? "en" : "ar"}`,
+                      );
+                      if (opened) return;
                       const html = buildSupplierStatementPrintHtml(
                         selected.name,
                         selected.company ?? null,
@@ -638,8 +644,6 @@ export default function SuppliersPage() {
                         new Date().toISOString(),
                         locale
                       );
-                      // A hidden frame prints without a popup and leaves no
-                      // empty tab behind.
                       void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"

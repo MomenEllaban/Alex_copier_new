@@ -61,6 +61,11 @@ function storePrintSheet(html: string): string | null {
  * list stays where it is — its filters, its page and its scroll position — and
  * the print page prints itself once it is up.
  */
+/** Open a print page of the app's own in a new tab, leaving the screen as it is. */
+export function openPrintUrl(url: string): boolean {
+  return openInNewTab(url);
+}
+
 function openInNewTab(url: string): boolean {
   try {
     const link = document.createElement("a");
