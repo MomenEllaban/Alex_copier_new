@@ -192,6 +192,8 @@ async function POST__raw(request: Request) {
       return {
         kind: VOUCHER_LABELS[voucherType] ?? "سند خزينة",
         reference: voucher.voucherNumber ?? null,
+        // Allocated by the sequence at save time, so the card says «المتوقع».
+        referenceIsAllocated: Boolean(voucher.voucherNumber),
         party:
           partyBefore && "name" in partyBefore && partyBefore.name
             ? { label: PARTY_LABELS[partyType] ?? "الجهة", name: partyBefore.name }

@@ -44,6 +44,12 @@ export type ImpactPreview = {
   /** «سند صرف نقدية», «فاتورة بيع»… */
   kind: string;
   reference?: string | null;
+  /**
+   * True when `reference` is a number the sequence will hand out at save time,
+   * not one the person typed. Such a number is only expected: the save takes it
+   * inside its own transaction, so anything that saves first moves it.
+   */
+  referenceIsAllocated?: boolean;
   party?: { label: string; name: string } | null;
   amounts: ImpactAmount[];
   /** One line per record the save changes. */
@@ -109,7 +115,13 @@ export default function ImpactPreviewDialog({
       }}
       title={
         preview
-          ? `${preview.kind}${preview.reference ? ` — ${preview.reference}` : ""}`
+          ? `${preview.kind}${
+              preview.reference
+                ? preview.referenceIsAllocated
+                  ? ` — ${t("ui.expectedNumber")}: ${preview.reference}`
+                  : ` — ${preview.reference}`
+                : ""
+            }`
           : error
             ? t("ui.theSaveWasStoppedBeforeItStarted")
             : t("ui.whatWillHappenExactly")
@@ -117,6 +129,11 @@ export default function ImpactPreviewDialog({
       wide
     >
       <div className="space-y-4 text-sm">
+        {preview?.reference && preview.referenceIsAllocated && (
+          <p className="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+            {t("ui.theNumberIsExpectedUntilTheSave")}
+          </p>
+        )}
         {loading && <p className="rounded-lg bg-slate-50 p-3 text-slate-600">{t("ui.calculatingTheEffect")}</p>}
 
         {short.length > 0 && (

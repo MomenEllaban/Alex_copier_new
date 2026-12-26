@@ -101,6 +101,22 @@ describe("ImpactPreviewDialog", () => {
     expect(shown).toContain("خد بالك");
   });
 
+  it("calls a number the sequence will hand out «الرقم المتوقع», not the document's number", async () => {
+    await render({ preview: { ...preview, reference: "PO-2026-000058", referenceIsAllocated: true } });
+    const shown = container.textContent ?? "";
+    expect(shown).toContain("الرقم المتوقع");
+    expect(shown).toContain("PO-2026-000058");
+    // One line saying the figure is fixed at save and can move if someone saves first.
+    expect(shown).toContain("بيتثبت وقت الحفظ");
+  });
+
+  it("leaves a number the person typed as it is", async () => {
+    await render({ preview: { ...preview, reference: "INV-8891", referenceIsAllocated: false } });
+    const shown = container.textContent ?? "";
+    expect(shown).toContain("INV-8891");
+    expect(shown).not.toContain("الرقم المتوقع");
+  });
+
   it("confirms and goes back to the form", async () => {
     const calls: string[] = [];
     await render({ onConfirm: () => calls.push("confirm"), onCancel: () => calls.push("cancel") });

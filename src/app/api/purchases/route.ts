@@ -115,6 +115,8 @@ function buildImpact(result: {
   return {
     kind: "أمر شراء",
     reference: order.orderNumber ?? null,
+    // The number the save will take from the sequence, not one the person typed.
+    referenceIsAllocated: Boolean(order.orderNumber),
     party: order.supplier?.name ? { label: "المورد", name: order.supplier.name } : null,
     amounts: [
       { label: "الإجمالي", value: total, emphasis: true },
