@@ -4659,7 +4659,10 @@
     "ledgerNeedsCompany": "دفتر الأستاذ بيتقرأ لشركة واحدة — اختار الشركة من القائمة فوق، لأن الحسابات بتتفرّق لكل شركة.",
     "closeWithoutSavingTitle": "فيه بيانات مكتوبة — تقفل النموذج؟",
     "closeWithoutSavingMessage": "اللي كتبته في النموذج ده لسه ما اتحفظش. لو قفلته هيضيع. اضغط «تأكيد» لو عايز تقفله وتضيّع اللي كتبته، أو «إلغاء» عشان تكمل.",
-    "theButtonStaysLockedUntilReason": "الزر مقفول لحد ما تكتب {p1} فوق"
+    "theButtonStaysLockedUntilReason": "الزر مقفول لحد ما تكتب {p1} فوق",
+    "deleteRunReason": "سبب حذف الكشف",
+    "writeTheReasonForDeletingRun": "اكتب سبب حذف الكشف…",
+    "theRunIsLoggedWithItsReason": "الكشف كامل بيتسجل في سجل التغييرات مع السبب قبل ما يتمسح"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

@@ -23,13 +23,30 @@ vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
 }));
 
+const cancel = vi.hoisted(() => vi.fn(async () => ({ id: "run_1", status: "DRAFT" })));
+vi.mock("@/lib/services/hr/payroll-service", () => ({
+  cancelPayrollRun: cancel,
+  PayrollRefusal: class PayrollRefusal extends Error {
+    code = "PAYROLL_REFUSED";
+    status = 409;
+  },
+}));
+
 import { DELETE } from "@/app/api/hr/payroll/[id]/route";
 
 const gm = { id: "gm_1", role: "GENERAL_MANAGER", companyId: "cmp_1" };
 
-function call() {
+/**
+ * Every removal of a sheet now carries a reason — a draft that is erased and a
+ * run that is cancelled alike — so the reason is part of the call.
+ */
+function call(reason: string | null = "اتعمل بالغلط على شركة غلط") {
   return DELETE(
-    new Request("http://localhost/api/hr/payroll/run_1", { method: "DELETE" }),
+    new Request("http://localhost/api/hr/payroll/run_1", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(reason === null ? {} : { reason }),
+    }),
     { params: Promise.resolve({ id: "run_1" }) },
   );
 }
@@ -37,6 +54,7 @@ function call() {
 describe("DELETE /api/hr/payroll/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    cancel.mockResolvedValue({ id: "run_1", status: "DRAFT" });
     mocks.requireAction.mockResolvedValue(gm);
     mocks.prisma.payrollRun.findUnique.mockResolvedValue({
       id: "run_1",
@@ -53,31 +71,32 @@ describe("DELETE /api/hr/payroll/[id]", () => {
     mocks.prisma.$transaction.mockImplementation(async (cb: (tx: typeof mocks.prisma) => Promise<unknown>) => cb(mocks.prisma));
   });
 
-  it("asks for a reason instead of refusing when a locked run is deleted", async () => {
+  // A run that already moved money is never erased: it is cancelled with the
+  // reason the person wrote, and every effect it posted is reversed.
+  it("cancels a locked run with the reason, instead of erasing it", async () => {
     mocks.prisma.payrollRun.findUnique.mockResolvedValue({
       id: "run_1", status: "LOCKED", companyId: "cmp_1", journalEntryId: null, disbursedAt: null,
     });
     const res = await call();
-    expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.code).toBe("CANCEL_REASON_REQUIRED");
-    expect(body.canCancel).toBe(true);
+    expect(res.status).toBe(200);
+    expect(cancel).toHaveBeenCalledWith("run_1", "gm_1", "اتعمل بالغلط على شركة غلط", expect.anything());
+    expect(mocks.prisma.payrollRun.delete).not.toHaveBeenCalled();
   });
 
-  it("asks for a reason instead of refusing when payroll items already applied", async () => {
+  it("cancels when payroll items already applied", async () => {
     mocks.prisma.employeeBonus.count.mockResolvedValue(1);
     const res = await call();
-    expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("CANCEL_REASON_REQUIRED");
+    expect(res.status).toBe(200);
+    expect(cancel).toHaveBeenCalled();
   });
 
-  it("asks for a reason when the run already posted a journal entry", async () => {
+  it("cancels when the run already posted a journal entry", async () => {
     mocks.prisma.payrollRun.findUnique.mockResolvedValue({
       id: "run_1", status: "APPROVED", companyId: "cmp_1", journalEntryId: "je_1", disbursedAt: null,
     });
     const res = await call();
-    expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("CANCEL_REASON_REQUIRED");
+    expect(res.status).toBe(200);
+    expect(cancel).toHaveBeenCalled();
   });
 
   it("deletes a clean draft run", async () => {
@@ -87,5 +106,15 @@ describe("DELETE /api/hr/payroll/[id]", () => {
     const res = await call();
     expect(res.status).toBe(200);
     expect(mocks.prisma.payrollRun.delete).toHaveBeenCalledWith({ where: { id: "run_1" } });
+  });
+
+  it("refuses any removal without a reason, and says what the reason is for", async () => {
+    const res = await call(null);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe("REASON_REQUIRED");
+    expect(body.error).toContain("سبب");
+    // Nothing was erased.
+    expect(mocks.prisma.payrollRun.delete).not.toHaveBeenCalled();
   });
 });

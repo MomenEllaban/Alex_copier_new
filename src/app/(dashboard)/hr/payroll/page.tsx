@@ -901,27 +901,22 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleDeleteRun = async (runId: string) => {
+  /**
+   * Deleting a sheet asks why, in the same dialog the advance delete uses, and
+   * the reason is what the server records and what a reversal carries. It used
+   * to ask for a plain confirmation and nothing else.
+   */
+  const handleDeleteRun = async (runId: string, reason: string) => {
     const run = runs.find((r) => r.id === runId);
     const periodLabel = run?.Period ? t("ui.monthP1P2", { p1: run.Period.month, p2: run.Period.year }) : "";
-    const companyLabel = run?.Company?.nameAr || run?.Company?.name || "";
-    const countLabel = run ? t("ui.p1Employees", { p1: run.employeeCount ?? run._count?.Items ?? 0 }) : "";
-    const header = [
-      periodLabel ? `حذف كشف ${periodLabel}` : "حذف كشف الرواتب",
-      companyLabel ? `لشركة «${companyLabel}»` : "",
-      countLabel ? `(${countLabel})` : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    const ok = await confirmAction({
-      title: "حذف كشف الرواتب",
-      message: t("ui.p1TheRunAndAll", { p1: header }),
-      confirmLabel: t("ui.delete"),
-    });
-    if (!ok) return;
     setDeleteBlocked(null);
+    setRunDeleteBusy(true);
     try {
-      const res = await fetch(`/api/hr/payroll/${runId}`, { method: "DELETE" });
+      const res = await fetch(`/api/hr/payroll/${runId}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => ({}));
       // A run that already posted its accrual is never erased, it is cancelled
       // with a reason. The refusal used to land as a toast with no way to act
@@ -942,10 +937,13 @@ export default function ComprehensivePayrollPage() {
       }
       if (!res.ok) throw new Error(data.error || "فشل حذف الكشف");
       toastSuccess("تم حذف كشف الرواتب");
+      setRunDelete(null);
       notifyDataChanged(["hr"]);
       fetchRuns();
     } catch (err) {
       toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      setRunDeleteBusy(false);
     }
   };
 
@@ -960,6 +958,16 @@ export default function ComprehensivePayrollPage() {
   // A delete refused because the sheet moved money: the reason and the way
   // through stay on the page, not in a toast that disappears.
   const [deleteBlocked, setDeleteBlocked] = useState<{ runId: string; message: string; label: string } | null>(null);
+  // «حذف الكشف» asks why, exactly like deleting an advance: one dialog, one
+  // mandatory reason, one audit line.
+  const [runDelete, setRunDelete] = useState<{ id: string; label: string } | null>(null);
+  const [runDeleteBusy, setRunDeleteBusy] = useState(false);
+  const runLabel = (r: { Period?: { month: number; year: number } | null; Company?: { nameAr?: string | null; name?: string | null } | null; employeeCount?: number | null; _count?: { Items?: number } }) => {
+    const period = r.Period ? t("ui.monthP1P2", { p1: r.Period.month, p2: r.Period.year }) : "";
+    const company = r.Company?.nameAr || r.Company?.name || "";
+    const count = t("ui.p1Employees", { p1: r.employeeCount ?? r._count?.Items ?? 0 });
+    return [period, company ? `— ${company}` : "", `(${count})`].filter(Boolean).join(" ");
+  };
   // A refusal that names the missing payroll accounts, kept on the page with a
   // button that opens the tab where they are linked.
   const [accountsNeeded, setAccountsNeeded] = useState<{ message: string; companyId: string } | null>(null);
@@ -1749,6 +1757,25 @@ export default function ComprehensivePayrollPage() {
             </div>
           )}
 
+          {runDelete && (
+            <GuardedDeleteDialog
+              open={Boolean(runDelete)}
+              title={t("ui.deleteTheRun")}
+              subject={runDelete.label}
+              consequences={[
+                t("ui.p1TheRunAndAll", { p1: runDelete.label }),
+                t("ui.theRunIsLoggedWithItsReason"),
+              ]}
+              placeholder={t("ui.writeTheReasonForDeletingRun")}
+              reasonLabel={t("ui.deleteRunReason")}
+              reasonRecordedLine={t("ui.theRunIsLoggedWithItsReason")}
+              confirmLabel={t("ui.deleteTheRun")}
+              busyLabel={t("common.deleting")}
+              busy={runDeleteBusy}
+              onCancel={() => setRunDelete(null)}
+              onConfirm={(reason) => void handleDeleteRun(runDelete.id, reason)}
+            />
+          )}
           {deleteBlocked && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
               <p className="font-semibold">مش هينفع يتمسح — الكشف ليه أثر مالي</p>
@@ -1992,7 +2019,7 @@ export default function ComprehensivePayrollPage() {
                             )}
 
                             {effectivePayrollStatus(r) !== "LOCKED" && canDeleteRun && (
-                              <RowAction label={t("ui.deleteTheRun")} icon={<Trash2 size={16} />} onClick={() => handleDeleteRun(r.id)} tone="danger" />
+                              <RowAction label={t("ui.deleteTheRun")} icon={<Trash2 size={16} />} onClick={() => setRunDelete({ id: r.id, label: runLabel(r) })} tone="danger" />
                             )}
 
                             {/* The payout is read from the voucher, not from a

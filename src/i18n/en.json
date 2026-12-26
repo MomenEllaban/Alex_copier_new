@@ -4659,7 +4659,10 @@
     "ledgerNeedsCompany": "The ledger is read for one company — pick the company above, because accounts belong to each company.",
     "closeWithoutSavingTitle": "This form has unsaved data — close it?",
     "closeWithoutSavingMessage": "What you typed here has not been saved, and closing the form discards it. Confirm to close and lose it, or cancel to keep working.",
-    "theButtonStaysLockedUntilReason": "The button stays locked until you write {p1} above"
+    "theButtonStaysLockedUntilReason": "The button stays locked until you write {p1} above",
+    "deleteRunReason": "Reason for deleting the sheet",
+    "writeTheReasonForDeletingRun": "Write the reason for deleting the sheet…",
+    "theRunIsLoggedWithItsReason": "The whole sheet is recorded in the change log with the reason before it is deleted"
   },
   "guides": {
     "contentsNav": "Guides contents",

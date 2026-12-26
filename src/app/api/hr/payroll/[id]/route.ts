@@ -156,6 +156,22 @@ async function DELETE__raw(
     const denied = crossCompanyResponse(actor, run.companyId);
     if (denied) return denied;
 
+    // Every way of removing a sheet asks why, and the reason is kept. Deleting a
+    // draft used to erase it with a log row that said nothing about the reason,
+    // while deleting an advance demanded one — the same act, two standards.
+    const body = await request.json().catch(() => ({}));
+    const deleteReason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    if (deleteReason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف الكشف الأول (٣ حروف على الأقل) — السبب بيتسجل في سجل التغييرات مع الكشف كامل.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
+
     // Defence in depth: an approved run may already carry financial effects even
     // if it is not locked (or if a future change stops marking it LOCKED).
     const items = await prisma.payrollItem.findMany({ where: { payrollRunId: id }, select: { id: true } });
@@ -177,22 +193,9 @@ async function DELETE__raw(
 
     if (hasEffects) {
       // A run that already moved money is not erased: it is cancelled, every
-      // effect it posted is reversed, and it goes back to draft. The reason is
-      // required because that reversal has to be explainable later.
-      const body = await request.json().catch(() => ({}));
-      const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-      if (reason.length < 3) {
-        return NextResponse.json(
-          {
-            error:
-              "كشف الرواتب ده ليه أثر مالي، فمش بيتمسح — بيتلغى ويرجع مسودة. اكتب سبب الإلغاء الأول.",
-            code: "CANCEL_REASON_REQUIRED",
-            canCancel: true,
-          },
-          { status: 409 },
-        );
-      }
-      const cancelled = await cancelPayrollRun(id, actor.id, reason, {
+      // effect it posted is reversed, and it goes back to draft. The reason it
+      // was given is the reason the reversal carries.
+      const cancelled = await cancelPayrollRun(id, actor.id, deleteReason, {
         // The screen asks for this explicitly when the sheet was already paid:
         // the payout voucher is reversed and the cash returns before the cancel.
         reversePayout: body?.reversePayout === true,
@@ -208,7 +211,7 @@ async function DELETE__raw(
     claimAudit("PayrollRun");
 
     await auditTransaction(async (tx) => {
-      await recordAudit(tx, { entity: "PayrollRun", entityId: id, action: "DELETE", before: runBefore });
+      await recordAudit(tx, { entity: "PayrollRun", entityId: id, action: "DELETE", before: runBefore, after: { reason: deleteReason } });
       await tx.payrollItemComponent.deleteMany({ where: { PayrollItem: { payrollRunId: id } } });
       await tx.payrollItem.deleteMany({ where: { payrollRunId: id } });
       await deletePayrollRunJournal(tx, id, runBefore?.companyId ?? undefined);
