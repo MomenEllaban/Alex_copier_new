@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { resolveCompanyId } from "@/lib/company-scope";
-import { periodLabel, periodWhere, resolvePeriod } from "@/lib/accounting/period-range";
+import { periodLabel, periodWhere, resolvePeriod, reversedRangeBody } from "@/lib/accounting/period-range";
 
 /**
  * Trial balance per company, computed from the journal lines — never from the
@@ -27,6 +27,8 @@ async function GET__raw(request: Request) {
   // carried in, what moved during the period, and what it carries out. Without
   // the opening figure a period that balances on movement alone can look broken.
   const period = resolvePeriod(searchParams);
+  // A range typed the wrong way round is refused, not answered with zeros.
+  if (period.reversed) return NextResponse.json(reversedRangeBody(), { status: 400 });
   const range = periodWhere(period);
   const includeOpening = searchParams.get("opening") !== "0";
 

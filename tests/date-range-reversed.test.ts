@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { isReversedRange } from "@/components/DateRangeFilter";
 
 describe("a reversed date range is never a silent zero", () => {
@@ -15,5 +17,31 @@ describe("a reversed date range is never a silent zero", () => {
 
   it("treats the same day on both sides as valid", () => {
     expect(isReversedRange("2026-12-26", "2026-12-26")).toBe(false);
+  });
+});
+
+describe("every report refuses a reversed range in the same words", () => {
+  const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
+  const routes = [
+    "src/app/api/accounting/journal/route.ts",
+    "src/app/api/accounting/trial-balance/route.ts",
+    "src/app/api/accounting/ledger/route.ts",
+    "src/app/api/reports/company-treasury/route.ts",
+  ];
+
+  it("refuses it instead of answering with an empty report", () => {
+    for (const route of routes) {
+      const source = read(route);
+      expect(source, route).toContain("if (period.reversed)");
+      // Either the shared refusal or the code itself: the point is that the
+      // route refuses, not that it spells the code in its own file.
+      expect(source, route).toMatch(/reversedRangeBody|REVERSED_DATE_RANGE/);
+    }
+  });
+
+  it("says the dates are the wrong way round, not «no data»", () => {
+    const helper = read("src/lib/accounting/period-range.ts");
+    expect(helper).toContain("المدى مقلوب");
+    expect(helper).toContain("بدّل التاريخين");
   });
 });

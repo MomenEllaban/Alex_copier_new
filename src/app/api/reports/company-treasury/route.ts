@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { resolveCompanyId } from "@/lib/company-scope";
-import { periodLabel, periodWhere, resolvePeriod } from "@/lib/accounting/period-range";
+import { periodLabel, periodWhere, resolvePeriod, reversedRangeBody } from "@/lib/accounting/period-range";
 
 /**
  * What each company's own treasury did in a period.
@@ -28,6 +28,8 @@ async function GET__raw(request: Request) {
   const { searchParams } = new URL(request.url);
   const companyId = resolveCompanyId(actor, searchParams.get("companyId"));
   const period = resolvePeriod(searchParams);
+  // A range typed the wrong way round is refused, not answered with zeros.
+  if (period.reversed) return NextResponse.json(reversedRangeBody(), { status: 400 });
   const range = periodWhere(period);
   const monthRange = periodWhere({ preset: "thisMonth", from: null, to: null });
 

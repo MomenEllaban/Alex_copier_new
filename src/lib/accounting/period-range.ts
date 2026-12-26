@@ -127,3 +127,18 @@ export function periodLabel(range: PeriodRange, locale: "ar" | "en" = "ar"): str
     ? `من ${format(range.from!)} إلى ${format(range.to!)}`
     : `${format(range.from!)} to ${format(range.to!)}`;
 }
+
+/**
+ * A range typed the wrong way round.
+ *
+ * «من» after «إلى» used to answer with an empty report — the reader saw zeros and
+ * read them as «no movements», when the dates were simply swapped. Every report
+ * that resolves a period refuses it in the same words, so the answer is the same
+ * wherever the reader meets it.
+ */
+export const REVERSED_RANGE_MESSAGE =
+  "تاريخ «من» بعد تاريخ «إلى» — المدى مقلوب، فمفيش نتائج. بدّل التاريخين وأعد المحاولة.";
+
+export function reversedRangeBody(): { error: string; code: string } {
+  return { error: REVERSED_RANGE_MESSAGE, code: "REVERSED_DATE_RANGE" };
+}
