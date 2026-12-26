@@ -93,9 +93,14 @@ describe("the journal says which company's books are on screen", () => {
       path.join(process.cwd(), "src/app/(dashboard)/accounting/journal/page.tsx"),
       "utf8",
     );
-    expect(page).toContain('{tab !== "trial" && (');
+    // The bar belongs to the entries tab: it is the list that reads every
+    // company. The trial balance and the ledger say in their own words that
+    // they are read for one company, and point at the picker.
+    expect(page).toContain('{tab === "journal" && (');
     expect(page).toContain('t("ui.theseFiguresAreFor", { p1: companyName || t("ui.allCompanies") })');
     expect(page).toContain('t("ui.changeTheCompanyFromTheListAbove")');
+    expect(page).toContain('t("ui.trialNeedsCompany")');
+    expect(page).toContain('t("ui.ledgerNeedsCompany")');
   });
 });
 

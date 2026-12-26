@@ -25,6 +25,9 @@ interface JournalEntryRow {
   date: string;
   description: string;
   referenceType: string | null;
+  // Which company's books this entry sits in — the list reads across the group.
+  companyId: string;
+  company?: { name: string; nameAr: string | null } | null;
   items: JournalLine[];
   totalDebit: number;
   totalCredit: number;
@@ -71,7 +74,11 @@ const PRESETS: { key: Preset; labelKey: string }[] = [
 export default function JournalPage() {
   const { t, locale } = useI18n();
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
-  const [companyId, setCompanyId] = useState("");
+  const [companyId, setCompanyId] = useState("all");
+  // The trial balance and the ledger are per-company by nature: a trial balance
+  // that mixes three companies' books is not a trial balance. They say so and
+  // point at the picker instead of quietly showing nothing (T14).
+  const everyCompany = companyId === "all";
   const [tab, setTab] = useState<"journal" | "trial" | "ledger">("journal");
   // دفتر الأستاذ: حركة حساب واحد بالتفصيل لنفس الفترة.
   const [ledgerAccounts, setLedgerAccounts] = useState<Array<{ id: string; code: string; name: string }>>([]);
@@ -99,13 +106,15 @@ export default function JournalPage() {
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [detailError, setDetailError] = useState("");
 
-  const openDetail = useCallback(async (id: string) => {
+  // One entry is read inside its own company, not inside whatever the picker
+  // says: with «كل الشركات» picked there is no single company to ask for, and
+  // the row already carries the one it belongs to.
+  const openDetail = useCallback(async (entry: JournalEntryRow) => {
     setDetailError("");
     setDetail(null);
     setDetailLoading(true);
     try {
-      const query = new URLSearchParams({ entryId: id });
-      if (companyId) query.set("companyId", companyId);
+      const query = new URLSearchParams({ entryId: entry.id, companyId: entry.companyId });
       const res = await fetch(`/api/accounting/journal?${query.toString()}`, { cache: "no-store" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -178,13 +187,12 @@ export default function JournalPage() {
       .then((data) => {
         const list: CompanyOption[] = Array.isArray(data) ? data : data.companies || [];
         setCompanies(list);
-        if (list.length > 0) setCompanyId(list[0].id);
       })
       .catch(() => setError(t("ui.couldNotLoadTheCompanies")));
   }, [t]);
 
   useEffect(() => {
-    if (!companyId) return;
+    if (!companyId || companyId === "all") return;
     fetch(`/api/accounts?companyId=${companyId}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
@@ -213,6 +221,16 @@ export default function JournalPage() {
 
   const load = useCallback(async () => {
     if (!companyId) return;
+    // The trial balance and the ledger are per company; «كل الشركات» has no
+    // meaning for them, so they say so instead of asking the API for a company
+    // called «all» and painting an empty table.
+    if (companyId === "all" && tab !== "journal") {
+      setLoading(false);
+      setError("");
+      if (tab === "trial") setRows([]);
+      if (tab === "ledger") setLedger(null);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -418,7 +436,7 @@ export default function JournalPage() {
         {/* Which company's books are on screen. The screen opens on one company
           without saying so, and a zero on the wrong company reads as "the
           entries are gone". */}
-      {tab !== "trial" && (
+      {tab === "journal" && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
           <span className="font-semibold">{t("ui.theseFiguresAreFor", { p1: companyName || t("ui.allCompanies") })}</span>
           <span className="text-xs text-slate-500">{t("ui.changeTheCompanyFromTheListAbove")}</span>
@@ -439,6 +457,7 @@ export default function JournalPage() {
             onChange={(e) => { setCompanyId(e.target.value); setPage(1); }}
             className="min-w-[180px] rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-700"
           >
+            <option value="all">{t("common.allCompanies")}</option>
             {companies.map((c) => (
               <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
             ))}
@@ -571,6 +590,11 @@ export default function JournalPage() {
                   {/* The reversal half of a deleted or edited document: say so on
                       the row, so the pair reads as one story and not as a second
                       movement. The document's number is in the description. */}
+                  {everyCompany && (
+                    <span className="ms-2 rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      {entry.company?.nameAr || entry.company?.name || ""}
+                    </span>
+                  )}
                   {isReversalReferenceType(entry.referenceType) && (
                     <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
                       عكس قيد
@@ -582,7 +606,7 @@ export default function JournalPage() {
                     {new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn")}
                   </span>
                   <button
-                    onClick={() => void openDetail(entry.id)}
+                    onClick={() => void openDetail(entry)}
                     className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <FileText size={13} /> تفاصيل القيد
@@ -591,7 +615,7 @@ export default function JournalPage() {
                       is a reversing entry. The screen opens filled with the same
                       accounts and the debit and credit swapped. */}
                   <a
-                    href={`/accounting/manual-entry?reverse=${encodeURIComponent(entry.id)}${companyId ? `&company=${encodeURIComponent(companyId)}` : ""}`}
+                    href={`/accounting/manual-entry?reverse=${encodeURIComponent(entry.id)}&company=${encodeURIComponent(entry.companyId)}`}
                     className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-100"
                     title="قيد عكسي"
                   >
@@ -719,6 +743,11 @@ export default function JournalPage() {
 
       {tab === "ledger" && (
         <div className="space-y-3">
+          {everyCompany ? (
+            <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              {t("ui.ledgerNeedsCompany")}
+            </p>
+          ) : (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
             <label htmlFor="الحساب" className="text-xs text-slate-500">الحساب</label>
             <select id="الحساب"
@@ -739,6 +768,7 @@ export default function JournalPage() {
               </span>
             )}
           </div>
+          )}
           {loading && <p className="text-sm text-slate-500">{t("ui.loading_2")}</p>}
           {!loading && ledger && ledger.rows.length === 0 && (
             <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{t("common.noData")}</p>
@@ -795,9 +825,15 @@ export default function JournalPage() {
             {/* Which company these figures belong to. The screen opened on one
                 company's books without saying so, and a balanced zero on the
                 wrong company reads as a broken report. */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              {t("ui.theseFiguresAreFor", { p1: companyName || t("ui.allCompanies") })}
-            </div>
+            {everyCompany ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {t("ui.trialNeedsCompany")}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                {t("ui.theseFiguresAreFor", { p1: companyName || t("ui.allCompanies") })}
+              </div>
+            )}
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-sm">

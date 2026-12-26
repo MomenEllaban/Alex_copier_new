@@ -24,7 +24,12 @@ vi.mock("@/lib/auth-helpers", () => ({
   requirePageAccess: mocks.requirePageAccess,
   requireAuth: mocks.requireAuth,
 }));
-vi.mock("@/lib/company-scope", () => ({ resolveCompanyId: mocks.resolveCompanyId }));
+// `isGroupLevelRole` stays real: the route uses it to decide whether «all» is a
+// real scope, and stubbing it would hide that decision from this test.
+vi.mock("@/lib/company-scope", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/company-scope")>();
+  return { ...actual, resolveCompanyId: mocks.resolveCompanyId };
+});
 
 import { GET } from "@/app/api/accounting/journal/route";
 
