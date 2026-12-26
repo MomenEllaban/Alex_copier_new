@@ -81,7 +81,7 @@ const paymentStatusColors: Record<string, string> = {
   OVERDUE: "bg-red-100 text-red-800",
 };
 
-interface Customer { id: string; name: string; remainingDebt?: number; companyId?: string | null; companyIds?: string[]; ledgers?: { companyId?: string | null; balance: number }[]; }
+interface Customer { id: string; name: string; code?: string | null; remainingDebt?: number; companyId?: string | null; companyIds?: string[]; ledgers?: { companyId?: string | null; balance: number }[]; }
 interface Company { id: string; name: string; }
 interface Engineer { id: string; name: string; email?: string | null; }
 interface SalesCategory { id: string; name: string; companyId: string; }
@@ -672,7 +672,7 @@ export default function SalesPage() {
       if (!Array.isArray(rows)) throw new Error("CUSTOMERS_UNAVAILABLE");
       setCustomers((current) => {
         const byId = new Map(current.map((row) => [row.id, row]));
-        for (const row of rows as { id: string; name: string }[]) byId.set(row.id, { ...byId.get(row.id), ...row } as (typeof current)[number]);
+        for (const row of rows as { id: string; name: string; code?: string | null }[]) byId.set(row.id, { ...byId.get(row.id), ...row } as (typeof current)[number]);
         return [...byId.values()];
       });
       return (rows as { id: string; name: string }[]).map((row) => ({ value: row.id, label: row.name }));
@@ -1855,6 +1855,9 @@ export default function SalesPage() {
               return null;
             })()}
             {formFieldErrors.customer && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.customer}</p>}
+            {form.paymentMethod === "CASH" && (
+              <p className="text-[11px] leading-relaxed text-slate-500">{t("sales.cashCustomerHint")}</p>
+            )}
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.engineerOptional")}</label><SearchableSelect value={form.engineerId} onChange={(v) => setForm({ ...form, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder={t("ui.engineerOptional")} /></div>
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.orderType")}</label><select value={form.orderType} onChange={(e) => setForm({ ...form, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="MACHINE_SALE">{ORDER_TYPE_LABELS(t).MACHINE_SALE}</option><option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS(t).SPARE_PART_SALE}</option></select></div>
             <SelectWithAdd

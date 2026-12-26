@@ -5,6 +5,8 @@ export const UNALLOCATED_TAB = "__unallocated__";
 export interface CustomerWithCompanyLedgers {
   /** The company the customer is registered in on the customer row itself. */
   companyId?: string | null;
+  /** A code the system owns (CASH-000). Such a row belongs to every company. */
+  code?: string | null;
   companyIds?: string[] | null;
   ledgers?: { balance: number; companyId?: string | null }[] | null;
   remainingDebt?: number | null;
@@ -49,7 +51,12 @@ export function isCustomerInCompanyTab(customer: CustomerWithCompanyLedgers, tab
 }
 
 export function customersForCompany<T extends CustomerWithCompanyLedgers>(customers: T[], companyId: string): T[] {
-  return customers.filter((customer) => customerCompanyIds(customer).includes(companyId));
+  // A row the system owns — the cash-sale customer CASH-000 — carries no company
+  // and no movements, so a company filter dropped it from every picker even
+  // though the guide promises it is first in the list (T17).
+  return customers.filter(
+    (customer) => Boolean(customer.code) || customerCompanyIds(customer).includes(companyId),
+  );
 }
 
 /**

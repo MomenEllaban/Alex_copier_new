@@ -120,6 +120,9 @@ async function GET__raw(request?: Request) {
         select: {
           id: true,
           name: true,
+          // The system code (CASH-000) tells a picker this row belongs to every
+          // company, not to the one its movements name (T17).
+          code: true,
           ledgers: { select: { companyId: true } },
         },
         // The cash-sale customer (CASH-000) leads every picker; the rest follow
@@ -131,6 +134,7 @@ async function GET__raw(request?: Request) {
         light.map((c) => ({
           id: c.id,
           name: c.name,
+          code: c.code,
           companyIds: [...new Set((c.ledgers ?? []).map((l) => l.companyId).filter(Boolean))],
         })),
       );

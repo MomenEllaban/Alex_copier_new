@@ -897,7 +897,8 @@
     "incompleteRow": "Incomplete row - check the details",
     "selectCompany": "Select a company",
     "invoiceDiscount": "Discount on the whole invoice",
-    "invoiceDiscountHint": "Taken off the invoice total, not off one line. A line's own discount is the «خصم» column inside the invoice items."
+    "invoiceDiscountHint": "Taken off the invoice total, not off one line. A line's own discount is the «خصم» column inside the invoice items.",
+    "cashCustomerHint": "Cash sale to a walk-in? Pick the cash-sale card (first in the list, code CASH-000). A cash invoice saved with no customer is booked on that card automatically, never on a real customer."
   },
   "inventory": {
     "title": "Inventory",

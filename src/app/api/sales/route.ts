@@ -351,7 +351,14 @@ async function POST__raw(request: Request) {
       }
     }
 
-    if (!raw.companyId || !raw.customerId || !raw.orderType || !raw.paymentMethod || !Array.isArray(items) || items.length === 0) {
+    // A cash sale to a walk-in has no registered customer. It is booked on the
+    // protected cash-sale card (code CASH-000) instead of being refused, so the
+    // money is recorded without inventing a customer and without putting the
+    // sale on a real customer's statement (T17).
+    const cashSaleWithoutCustomer =
+      sanitizePaymentMethod(raw.paymentMethod) === "CASH" && !String(raw.customerId ?? "").trim();
+
+    if (!raw.companyId || (!raw.customerId && !cashSaleWithoutCustomer) || !raw.orderType || !raw.paymentMethod || !Array.isArray(items) || items.length === 0) {
       // Name the field that is missing instead of listing every requirement:
       // the person filling the form needs the next thing to do, not a checklist.
       const missingField = !raw.companyId
@@ -428,7 +435,21 @@ async function POST__raw(request: Request) {
     if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
       return NextResponse.json({ error: "غير مصرح لك بالعمل على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
-    const customerId = String(raw.customerId).trim();
+    let customerId = String(raw.customerId ?? "").trim();
+    if (!customerId) {
+      const cashCustomer = await prisma.customer.findUnique({ where: { code: "CASH-000" }, select: { id: true } });
+      if (!cashCustomer) {
+        return NextResponse.json(
+          {
+            error: "العميل مطلوب. ومفيش كارت «عميل سيستم نقدي» في النظام دلوقتي، فاختار عميلاً مسجلاً أو اطلب من المحاسب إنشاء الكارت.",
+            code: "CUSTOMER_REQUIRED",
+            fieldErrors: { customerId: "العميل مطلوب" },
+          },
+          { status: 400 },
+        );
+      }
+      customerId = cashCustomer.id;
+    }
     const orderType = String(raw.orderType).trim() as "MACHINE_SALE" | "SPARE_PART_SALE";
     const paymentMethod = sanitizePaymentMethod(raw.paymentMethod);
     if (!paymentMethod) {
