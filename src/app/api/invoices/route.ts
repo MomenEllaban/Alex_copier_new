@@ -345,7 +345,31 @@ async function GET__raw(request: Request) {
           ...(machineNames ? [{ label: "الأجهزة", value: machineNames }] : []),
         ],
         notes: contract.notes || undefined,
+        // The invoice and the receipt are their own documents: an invoice for the
+        // contract value and a receipt for what the customer actually paid. They
+        // used to reuse the contract sheet, so «طباعة الفاتورة/الريسيت» handed the
+        // customer a copy of the contract (T5).
+        documentKind: format === "invoice" ? "invoice" : "receipt",
       };
+
+      if (format !== "invoice") {
+        // A receipt is about the money received, not the contract's whole value.
+        const paid = Number(contract.amountPaid || 0);
+        invoiceData.items = [
+          { name: `تحصيل عقد ${TYPE_LABELS[contract.contractType] || contract.contractType}`, quantity: 1, unitPrice: paid, discount: 0 },
+        ];
+        invoiceData.subtotal = paid;
+        invoiceData.total = paid;
+        invoiceData.paidAmount = paid;
+        invoiceData.dueAmount = Math.max(0, Number(contract.value || 0) - paid);
+        invoiceData.extraFields = [
+          { label: "رقم العقد", value: contract.contractNumber },
+          { label: "الفترة", value: CYCLE_LABELS[contract.billingCycle] || contract.billingCycle },
+          { label: "قيمة العقد", value: `${formatNumberAr(contract.value)} ج.م` },
+          { label: "المدفوع", value: `${formatNumberAr(paid)} ج.م` },
+          { label: "المتبقي", value: `${formatNumberAr(Math.max(0, Number(contract.value || 0) - paid))} ج.م` },
+        ];
+      }
     } else if (type === "return") {
       const ret = await prisma.returnTransaction.findUnique({
         where,

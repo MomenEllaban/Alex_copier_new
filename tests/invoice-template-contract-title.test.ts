@@ -32,3 +32,22 @@ describe("a contract printed title follows its type (T5)", () => {
     expect(html).toContain("عقد صيانة");
   });
 });
+
+describe("a contract invoice and receipt are their own documents (T5)", () => {
+  it("titles a contract receipt as a collection receipt, not a contract", () => {
+    const html = generateInvoiceHtml({ ...base, type: "contract", subType: "RENTAL", documentKind: "receipt" } as never);
+    expect(html).toContain("إيصال تحصيل — عقد إيجار");
+  });
+
+  it("titles a contract invoice as an invoice", () => {
+    const html = generateInvoiceHtml({ ...base, type: "contract", subType: "RENTAL", documentKind: "invoice" } as never);
+    expect(html).toContain("فاتورة — عقد إيجار");
+  });
+
+  it("leaves the contract sheet itself without a prefix", () => {
+    const html = generateInvoiceHtml({ ...base, type: "contract", subType: "RENTAL" } as never);
+    expect(html).toContain("عقد إيجار");
+    expect(html).not.toContain("إيصال تحصيل");
+    expect(html).not.toContain("فاتورة — ");
+  });
+});

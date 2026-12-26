@@ -49,6 +49,11 @@ export interface InvoiceData {
   invoiceAddedDebt?: number;
   notes?: string;
   extraFields?: { label: string; value: string }[];
+  /**
+   * A contract's invoice and its receipt are separate documents from the contract
+   * itself: the receipt shows the money received, the invoice the value due (T5).
+   */
+  documentKind?: "invoice" | "receipt";
 }
 
 interface InvoiceTheme {
@@ -166,7 +171,16 @@ function ctx(data: InvoiceData) {
   const L = STR[lang];
   const locale = lang === "en" ? "en-US" : "ar-EG-u-nu-latn";
   const theme = getTheme(data);
-  const title = lang === "en" ? theme.labelEn : theme.labelAr;
+  const base = lang === "en" ? theme.labelEn : theme.labelAr;
+  // The contract sheet is the contract; its invoice and its receipt say so on the
+  // paper instead of passing a copy of the contract off as either one.
+  const prefix =
+    data.type === "contract" && data.documentKind
+      ? data.documentKind === "receipt"
+        ? (lang === "en" ? "Collection Receipt — " : "إيصال تحصيل — ")
+        : (lang === "en" ? "Invoice — " : "فاتورة — ")
+      : "";
+  const title = `${prefix}${base}`;
   return { lang, dir, L, locale, theme, title };
 }
 
