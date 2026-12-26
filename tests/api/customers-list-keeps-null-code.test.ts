@@ -87,7 +87,10 @@ describe.skipIf(!databaseIsLocal)("the customer list keeps a customer whose code
   it("is found by the plain list the balances screen uses", async () => {
     // Not `fields=id,name` — that is the light picker, a different shape. The
     // balances screen calls the plain list with the money it needs.
-    const res = await GET(new Request(`http://localhost/api/customers?include=payments,companyBalances&q=${encodeURIComponent(name)}`));
+    // No `q`: a non-empty search forces the paged shape (an object with items and
+    // total), and the plain path answers an array. The balances screen calls it
+    // this way and finds the customer in the array.
+    const res = await GET(new Request("http://localhost/api/customers?include=payments,companyBalances"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { id: string }[];
     expect(Array.isArray(body)).toBe(true);
