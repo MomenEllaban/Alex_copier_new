@@ -723,3 +723,18 @@ describe("workshop daily API", () => {
     });
   });
 });
+
+describe("the workshop day's classification cell", () => {
+  it("draws one value in the day's own table too, not two", () => {
+    const fs = require("node:fs") as typeof import("node:fs");
+    const path = require("node:path") as typeof import("node:path");
+    const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/workshop-daily/page.tsx"), "utf8");
+    // The day-detail table kept the old two-span cell long after the main list
+    // was fixed, which is the cell the tester kept quoting.
+    const twoSpan = /tx\.category\?\.name \|\| t\("workshopDaily\.noCategory"\)/;
+    expect(twoSpan.test(page)).toBe(false);
+    // Four render sites: the list, the day's table, the printed sheet and the
+    // export — each of them one value per cell.
+    expect(page.match(/workshopClassificationLabel\(/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+  });
+});

@@ -1287,13 +1287,26 @@ export default function WorkshopDailyPage() {
                           </span>
                         </td>
                         <td className="px-4 py-2 text-sm">
-                          <span className="font-medium text-slate-700">{tx.category?.name || t("workshopDaily.noCategory")}</span>
-                          {tx.direction === "IN" && tx.revenueType && (
-                            <span className="ms-1.5 inline-flex rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap bg-blue-50 text-blue-700">
-                              {tx.revenueType === "SERVICE_REVENUE" ? t("workshopDaily.serviceRevenue") :
-                               tx.revenueType === "CASH_COLLECTION" ? t("workshopDaily.cashCollection") : t("workshopDaily.otherIncome")}
-                            </span>
-                          )}
+                          {/* The day's own table still drew two values in this cell —
+                              «بدون تصنيف» as plain text and the revenue badge beside
+                              it on a 6px margin — so a row read as one glued word.
+                              One value, one chip, the same rule as the main list. */}
+                          {(() => {
+                            const label = workshopClassificationLabel(
+                              { direction: String(tx.direction ?? "").toUpperCase(), revenueType: tx.revenueType || null, categoryName: tx.category?.name || null },
+                              CLASSIFICATION_LABELS(t),
+                            );
+                            const tone =
+                              tx.direction === "IN" && tx.revenueType === "SERVICE_REVENUE" ? "bg-blue-50 text-blue-700" :
+                              tx.direction === "IN" && tx.revenueType === "CASH_COLLECTION" ? "bg-amber-50 text-amber-700" :
+                              tx.direction === "IN" && tx.revenueType ? "bg-teal-50 text-teal-700" :
+                              "bg-slate-100 text-slate-700";
+                            return (
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap ${tone}`}>
+                                {label}
+                              </span>
+                            );
+                          })()}
                           {tx.direction === "IN" && tx.customerName && (
                             <span className="mt-0.5 block text-xs text-slate-500">👤 {tx.customerName}</span>
                           )}
