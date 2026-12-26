@@ -4267,11 +4267,19 @@ export default function ComprehensivePayrollPage() {
               )}
             </div>
           )}
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* The reason is required (the screen marks it *) and the server
+                refuses a cancel without one, so the button stays locked until
+                it is written — the same rule the delete dialog follows. */}
+            {cancelReason.trim().length < 3 && !cancelBusy && (
+              <span className="me-auto text-xs font-medium text-rose-600">
+                {t("ui.theButtonStaysLockedUntilReason", { p1: t("ui.reasonForCancelling") })}
+              </span>
+            )}
             <button type="button" onClick={() => { setCancelTarget(null); setCancelReason(""); setCancelError(""); setCancelErrorCode(""); }} disabled={cancelBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
               {t("ui.back")}
             </button>
-            <button type="button" onClick={() => void handleCancelRun()} disabled={cancelBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
+            <button type="button" onClick={() => void handleCancelRun()} disabled={cancelBusy || cancelReason.trim().length < 3} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
               {cancelBusy ? t("ui.cancelling") : t("ui.cancelTheRun")}
             </button>
           </div>

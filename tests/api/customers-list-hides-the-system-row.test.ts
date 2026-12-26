@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 
 /**
  * عميل السيستم مش عميل في الليستة.
@@ -21,7 +19,14 @@ const mocks = vi.hoisted(() => ({
     findMany: vi.fn(async () => []),
     count: vi.fn(async () => 0),
     aggregate: vi.fn(async () => ({ _sum: { balance: 0 } })),
+    groupBy: vi.fn(async () => []),
   },
+  // The row's balance is read through the one reader, which reads his documents.
+  salesOrder: { findMany: vi.fn(async () => []) },
+  customerPayment: { findMany: vi.fn(async () => []) },
+  returnTransaction: { findMany: vi.fn(async () => []) },
+  settlement: { findMany: vi.fn(async () => []) },
+  treasuryTransaction: { findMany: vi.fn(async () => []) },
   requirePageAccess: vi.fn(),
 }));
 
@@ -52,20 +57,12 @@ describe("the customer list leaves the system row out", () => {
     mocks.requirePageAccess.mockResolvedValue(actor);
   });
 
-  it("the paged list and its counters read the same base scope", () => {
-    // The exclusion sits in scopeClauses, which is the base of listWhere — the
-    // rows, the total, the tab counters and the export all read it. The dynamic
-    // proof for that base is the plain list below; this one proves the wiring.
-    const source = fs.readFileSync(path.join(process.cwd(), "src/app/api/customers/route.ts"), "utf8");
-    const paged = source.slice(source.indexOf("const scopeClauses: Record<string, unknown>[] = [];"), source.indexOf("const requestedPage"));
-    expect(paged).toContain("scopeClauses.push(NOT_SYSTEM_CUSTOMER);");
-    // It names the system row by its code AND its fixed id, never by "code is
-    // CASH-000" alone: a real customer can only carry that code by taking it
-    // from the system row, and then it is the system row.
-    expect(source).toContain('const NOT_SYSTEM_CUSTOMER = { NOT: { OR: [{ code: "CASH-000" }, { id: "cash-system-customer" }] } };');
-    // The paged path builds listWhere from the same clauses.
-    expect(paged).toContain("const listWhere = clauses.length > 0 ? { AND: clauses } : {};");
-  });
+  // The paged path — rows, total, tab counters, money aggregates and export — is
+  // proved against the database in
+  // tests/api/customers-list-keeps-null-code.test.ts: an ordinary customer with a
+  // null code has to appear in the list, be counted, and the list has to be
+  // non-empty. A mocked `where` cannot catch the null-code bug, which is why the
+  // proof lives there and not here.
 
   it("the plain list leaves it out too", async () => {
     await GET(new Request("http://localhost/api/customers?archived=0"));

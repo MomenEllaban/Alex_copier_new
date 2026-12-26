@@ -12,8 +12,9 @@ import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { canViewCompanyReport, companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 import { loadCustomerBalances, type CustomerBalance } from "@/lib/customer-balance";
+import { NOT_SYSTEM_CUSTOMER } from "@/lib/system-customer";
 import { balanceInCompany } from "@/lib/customer-scope-money";
-import { customerCompanyTabWhere, noCompanyTabWhere } from "@/lib/customer-company-tabs";
+import { customerCompanyTabWhere, noCompanyTabWhere, NO_COMPANY_TAB } from "@/lib/customer-company-tabs";
 
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
@@ -100,9 +101,13 @@ async function GET__raw(request?: Request) {
     // they can ask for the light shape instead.
     const requestUrl = new URL(request?.url ?? "http://localhost/api/customers");
     const params = requestUrl.searchParams;
-    // The tab parameter is still accepted so an old link does not break, but the
-    // list is never split by company any more.
-    const companyTab = "";
+    // The company tab is a filter the accountant picks, and it now reaches the
+    // database. It used to be pinned to "" here, so clicking a company changed no
+    // row: only the balance cell, while the tab badge above the table counted
+    // that company's customers (audit 2.1). The shared list stays shared — this
+    // is not the reader's company scope, it is a tab he chose.
+    const rawCompanyTab = (params.get("company") ?? "").trim();
+    const companyTab = rawCompanyTab;
     /**
      * The row the system owns — the cash-sale customer CASH-000 — is not a
      * customer an accountant manages: it carries no company and no balance, so
@@ -110,7 +115,9 @@ async function GET__raw(request?: Request) {
      * It stays in the database (a cash sale still posts to it) and the pickers
      * still offer it; the list and its counters leave it out.
      */
-    const NOT_SYSTEM_CUSTOMER = { NOT: { OR: [{ code: "CASH-000" }, { id: "cash-system-customer" }] } };
+    // Written for SQL, not for how it reads: `code` is nullable, so the plain
+    // NOT(...) shape silently dropped every real customer. See the constant.
+
     const wantsLightShape = params.get("fields") === "id,name";
     if (wantsLightShape) {
       const q = (params.get("q") ?? "").trim();
@@ -214,7 +221,10 @@ async function GET__raw(request?: Request) {
           ],
         });
       }
-      // No company clause: every customer belongs to the one shared list.
+      // The chosen company tab, applied where the rows are counted and read, so
+      // the table, its total, the cards and the export all agree with the badge.
+      if (companyTab === NO_COMPANY_TAB) clauses.push(noCompanyTabWhere());
+      else if (companyTab) clauses.push(customerCompanyTabWhere(companyTab));
       const listWhere = clauses.length > 0 ? { AND: clauses } : {};
 
       const requestedPage = Number(params.get("page"));

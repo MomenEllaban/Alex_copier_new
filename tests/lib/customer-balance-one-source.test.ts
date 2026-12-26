@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { deriveCustomerBalance } from "@/lib/customer-balance";
 
 /**
@@ -11,42 +9,12 @@ import { deriveCustomerBalance } from "@/lib/customer-balance";
  * 1100. On production they agree today — the seven real customers' cards add up
  * to 44,450, exactly the debit on 1100 — but nothing kept them agreeing.
  *
- * The read path is now `loadCustomerBalances`. It shows the figure the books
- * carry (the card, which is what the receipt journal already splits to 1100 and
- * 2102), and it adds what the customer's own documents prove plus the gap, so a
- * drifted customer is visible instead of quietly disagreeing with his statement.
- * The arithmetic is `buildCustomerStatement`'s, copied, so the row and the
- * statement can never disagree about the same customer.
+ * The arithmetic here is `buildCustomerStatement`'s opening rule, copied: a
+ * customer with no movements at all carries the card as his opening balance, so
+ * he never reads as drifted. It is tested on its own because it is the rule the
+ * list and the statement have to share; the reader's movement set is not the
+ * statement's yet, and `customer-balance.ts` says so.
  */
-describe("the customer balance has one read path", () => {
-  const reader = readFileSync(join(process.cwd(), "src/lib/customer-balance.ts"), "utf8");
-  const route = readFileSync(join(process.cwd(), "src/app/api/customers/route.ts"), "utf8");
-
-  it("is read by the customers list, which no longer shows the raw column", () => {
-    expect(route).toContain('from "@/lib/customer-balance"');
-    expect(route).toContain("await loadCustomerBalances(");
-    // The row's figure comes from the reader, not from the row it selected.
-    expect(route).toContain("remainingDebt: balance.balance");
-  });
-
-  it("sends the movements and the gap with the row", () => {
-    expect(route).toContain("balanceMovements: balance.movements");
-    expect(route).toContain("balanceDifference: balance.difference");
-  });
-
-  it("leaves a company-scoped reader's own company figure alone", () => {
-    // His row is his company's ledger row, a different question from the
-    // group-wide balance the reader answers.
-    expect(route).toContain("canViewDebts && !scopeCompanyId");
-  });
-
-  it("counts movement rows, not companies, when deciding whether he has any", () => {
-    // A customer whose movements net to zero still has movements; treating him
-    // as opening-only would print his whole card as a difference.
-    expect(reader).toContain("movementRowCount");
-  });
-});
-
 describe("the balance arithmetic matches the statement", () => {
   /**
    * The seven real customers, read from the production branch on 26/12: their

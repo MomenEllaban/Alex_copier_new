@@ -127,9 +127,10 @@ describe("customers list — server-side paging", () => {
     expect(args.select).not.toHaveProperty("notes");
     expect(db.customer.aggregate).not.toHaveBeenCalled();
     expect(db.customerLedger.groupBy).not.toHaveBeenCalled();
-    // Customers are one shared list (client decision, 21/12): the reader's company
-    // no longer narrows the list, only the engineer assignment does.
-    expect(JSON.stringify(args.where ?? {})).not.toContain("companyId");
+    // The tab he picked reaches the export, so the file holds what the table
+    // holds. The reader's own company is not what narrows the list (the shared
+    // list, client decision 21/12); the tab is.
+    expect(JSON.stringify(args.where ?? {})).toContain('"companyId":"co1"');
   });
 
   it("keeps ordinary and payment-enriched paging capped at 100", async () => {
@@ -145,20 +146,31 @@ describe("customers list — server-side paging", () => {
     expect("statementToken" in body.items[0]).toBe(false);
   });
 
-  it("ignores the old company tab and returns the whole shared list", async () => {
+  it("applies the company tab where the rows are read and counted", async () => {
+    // The tab used to be pinned to "" in the route, so clicking a company changed
+    // no row — only the balance cell — while the badge above the table counted
+    // that company's customers (audit 2.1). It is a filter he chose, not the
+    // reader's company scope, so it reaches the database.
     await call("?page=1&company=co1");
     const args = db.customer.findMany.mock.calls[0][0];
-    // The tab is gone: a customer is not owned by a company, so the parameter is
-    // accepted and ignored instead of narrowing the list.
-    expect(JSON.stringify(args.where ?? {})).not.toContain("co1");
-    expect(JSON.stringify(args.where ?? {})).not.toContain("companyId");
+    const where = JSON.stringify(args.where ?? {});
+    expect(where).toContain('"companyId":"co1"');
+    // Registered in the company, or carrying a movement for it.
+    expect(where).toContain('"ledgers":{"some":{"companyId":"co1"}}');
   });
 
-  it("ignores the retired no-company tab too", async () => {
+  it("applies the no-company tab the same way", async () => {
     await call("?page=1&company=__no_company__");
     const args = db.customer.findMany.mock.calls[0][0];
-    expect(JSON.stringify(args.where ?? {})).not.toContain("none");
-    expect(JSON.stringify(args.where ?? {})).not.toContain("companyId");
+    const where = JSON.stringify(args.where ?? {});
+    expect(where).toContain('"companyId":null');
+    expect(where).toContain('"ledgers":{"none":{}}');
+  });
+
+  it("keeps the export on the same filter as the table", async () => {
+    await call("?export=1&company=co1&pageSize=1000");
+    const args = db.customer.findMany.mock.calls[0][0];
+    expect(JSON.stringify(args.where ?? {})).toContain('"companyId":"co1"');
   });
 
   it("searches name, email and phone", async () => {

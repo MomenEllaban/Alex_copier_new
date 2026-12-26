@@ -90,6 +90,11 @@ export default function JournalEntryDeleteDialog({ entry, busy = false, error = 
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3">
+          {tooShort && !busy && (
+            <span className="me-auto text-xs font-medium text-red-600">
+              الزر مقفول لحد ما تكتب سبب الحذف
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -101,7 +106,10 @@ export default function JournalEntryDeleteDialog({ entry, busy = false, error = 
           <button
             type="button"
             onClick={confirm}
-            disabled={busy}
+            // The reason is required and the server refuses without one, so the
+            // button is locked until it is written instead of failing after the
+            // press. The line beside it says why.
+            disabled={busy || tooShort}
             className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
             <Trash2 size={14} /> {busy ? "جارٍ الحذف…" : "حذف القيد نهائيًا"}

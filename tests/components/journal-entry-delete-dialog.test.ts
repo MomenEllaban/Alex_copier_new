@@ -93,16 +93,31 @@ describe("the journal entry delete dialog", () => {
     expect(shown).not.toMatch(/^سيتم الحذف\s*\.?$/);
   });
 
-  it("refuses a missing reason with a sentence, and does not call the server", () => {
+  it("locks the button until the reason is written, and calls nothing", () => {
     const onConfirm = vi.fn();
     render({ onConfirm });
+    const confirm = button("حذف القيد نهائيًا") as HTMLButtonElement;
+    // The reason is required and the server refuses without one, so the button
+    // is disabled rather than failing after the press — and the line beside it
+    // says why, so a locked button is never a silent one.
+    expect(confirm.disabled).toBe(true);
+    expect(text()).toContain("الزر مقفول لحد ما تكتب سبب الحذف");
     act(() => {
-      button("حذف القيد نهائيًا")?.click();
+      confirm.click();
     });
     expect(onConfirm).not.toHaveBeenCalled();
-    expect(text()).toContain("سبب الحذف إلزامي");
+  });
+
+  it("marks the reason field as the thing that is missing", () => {
+    render();
     const field = container.querySelector("textarea") as HTMLTextAreaElement;
-    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-required")).toBe("true");
+  });
+
+  it("unlocks the button as soon as the reason is written", () => {
+    render();
+    typeReason("قيد افتتاحي لصنف مؤرشف — مالوش مستند");
+    expect((button("حذف القيد نهائيًا") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("sends the reason once it is written", () => {

@@ -2,22 +2,29 @@ import { prisma } from "@/lib/prisma";
 import { buildCustomerCompanyBalances, type CompanyBalance } from "@/lib/customer-company-balance";
 
 /**
- * A customer's balance, read one way for every screen.
+ * A customer's balance, read one way for the list.
  *
- * The audit found four sources for the same figure: the stored
+ * The audit found four figures claiming to be the same balance: the stored
  * `Customer.remainingDebt` column, `CustomerLedger.balance`, the movements, and
- * account 1100. They agree on production today (all seven real customers, and the
- * 44,450 total is exactly 1100's debit), but nothing kept them agreeing: the
- * column is written by several paths, and the code's own note records that it
- * drifted for 50 of 2,508 customers in the previous dataset.
+ * account 1100 (audit item 1.6). On production they agree today — the seven real
+ * customers' cards add up to 44,450, exactly the debit on 1100 — but nothing kept
+ * them agreeing.
  *
- * The balance here is the one the books carry — the stored figure that the
- * receipt journal already splits to 1100 and 2102 — because changing the number
- * a customer owes is the owner's decision, not a refactor's. What this adds is
- * the other side of the ledger: `movements`, what his documents prove, and
- * `difference`, the gap. A screen that shows the balance shows the gap too when
- * there is one, so a drifted customer is visible instead of quietly disagreeing
- * with his own statement.
+ * What this reader does, exactly: it reads `Customer.remainingDebt` (the stored
+ * column, which is what the receipt journal splits to 1100 and 2102) and adds
+ * what `buildCustomerCompanyBalances` counts from his documents, so the row can
+ * show the gap. It does NOT replace the statement: `buildCustomerStatement`
+ * builds its own movement set, and the two sets are not the same — the statement
+ * pushes every settlement regardless of status and counts the
+ * MAINTENANCE_CONTRACT and RENTAL treasury parties, while the company-balance
+ * builder filters settlements by status. So the gap this row prints is the gap
+ * against that builder's set, and a customer can read a difference of zero here
+ * while his statement prints one. Until the statement and this reader are built
+ * from one movement builder, do not read this number as "the statement's number".
+ *
+ * The arithmetic below is the statement's opening rule copied over (no movements
+ * at all means the card is the opening balance), which is why a customer who
+ * simply carries a balance does not read as drifted here either.
  */
 export interface CustomerBalance {
   customerId: string;
