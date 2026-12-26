@@ -63,3 +63,14 @@ describe("a refused range never leaves rows under the message", () => {
     expect(page).toMatch(/setTotal\(0\);[\s\S]{0,200}setPages\(1\);/);
   });
 });
+
+describe("the journal refuses a reversed range on the screen itself", () => {
+  it("clears the rows, the count and the page count before it fetches", () => {
+    const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/accounting/journal/page.tsx"), "utf8");
+    // The message appeared while «٧٦ قيد — صفحة ١ من ٤» stayed under it: the
+    // screen now refuses the range itself, so the table cannot contradict it.
+    expect(page).toMatch(/if \(from && to && from > to\)/);
+    expect(page).toMatch(/setError\(t\("common.reversedDateRange"\)\)/);
+    expect(page).toMatch(/setRows\(\[\]\);[\s\S]{0,120}setLedger\(null\);/);
+  });
+});

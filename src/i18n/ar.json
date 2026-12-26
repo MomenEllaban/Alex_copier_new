@@ -4663,7 +4663,10 @@
     "theButtonStaysLockedUntilReason": "الزر مقفول لحد ما تكتب {p1} فوق",
     "deleteRunReason": "سبب حذف الكشف",
     "writeTheReasonForDeletingRun": "اكتب سبب حذف الكشف…",
-    "theRunIsLoggedWithItsReason": "الكشف كامل بيتسجل في سجل التغييرات مع السبب قبل ما يتمسح"
+    "theRunIsLoggedWithItsReason": "الكشف كامل بيتسجل في سجل التغييرات مع السبب قبل ما يتمسح",
+    "deleteCustomerReason": "سبب حذف العميل",
+    "writeTheReasonForDeletingCustomer": "اكتب سبب حذف العميل…",
+    "theCustomerDeleteIsLoggedWithItsReason": "بيانات العميل كاملة بتتسجل في سجل التغييرات مع السبب قبل الحذف"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

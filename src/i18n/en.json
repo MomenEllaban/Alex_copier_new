@@ -4663,7 +4663,10 @@
     "theButtonStaysLockedUntilReason": "The button stays locked until you write {p1} above",
     "deleteRunReason": "Reason for deleting the sheet",
     "writeTheReasonForDeletingRun": "Write the reason for deleting the sheet…",
-    "theRunIsLoggedWithItsReason": "The whole sheet is recorded in the change log with the reason before it is deleted"
+    "theRunIsLoggedWithItsReason": "The whole sheet is recorded in the change log with the reason before it is deleted",
+    "deleteCustomerReason": "Reason for deleting the customer",
+    "writeTheReasonForDeletingCustomer": "Write the reason for deleting the customer…",
+    "theCustomerDeleteIsLoggedWithItsReason": "The customer's full record is written into the change log with the reason before it is deleted"
   },
   "guides": {
     "contentsNav": "Guides contents",

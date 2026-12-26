@@ -24,6 +24,8 @@ const {
     treasuryTransaction: { updateMany: vi.fn() },
     customerLocation: { deleteMany: vi.fn() },
     customerPayment: { deleteMany: vi.fn() },
+    // The delete writes the customer and the reason into the change log.
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
     customer: { delete: vi.fn() },
   };
   const prisma = {
@@ -201,7 +203,11 @@ describe("QA v7 fixes", () => {
       { id: "tx_2", status: "POSTED", reversedTransactionId: "tx_1", amount: 150 },
     ]);
 
-    const res = await deleteCustomer(new Request("http://localhost/api/customers/cust_1"), {
+    const res = await deleteCustomer(new Request("http://localhost/api/customers/cust_1", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "عميل اتسجل بالغلط" }),
+    }), {
       params: Promise.resolve({ id: "cust_1" }),
     });
     expect(res.status).toBe(200);
@@ -225,7 +231,11 @@ describe("QA v7 fixes", () => {
 
     prismaMock.customer.update.mockResolvedValue({ id: "cust_2", isActive: false });
 
-    const res = await deleteCustomer(new Request("http://localhost/api/customers/cust_2"), {
+    const res = await deleteCustomer(new Request("http://localhost/api/customers/cust_2", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "عميل اتسجل بالغلط" }),
+    }), {
       params: Promise.resolve({ id: "cust_2" }),
     });
     // Live records keep the row: it is archived so the name is free again and

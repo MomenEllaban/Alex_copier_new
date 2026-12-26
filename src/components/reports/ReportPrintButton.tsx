@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
-import { buildPrintTable, estimatePrintPages, openPrintTab, printHtmlDocument, type PrintMetaField } from "@/lib/print-document";
+import { buildPrintTable, estimatePrintPages, printHtmlPage, type PrintMetaField } from "@/lib/print-document";
 import { exportRowsToXlsx, type XlsxColumnType } from "@/lib/xlsx";
 import { usePermissions } from "@/components/PermissionsProvider";
 import type { Page } from "@/lib/permissions";
@@ -43,8 +43,6 @@ export default function ReportPrintButton({ page, title, filename, getRows, getE
     printRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        printTab.current?.close();
-        printTab.current = null;
         setPending(null);
         return;
       }
@@ -89,19 +87,16 @@ export default function ReportPrintButton({ page, title, filename, getRows, getE
     return () => window.cancelAnimationFrame(frame);
   }, [busy]);
 
-  // The tab is opened while the click is still the user's, and kept here until
-  // the rows are ready: opening it after the fetch is what the browser blocks.
-  const printTab = useRef<Window | null>(null);
-
-  const print = async (data: Rows, tab: Window | null = printTab.current) => {
+  const print = async (data: Rows) => {
     setBusy(true);
     try {
       // Every column the screen shows, in the same order: a report sheet is the
-      // report, not a summary of it.
-      await printHtmlDocument(
+      // report, not a summary of it. The sheet opens as its own page in this tab:
+      // a popup is the one thing this browser refuses, and a print button that
+      // prints the app instead of the report is worse than losing the list.
+      await printHtmlPage(
         buildPrintTable(title, data.headers, data.rows, locale, data.meta, { keepAllColumns: true }),
         title,
-        tab,
       );
     } catch {
       toast.error(t("common.printFailed"));
@@ -122,9 +117,6 @@ export default function ReportPrintButton({ page, title, filename, getRows, getE
   if (page && !canAct(page, "print")) return null;
 
   const start = async () => {
-    // Opened first, synchronously: the list screens fetch their rows from the
-    // server, and a tab opened after that await is a popup the browser blocks.
-    printTab.current = openPrintTab(title);
     const data = await getRows();
     if (data.rows.length > CONFIRM_THRESHOLD) {
       setPending(data);
@@ -144,7 +136,7 @@ export default function ReportPrintButton({ page, title, filename, getRows, getE
       {pending && (
         <div role="dialog" aria-modal="true" aria-labelledby="report-print-title"
           className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4"
-          onClick={() => { printTab.current?.close(); printTab.current = null; setPending(null); }}>
+          onClick={() => setPending(null)}>
           <div ref={dialogRef} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
             <h2 id="report-print-title" className="text-base font-bold text-slate-900">
               {locale === "en" ? "Large report" : "تقرير كبير"}
@@ -155,11 +147,11 @@ export default function ReportPrintButton({ page, title, filename, getRows, getE
                 : `${pending.rows.length} صف ستُطبع، أي نحو ${estimatePrintPages(pending.rows.length)} صفحة. هل تريد طباعتها، أم تنزيل نفس الصفوف كملف Excel؟`}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-              <button type="button" onClick={() => { printTab.current?.close(); printTab.current = null; setPending(null); }}
+              <button type="button" onClick={() => setPending(null)}
                 className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
                 {locale === "en" ? "Cancel" : "إلغاء"}
               </button>
-              <button type="button" onClick={() => { const data = pending; setPending(null); printTab.current?.close(); printTab.current = null; download(data); }}
+              <button type="button" onClick={() => { const data = pending; setPending(null); download(data); }}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 {locale === "en" ? "Download Excel" : "تنزيل Excel"}
               </button>

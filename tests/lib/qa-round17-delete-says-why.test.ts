@@ -121,9 +121,12 @@ describe("no delete route swallows its failure", () => {
 describe("the customer delete finishes or explains itself", () => {
   const source = readFileSync(path.join(root, "src/app/(dashboard)/customers/page.tsx"), "utf8");
 
-  it("asks a second time and sends the confirmation the server wants", () => {
-    expect(source).toContain("needsConfirmation");
+  it("asks a second time, in the dialog, and sends the confirmation the server wants", () => {
+    // The balance question moved into the guarded dialog, which states the
+    // balance and sends confirmBalance=1 with the written reason.
     expect(source).toContain("confirmBalance=1");
+    expect(source).toContain("hasBalance");
+    expect(source).toContain("setDeleteError(");
   });
 
   it("a request that never answers is reported, not left spinning", () => {

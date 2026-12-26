@@ -150,6 +150,10 @@ export default function CustomersPage() {
   const router = useRouter();
   const { canAct } = usePermissions();
   const confirmAction = useConfirm();
+  // The customer delete dialog: reason, effects, and the refusal kept inside it.
+  const [customerDelete, setCustomerDelete] = useState<{ id: string; name: string; consequences: string[]; hasBalance: boolean } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const { success: toastSuccess, error: toastError } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -552,9 +556,17 @@ export default function CustomersPage() {
     }
   };
 
+  /**
+   * Deleting a customer goes through the same guarded dialog as every other
+   * delete: the linked records and the balance are spelled out, a reason is
+   * mandatory, and the reason is written into the change log with the customer.
+   * A refusal stays in the dialog with the server's own Arabic sentence — as a
+   * toast it vanished, and the button looked like it did nothing.
+   */
   const handleDelete = async (id: string) => {
     const customer = customers.find((item) => item.id === id);
-    let detail = "";
+    const consequences: string[] = [];
+    let hasBalance = false;
     try {
       const chk = await fetch(`/api/customers/${id}?check=1`, { method: "DELETE" });
       const links = await chk.json().catch(() => null);
@@ -565,68 +577,55 @@ export default function CustomersPage() {
         if (links.serviceRequests) parts.push(t("ui.p1ServiceRequests", { p1: links.serviceRequests }));
         if (links.salesOrders) parts.push(t("ui.p1SalesInvoices", { p1: links.salesOrders }));
         if (links.settlements) parts.push(t("ui.p1Settlements", { p1: links.settlements }));
-        if (parts.length) detail += t("ui.theCustomerIsLinkedTo", { p1: parts.join(t("ui.listSeparator")) });
-        if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += t("ui.theCustomerSCurrentBalance", { p1: formatNumberAr(Number(links.remainingDebt)) });
+        if (parts.length) consequences.push(t("ui.theCustomerIsLinkedTo", { p1: parts.join(t("ui.listSeparator")) }));
+        if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) {
+          hasBalance = true;
+          consequences.push(t("ui.theCustomerSCurrentBalance", { p1: formatNumberAr(Number(links.remainingDebt)) }));
+        }
       }
     } catch {
-      // The delete itself still reports the real reason if the check fails.
+      // The delete itself reports the real reason if the check fails.
     }
-    if (!(await confirmAction({
-      title: `${t("common.delete")}: ${customer?.name || id}`,
-      message: `${t("common.deleteConfirm")}${detail}`,
-    }))) return;
+    setDeleteError("");
+    setCustomerDelete({ id, name: customer?.name || id, consequences, hasBalance });
+  };
 
-    const send = async (confirmBalance: boolean) => {
-      // A delete that hangs is a button that does nothing, so the request gives
-      // up and says so instead of spinning in silence.
-      const res = await fetch(`/api/customers/${id}${confirmBalance ? "?confirmBalance=1" : ""}`, {
+  const handleCustomerDelete = async (reason: string) => {
+    const target = customerDelete;
+    if (!target) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      const res = await fetch(`/api/customers/${target.id}${target.hasBalance ? "?confirmBalance=1" : ""}`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
         signal: AbortSignal.timeout(30_000),
       });
       const body = await res.json().catch(() => null);
-      return { res, body };
-    };
-
-    try {
-      let { res, body } = await send(false);
-      // The server asks a second time when the card still carries money: the
-      // balance goes off the statement with the customer, so the question is
-      // asked with the number in it. Without this the delete could never go
-      // through from the screen — it was refused and the refusal was the only
-      // thing that happened.
-      if (!res.ok && body?.needsConfirmation) {
-        const confirmed = await confirmAction({
-          title: `${t("common.delete")}: ${customer?.name || id}`,
-          message: apiErrorMessage(body, t),
-          confirmLabel: t("common.delete"),
-          dismissOnBackdrop: false,
-        });
-        if (!confirmed) return;
-        ({ res, body } = await send(true));
-      }
       if (!res.ok) {
-        const message = apiErrorMessage(body, t);
-        toastError(message);
-        setListNotice(message);
+        // The refusal belongs where the person is looking.
+        setDeleteError(apiErrorMessage(body, t));
         return;
       }
+      setCustomerDelete(null);
       setListNotice("");
       setSelected(null);
       refresh();
       notifyDataChanged(["customers", "sales"]);
-      // Archived rather than deleted when live records remain: show the server's
-      // reason so nobody believes the history disappeared.
       toastSuccess(
         body?.archived && body?.message
           ? body.message
-          : successMessage({ action: "deleted", entity: "عميل", reference: customer?.name ?? null, locale }),
+          : successMessage({ action: "deleted", entity: "عميل", reference: target.name, locale }),
       );
     } catch (error) {
-      toastError(
+      setDeleteError(
         error instanceof Error && error.name === "TimeoutError"
-          ? t("ui.theServerDidNotAnswerInTime") 
+          ? t("ui.theServerDidNotAnswerInTime")
           : t("common.error"),
       );
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -1734,6 +1733,30 @@ export default function CustomersPage() {
       {statementCustomer && (
         <CustomerStatementModal customerId={statementCustomer.id} customerName={statementCustomer.name} onClose={() => setStatementCustomer(null)} />
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(customerDelete)}
+        title={`${t("common.delete")}: ${customerDelete?.name ?? ""}`}
+        subject={customerDelete?.name}
+        consequences={
+          customerDelete && customerDelete.consequences.length > 0
+            ? [...customerDelete.consequences, t("ui.theCustomerDeleteIsLoggedWithItsReason")]
+            : [t("ui.theCustomerDeleteIsLoggedWithItsReason")]
+        }
+        confirmLabel={t("ui.deletePermanently")}
+        busyLabel={t("common.deleting")}
+        placeholder={t("ui.writeTheReasonForDeletingCustomer")}
+        reasonLabel={t("ui.deleteCustomerReason")}
+        reasonRecordedLine={t("ui.theCustomerDeleteIsLoggedWithItsReason")}
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setCustomerDelete(null);
+          setDeleteError("");
+        }}
+        onConfirm={(reason) => void handleCustomerDelete(reason)}
+      />
 
       <GuardedDeleteDialog
         open={Boolean(deletePaymentTarget)}

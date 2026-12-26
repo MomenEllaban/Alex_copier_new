@@ -4,7 +4,7 @@ import { isValidEmail } from "@/lib/validators";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { nameTooLong } from "@/lib/name-length";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import { archivedBecauseUsedMessage, customerUsage } from "@/lib/record-usage";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
@@ -337,6 +337,22 @@ async function DELETE__raw(
         blocked: machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount + treasuryCount > 0,
       });
     }
+    // Deleting a customer asks why, and the reason is kept with the row as it
+    // was. Every other guarded delete writes one; this one wrote nothing, so a
+    // customer could disappear from the books with no sentence explaining it.
+    const deleteBody = await request.json().catch(() => ({}));
+    const deleteReason = typeof deleteBody?.reason === "string" ? deleteBody.reason.trim() : "";
+    if (deleteReason.length < 3) {
+      return NextResponse.json(
+        {
+          error: "اكتب سبب حذف العميل الأول (٣ حروف على الأقل) — السبب بيتسجل في سجل التغييرات مع بيانات العميل.",
+          code: "REASON_REQUIRED",
+          fieldErrors: { reason: "السبب مطلوب" },
+        },
+        { status: 400 },
+      );
+    }
+
     // A customer with recorded payments is refused, not archived: the payment
     // owns its receipt, and removing the customer first left the receipt pointing
     // at a payment nobody could open while the money stayed in the treasury.
@@ -414,7 +430,20 @@ async function DELETE__raw(
       }
     }
 
+    const customerBefore = await prisma.customer.findUnique({
+      where: { id },
+      include: { locations: true },
+    });
+
     await auditTransaction(async (tx) => {
+      claimAudit("Customer");
+      await recordAudit(tx, {
+        entity: "Customer",
+        entityId: id,
+        action: "DELETE",
+        before: customerBefore,
+        after: { reason: deleteReason },
+      });
       if (allVouchers.length > 0) {
         // Preserve reversed voucher audit trail in treasury while unlinking the deleted test/unused customer.
         await tx.treasuryTransaction.updateMany({

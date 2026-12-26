@@ -58,9 +58,11 @@ describe("a delete that is refused says why, and keeps saying it", () => {
     expect(route).toContain("احذف الدفعة من كشف حساب");
   });
 
-  it("the customers screen keeps the refusal on the page, not only in a toast", () => {
+  it("the customers screen keeps the refusal where the person is looking, not in a toast", () => {
     const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/customers/page.tsx"), "utf8");
-    expect(page).toContain("setListNotice(message)");
-    expect(page).toContain("{listNotice && (");
+    // A refused delete now stays inside the guarded dialog that asked for the
+    // reason, with the server's own Arabic sentence.
+    expect(page).toContain("setDeleteError(");
+    expect(page).toContain("error={deleteError}");
   });
 });

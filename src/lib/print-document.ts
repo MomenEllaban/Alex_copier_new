@@ -26,6 +26,29 @@ export function openPrintTab(title: string): Window | null {
   }
 }
 
+/**
+ * Open the print page in this tab, and let it print itself.
+ *
+ * Every attempt to reach it through a popup — a new window opened after the rows
+ * were fetched, a pre-opened tab, a blob tab — ended the same way in the tester's
+ * browser: a blocked popup, the hidden frame, and the browser's own dialog over
+ * the list. A navigation cannot be blocked. The print page carries the sheet and
+ * prints itself; Back returns to the list exactly as it was.
+ */
+export function printHtmlPage(html: string, title: string): Promise<void> {
+  void title;
+  const key = `print-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  try {
+    window.sessionStorage.setItem(key, html);
+    window.location.assign(`/print/view/${key}`);
+    return Promise.resolve();
+  } catch {
+    // Storage refused: the frame path below still prints the sheet, with the
+    // browser's dialog over the page, which is better than nothing.
+    return printHtmlDocument(html, title, null);
+  }
+}
+
 /** Print an isolated document without needing a user-activated popup. */
 export function printHtmlDocument(html: string, title: string, preOpened?: Window | null): Promise<void> {
   // A real tab with the document in it, opened synchronously on the click: the
@@ -118,6 +141,24 @@ export function printHtmlDocument(html: string, title: string, preOpened?: Windo
     } catch {
       // Fall through to the frame: a print that fails loudly beats none.
     }
+  }
+  // Nothing opened and nothing could be written: the browser's own dialog over
+  // the app is what everyone kept reporting as «chrome://print». The print page
+  // is navigated to in this tab instead — it loads and prints itself, and there
+  // is no popup left for a blocker to swallow. Back returns to the list.
+  try {
+    if (typeof window !== "undefined") {
+      const key = `print-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      try {
+        window.sessionStorage.setItem(key, html);
+        window.location.assign(`/print/view/${key}`);
+        return Promise.resolve();
+      } catch {
+        /* storage refused: fall through to the frame as the last resort */
+      }
+    }
+  } catch {
+    /* fall through */
   }
   return new Promise((resolve, reject) => {
     const frame = document.createElement("iframe");

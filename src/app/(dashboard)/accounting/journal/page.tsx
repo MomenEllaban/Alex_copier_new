@@ -231,6 +231,22 @@ export default function JournalPage() {
       if (tab === "ledger") setLedger(null);
       return;
     }
+    // A range typed the wrong way round is refused here, before anything is
+    // fetched: the rows, the count and the page count are cleared with it, so the
+    // sentence and the table can never disagree. The server refuses it too; this
+    // is the screen holding its own end of the same rule.
+    if (from && to && from > to) {
+      setLoading(false);
+      setError(t("common.reversedDateRange"));
+      setEntries([]);
+      setTotal(0);
+      setPages(1);
+      setJournalTotals({ debit: 0, credit: 0 });
+      setGroups([]);
+      setRows([]);
+      setLedger(null);
+      return;
+    }
     setLoading(true);
     setError("");
     try {

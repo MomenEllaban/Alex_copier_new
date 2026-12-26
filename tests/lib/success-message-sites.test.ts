@@ -65,7 +65,9 @@ describe("ت14 — a success message names the document", () => {
   });
 
   it("names the customer it deleted", () => {
-    expect(CUSTOMERS).toContain("reference: customer?.name");
+    // The delete now runs from the guarded dialog, so the name comes from the
+    // dialog's own target rather than the row that opened it.
+    expect(CUSTOMERS).toContain("reference: target.name");
   });
 
   it("names the supplier it deleted", () => {
