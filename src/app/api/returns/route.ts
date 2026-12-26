@@ -25,12 +25,87 @@ async function GET__raw(request?: Request) {
     const companyFilter = scope ?? (requestedCompany || null);
     const customerFilter = (params.get("customer") ?? "").trim();
     const supplierFilter = (params.get("supplier") ?? "").trim();
+    // The status, the type and the search ran in the browser over every return
+    // the server sent, and paging was a slice of that array (audit 2.4). They
+    // reach the database now, and «الكل» adds no clause.
+    const statusFilter = (params.get("status") ?? "").trim();
+    const typeFilter = (params.get("type") ?? "").trim();
+    const search = (params.get("q") ?? "").trim();
+    const filterClauses: Record<string, unknown>[] = [];
+    if (statusFilter) filterClauses.push({ status: statusFilter });
+    if (typeFilter) filterClauses.push({ type: typeFilter });
+    if (search) {
+      filterClauses.push({
+        OR: [
+          { returnNumber: { contains: search, mode: "insensitive" } },
+          { reason: { contains: search, mode: "insensitive" } },
+          { customer: { name: { contains: search, mode: "insensitive" } } },
+          { supplier: { name: { contains: search, mode: "insensitive" } } },
+          { product: { name: { contains: search, mode: "insensitive" } } },
+        ],
+      });
+    }
+    const where = {
+      ...(companyFilter ? { companyId: companyFilter } : {}),
+      ...(customerFilter ? { customerId: customerFilter } : {}),
+      ...(supplierFilter ? { supplierId: supplierFilter } : {}),
+      ...(filterClauses.length ? { AND: filterClauses } : {}),
+    };
+    const rawPage = Number(params.get("page"));
+    const rawSize = Number(params.get("pageSize"));
+    if (Number.isFinite(rawPage) && rawPage > 0 && Number.isFinite(rawSize) && rawSize > 0) {
+      const page = Math.floor(rawPage);
+      const pageSize = Math.min(Math.floor(rawSize), 200);
+      const [items, total, byStatus, approvedValue, rejectedValue, reversedValue, saleApproved, purchaseApproved] =
+        await Promise.all([
+          prisma.returnTransaction.findMany({
+            where,
+            include: {
+              company: true,
+              customer: true,
+              supplier: true,
+              product: true,
+              warehouse: true,
+              salesOrder: { select: { id: true, invoiceNumber: true, total: true, paidAmount: true, creditUsed: true } },
+              salesOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
+              purchaseOrder: { select: { id: true, orderNumber: true, total: true, paidAmount: true } },
+              purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
+            },
+            orderBy: { createdAt: "desc" },
+            skip: (page - 1) * pageSize,
+            take: pageSize,
+          }),
+          prisma.returnTransaction.count({ where }),
+          // The cards count the filtered set, so they add up to the rows under
+          // them: each status is counted and summed over the same where.
+          prisma.returnTransaction.groupBy({ by: ["status"], where, _count: { _all: true }, _sum: { total: true } }),
+          prisma.returnTransaction.aggregate({ where: { AND: [where, { status: "APPROVED" }] }, _sum: { total: true } }),
+          prisma.returnTransaction.aggregate({ where: { AND: [where, { status: "REJECTED" }] }, _sum: { total: true } }),
+          prisma.returnTransaction.aggregate({ where: { AND: [where, { status: "REVERSED" }] }, _sum: { total: true } }),
+          prisma.returnTransaction.count({ where: { AND: [where, { status: "APPROVED", type: "SALE_RETURN" }] } }),
+          prisma.returnTransaction.count({ where: { AND: [where, { status: "APPROVED", type: "PURCHASE_RETURN" }] } }),
+        ]);
+      const countOf = (status: string) => byStatus.find((row) => row.status === status)?._count._all ?? 0;
+      return NextResponse.json({
+        items,
+        total,
+        page,
+        pageSize,
+        stats: {
+          approvedCount: countOf("APPROVED"),
+          rejectedCount: countOf("REJECTED"),
+          reversedCount: countOf("REVERSED"),
+          saleReturns: saleApproved,
+          purchaseReturns: purchaseApproved,
+          totalValue: Number(approvedValue._sum.total ?? 0),
+          rejectedValue: Number(rejectedValue._sum.total ?? 0),
+          reversedValue: Number(reversedValue._sum.total ?? 0),
+        },
+      });
+    }
+
     const returns = await prisma.returnTransaction.findMany({
-      where: {
-        ...(companyFilter ? { companyId: companyFilter } : {}),
-        ...(customerFilter ? { customerId: customerFilter } : {}),
-        ...(supplierFilter ? { supplierId: supplierFilter } : {}),
-      },
+      where,
       include: {
         company: true,
         customer: true,
