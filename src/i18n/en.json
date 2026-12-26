@@ -1045,7 +1045,13 @@
     "reverseReason": "Reason for the reversal",
     "reverseReasonPlaceholder": "e.g. recorded twice by mistake",
     "reverseHint": "The original movement stays in the book exactly as it is; a movement of the same amount in the opposite direction is recorded beside it — nothing is erased.",
-    "reversed": "Reversal recorded"
+    "reversed": "Reversal recorded",
+    "reopenThisDay": "Reopen the day",
+    "reopenedToast": "The day is open again — you can reverse the wrong movement now.",
+    "reopenConsequenceOne": "The day goes back to open, and you can reverse the wrong movement with its own reversal entry carrying the reason.",
+    "reopenConsequenceTwo": "The close stays in the change log, and who reopened the day and why is recorded with it.",
+    "reopenReasonPlaceholder": "Example: a movement was booked by mistake and has to be reversed",
+    "reopenFailed": "Could not reopen the day. It is still closed — try again."
   },
   "workshop": {
     "title": "Workshop",

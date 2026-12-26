@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { workshopClassificationLabel } from "@/lib/workshop-daily-classification";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import { ArrowDownCircle, ArrowUpCircle, Eye, Lock, Pencil, Plus, Tags, Trash2, Wallet, X } from "lucide-react";
@@ -132,6 +133,9 @@ export default function WorkshopDailyPage() {
   const canEdit = canAct("workshopDaily", "edit");
   const canDelete = canAct("workshopDaily", "delete");
   const canClose = canAct("workshopDaily", "close");
+  // A closed day used to be a dead end: no reversal, no way back (T4). The
+  // accountant or a manager can reopen it with a written reason.
+  const canReopen = canAct("workshopDaily", "close");
   const canManageCategories = canAdd || canEdit || canDelete;
 
   const role = (session?.user as { role?: string } | undefined)?.role ?? "";
@@ -141,6 +145,8 @@ export default function WorkshopDailyPage() {
   const todayKey = toDateKey(new Date());
 
   const [data, setData] = useState<DailyData | null>(null);
+  const [reopenTarget, setReopenTarget] = useState<{ id: string; label: string } | null>(null);
+  const [reopenBusy, setReopenBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearchInput] = useState("");
   const [directionFilter, setDirectionFilter] = useState("");
@@ -502,6 +508,32 @@ export default function WorkshopDailyPage() {
    * so the form shows the numbers of the day being closed, not the numbers of
    * the day the page happens to be working on.
    */
+  const handleReopenDay = async (reason: string) => {
+    const target = reopenTarget;
+    if (!target) return;
+    setReopenBusy(true);
+    try {
+      const res = await fetch(`/api/workshop-daily/books/${target.id}/reopen`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(apiErrorMessage(payload, t));
+        return;
+      }
+      toastSuccess(t("workshopDaily.reopenedToast"));
+      setReopenTarget(null);
+      reloadDay();
+      await fetchDaily();
+    } catch {
+      toastError(t("workshopDaily.reopenFailed"));
+    } finally {
+      setReopenBusy(false);
+    }
+  };
+
   const openCloseForm = (bookId = "", bookTotals: Totals | null = null) => {
     setCloseBookId(bookId);
     setCloseTotalsOverride(bookTotals);
@@ -1186,6 +1218,14 @@ export default function WorkshopDailyPage() {
               <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${dayDetail.status === "OPEN" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"}`}>
                 {dayDetail.status === "OPEN" ? t("workshopDaily.openBadge") : t("workshopDaily.closedBadge")}
               </span>
+              {dayDetail.status !== "OPEN" && canReopen && (
+                <button
+                  onClick={() => setReopenTarget({ id: dayDetail.id, label: fmtDayLabel(dayDetail.bookDate) })}
+                  className="ms-auto inline-flex items-center gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
+                >
+                  <Lock size={14} className="shrink-0" />{t("workshopDaily.reopenThisDay")}
+                </button>
+              )}
               {dayDetail.status === "OPEN" && canClose && (
                 <button
                   onClick={() => openCloseForm(dayDetail.id, dayDetail.totals)}
@@ -1396,6 +1436,21 @@ export default function WorkshopDailyPage() {
           </div>
         </form>
       </FormModal>
+      <GuardedDeleteDialog
+        open={Boolean(reopenTarget)}
+        title={t("workshopDaily.reopenThisDay")}
+        subject={reopenTarget?.label}
+        consequences={[
+          t("workshopDaily.reopenConsequenceOne"),
+          t("workshopDaily.reopenConsequenceTwo"),
+        ]}
+        confirmLabel={t("workshopDaily.reopenThisDay")}
+        busyLabel={t("common.saving")}
+        placeholder={t("workshopDaily.reopenReasonPlaceholder")}
+        busy={reopenBusy}
+        onCancel={() => setReopenTarget(null)}
+        onConfirm={(reason) => void handleReopenDay(reason)}
+      />
     </div>
   );
 }
