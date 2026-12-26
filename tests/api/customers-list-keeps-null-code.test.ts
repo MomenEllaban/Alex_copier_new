@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { isLocalDatabaseUrl } from "../../prisma/destructive-guard";
 
 /**
  * عميل بكود فاضي لازم يظهر في الليستة.
@@ -42,7 +43,12 @@ const actor = {
 const name = `عميل بلا كود ${Date.now()}`;
 let createdId = "";
 
-describe("the customer list keeps a customer whose code is null", () => {
+// This is the only test in the repo that writes to a database, so it runs only
+// against a local one: `npm test` loads no .env, and an exported DATABASE_URL
+// could be anything — including a real one. Everywhere else it skips.
+const databaseIsLocal = isLocalDatabaseUrl(process.env.DATABASE_URL);
+
+describe.skipIf(!databaseIsLocal)("the customer list keeps a customer whose code is null", () => {
   beforeAll(async () => {
     mocks.requirePageAccess.mockResolvedValue(actor);
     mocks.requireAction.mockResolvedValue(actor);
@@ -54,8 +60,13 @@ describe("the customer list keeps a customer whose code is null", () => {
   });
 
   afterAll(async () => {
-    // The row this test made, on the test database. Nothing of his is touched.
-    if (createdId) await prisma.customer.delete({ where: { id: createdId } });
+    // The row this test made. In a finally so a crashed test cannot leave a
+    // customer behind in whatever database it ran against.
+    try {
+      if (createdId) await prisma.customer.delete({ where: { id: createdId } });
+    } finally {
+      createdId = "";
+    }
   });
 
   it("appears in the paged list", async () => {
@@ -74,8 +85,12 @@ describe("the customer list keeps a customer whose code is null", () => {
   });
 
   it("is found by the plain list the balances screen uses", async () => {
-    const res = await GET(new Request(`http://localhost/api/customers?fields=id,name&q=${encodeURIComponent(name)}`));
+    // Not `fields=id,name` — that is the light picker, a different shape. The
+    // balances screen calls the plain list with the money it needs.
+    const res = await GET(new Request(`http://localhost/api/customers?include=payments,companyBalances&q=${encodeURIComponent(name)}`));
+    expect(res.status).toBe(200);
     const body = (await res.json()) as { id: string }[];
+    expect(Array.isArray(body)).toBe(true);
     expect(body.map((row) => row.id)).toContain(createdId);
   });
 

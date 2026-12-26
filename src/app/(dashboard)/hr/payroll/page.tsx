@@ -2955,6 +2955,38 @@ export default function ComprehensivePayrollPage() {
                 </h3>
                 {/* The rates here reach nobody on their own: each employee has to
                     be marked as covered on his own form. */}
+                {/* The company switch the rates never had. Off means nothing is
+                    deducted from anyone; on means each employee still has to be
+                    marked on his own form. Both rules were true in the code and
+                    only one of them was visible on a screen. */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label htmlFor="insuranceEnabled" className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm">
+                    <input
+                      id="insuranceEnabled"
+                      type="checkbox"
+                      checked={Boolean(settings.insuranceEnabled)}
+                      onChange={(e) => setSettings({ ...settings, insuranceEnabled: e.target.checked })}
+                      className="mt-0.5 h-4 w-4"
+                    />
+                    <span>
+                      <span className="block font-semibold text-gray-800">{t("ui.applySocialInsurance")}</span>
+                      <span className="block text-xs text-gray-500">{t("ui.switchOffMeansNoDeduction")}</span>
+                    </span>
+                  </label>
+                  <label htmlFor="taxEnabled" className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm">
+                    <input
+                      id="taxEnabled"
+                      type="checkbox"
+                      checked={Boolean(settings.taxEnabled)}
+                      onChange={(e) => setSettings({ ...settings, taxEnabled: e.target.checked })}
+                      className="mt-0.5 h-4 w-4"
+                    />
+                    <span>
+                      <span className="block font-semibold text-gray-800">{t("ui.applyIncomeTax")}</span>
+                      <span className="block text-xs text-gray-500">{t("ui.switchOffMeansNoDeduction")}</span>
+                    </span>
+                  </label>
+                </div>
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
                   {t("ui.insuranceReachesMarkedEmployeesOnly")}
                 </p>
@@ -4259,7 +4291,9 @@ export default function ComprehensivePayrollPage() {
                 <button
                   type="button"
                   onClick={() => void handleCancelRun(true)}
-                  disabled={cancelBusy}
+                  // Same rule as the cancel button: the reason is required, so
+                  // this action stays locked until it is written.
+                  disabled={cancelBusy || cancelReason.trim().length < 3}
                   className="mt-2 rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
                 >
                   اعكس صرف الكشف وكمّل الإلغاء

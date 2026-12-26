@@ -33,6 +33,12 @@ describe("a dialog that asks for a reason locks its button", () => {
     expect(payroll).toContain('t("ui.theButtonStaysLockedUntilReason", { p1: t("ui.reasonForCancelling") })');
   });
 
+  it("the cancel dialog's second action is locked by the same rule", () => {
+    expect(payroll).toContain("disabled={cancelBusy || cancelReason.trim().length < 3}");
+    const reverse = payroll.slice(payroll.indexOf("handleCancelRun(true)"));
+    expect(reverse.slice(0, 400)).toContain("cancelReason.trim().length < 3");
+  });
+
   it("the payroll sheet delete goes through the shared dialog, so it is covered", () => {
     // «حذف الكشف» renders GuardedDeleteDialog with no minReasonLength override,
     // so it inherits the default rule rather than a weaker one of its own.

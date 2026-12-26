@@ -119,7 +119,10 @@ export async function getCompanyHrSettings(companyId: string): Promise<HrPolicyC
         maxAdvancePercentOfSalary: 50.0,
         maxActiveLoansPerEmployee: 1,
         maxLoanSalaryMultiple: 3.0,
-        insuranceEnabled: true,
+        // Off by default, deliberately. Turning insurance on charges every
+        // marked employee's salary, so it is the owner's decision, not a default:
+        // a company created tonight must not start deducting on its first sheet.
+        insuranceEnabled: false,
         insuranceEmployeeRate: 11.0,
         insuranceCompanyRate: 18.75,
         insuranceMinSalary: 2000.0,

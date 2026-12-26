@@ -6,9 +6,9 @@ import { buildCustomerCompanyBalances, type CompanyBalance } from "@/lib/custome
  *
  * The audit found four figures claiming to be the same balance: the stored
  * `Customer.remainingDebt` column, `CustomerLedger.balance`, the movements, and
- * account 1100 (audit item 1.6). On production they agree today — the seven real
- * customers' cards add up to 44,450, exactly the debit on 1100 — but nothing kept
- * them agreeing.
+ * account 1100 (audit item 1.6). They agreed when read on 26/12 — the cards added
+ * up to 44,450, the debit on 1100 — but nothing kept them agreeing, and that
+ * figure is that night's reading, not a live claim.
  *
  * What this reader does, exactly: it reads `Customer.remainingDebt` (the stored
  * column, which is what the receipt journal splits to 1100 and 2102) and adds

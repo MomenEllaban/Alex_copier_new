@@ -6,8 +6,9 @@ import { deriveCustomerBalance } from "@/lib/customer-balance";
  *
  * Four numbers claimed to be the same balance: the stored
  * `Customer.remainingDebt`, `CustomerLedger.balance`, the movements, and account
- * 1100. On production they agree today — the seven real customers' cards add up
- * to 44,450, exactly the debit on 1100 — but nothing kept them agreeing.
+ * 1100. They agreed when read on 26/12 — the customers carrying a balance added
+ * up to 44,450, the debit on 1100 — but nothing kept them agreeing, and the
+ * figures below are that reading, not a live claim.
  *
  * The arithmetic here is `buildCustomerStatement`'s opening rule, copied: a
  * customer with no movements at all carries the card as his opening balance, so
@@ -17,9 +18,10 @@ import { deriveCustomerBalance } from "@/lib/customer-balance";
  */
 describe("the balance arithmetic matches the statement", () => {
   /**
-   * The seven real customers, read from the production branch on 26/12: their
-   * cards, and the closing balance of each one's statement. They are equal, and
-   * none of the seven has a single movement, so the statement is their opening
+   * The customers carrying a balance, read from the production branch on the
+   * night of 26/12 (the database has moved since — this is a fixed sample, not a
+   * live claim). Their cards and their statements' closing balances were equal,
+   * and none of them had a single movement, so the statement was the opening
    * card alone.
    */
   const production = [
@@ -41,7 +43,7 @@ describe("the balance arithmetic matches the statement", () => {
     }
   });
 
-  it("still totals 44,450, the debit the data agent read on account 1100", () => {
+  it("totals 44,450, the debit read on account 1100 that night", () => {
     const total = production.reduce((sum, customer) => sum + deriveCustomerBalance(customer.card, 0, 0).statementClosing, 0);
     expect(total).toBe(44450);
   });
