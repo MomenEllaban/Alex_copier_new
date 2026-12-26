@@ -120,6 +120,8 @@ interface PayrollRun {
   disbursedAt?: string | null;
   /** The accrual entry this run posted. A run that has one is posted. */
   journalEntryId?: string | null;
+  /** The number the accountant sees on the journal screen (JE-…). */
+  journalEntryNumber?: string | null;
   /** What actually left the treasury for this sheet, read from the vouchers. */
   paidFromTreasury?: number;
   payoutVouchers?: { id: string; voucherNumber: string | null; amount: number; date: string }[];
@@ -983,7 +985,13 @@ export default function ComprehensivePayrollPage() {
 
   // Cancelling a run reverses everything it posted. The dialog lists what will
   // be undone before anything happens, and the reason is kept with the run.
-  const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<{
+    id: string;
+    label: string;
+    entryNumber?: string | null;
+    paidFromTreasury?: number;
+    payoutNumbers?: string[];
+  } | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
   // The refusal has to be readable inside the dialog. It used to go to a toast
@@ -1956,7 +1964,13 @@ export default function ComprehensivePayrollPage() {
                               <button
                                 onClick={() => {
                                   const period = r.Period ? t("ui.monthP1P2", { p1: r.Period.month, p2: r.Period.year }) : "";
-                                  setCancelTarget({ id: r.id, label: t("ui.runP1", { p1: period }).trim() });
+                                  setCancelTarget({
+                                    id: r.id,
+                                    label: t("ui.runP1", { p1: period }).trim(),
+                                    entryNumber: r.journalEntryNumber ?? null,
+                                    paidFromTreasury: r.paidFromTreasury ?? 0,
+                                    payoutNumbers: (r.payoutVouchers ?? []).map((v) => v.voucherNumber).filter((n): n is string => Boolean(n)),
+                                  });
                                   setCancelReason("");
                                   setCancelError("");
                                   setCancelErrorCode("");
@@ -4171,6 +4185,19 @@ export default function ComprehensivePayrollPage() {
               <li>{t("ui.theAdvancesDeductedInThe")}</li>
               <li>{t("ui.advanceInstalmentsMarkedPaidGo")}</li>
               <li>{t("ui.theRunItselfStaysIn")}</li>
+              <li>
+                {cancelTarget?.entryNumber
+                  ? t("ui.cancelReversesThisEntry", { p1: cancelTarget.entryNumber })
+                  : t("ui.cancelNoEntryToReverse")}
+              </li>
+              <li>
+                {(cancelTarget?.paidFromTreasury ?? 0) > 0
+                  ? t("ui.cancelReturnsTheMoney", {
+                      p1: formatNumberAr(cancelTarget?.paidFromTreasury ?? 0),
+                      p2: (cancelTarget?.payoutNumbers ?? []).join("، "),
+                    })
+                  : t("ui.cancelNoMoneyMoved")}
+              </li>
             </ul>
           </div>
           <div>

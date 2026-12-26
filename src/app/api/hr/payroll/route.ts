@@ -123,11 +123,21 @@ async function GET__raw(request: Request) {
       list.push(payout);
       payoutByRun.set(payout.payrollRunId, list);
     }
+    // The reversal dialog names the entry it is about to reverse, so the
+    // accountant can match it on the journal screen instead of trusting a
+    // sentence that only describes the approval (T10).
+    const entryIds = runs.map((run) => run.journalEntryId).filter((id): id is string => Boolean(id));
+    const entries = entryIds.length
+      ? await prisma.journalEntry.findMany({ where: { id: { in: entryIds } }, select: { id: true, entryNumber: true } })
+      : [];
+    const entryNumberById = new Map(entries.map((entry) => [entry.id, entry.entryNumber]));
+
     const withPayouts = runs.map((run) => {
       const list = payoutByRun.get(run.id) ?? [];
       const paid = Math.round(list.reduce((sum, voucher) => sum + Number(voucher.amount ?? 0), 0) * 100) / 100;
       return {
         ...run,
+        journalEntryNumber: run.journalEntryId ? entryNumberById.get(run.journalEntryId) ?? null : null,
         // What really left the box for this sheet, and the first voucher that
         // did it: the screen shows the number, the date and the amount.
         paidFromTreasury: paid,

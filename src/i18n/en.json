@@ -4590,7 +4590,11 @@
     "toWarehouse": "To warehouse",
     "theMainWarehouse": "Main warehouse",
     "main": "main",
-    "workDayExplainer": "The working day runs from {p1} to {p2}. Lateness is counted in minutes from the start of the day after the grace minutes, and shows on the attendance screen for information only. Nothing is deducted from a payroll sheet automatically — any deduction is a penalty you record."
+    "workDayExplainer": "The working day runs from {p1} to {p2}. Lateness is counted in minutes from the start of the day after the grace minutes, and shows on the attendance screen for information only. Nothing is deducted from a payroll sheet automatically — any deduction is a penalty you record.",
+    "cancelReversesThisEntry": "The accrual entry being reversed is {p1}: the reversal is dated today and puts the accounts back where they were before the close.",
+    "cancelNoEntryToReverse": "This sheet was never posted, so there is no accrual entry to reverse — cancelling only returns it to draft.",
+    "cancelReturnsTheMoney": "Treasury: the {p1} that left in payout voucher {p2} comes back to the box through a reversal voucher, so the box returns to its balance before the payout.",
+    "cancelNoMoneyMoved": "Treasury: no money left the box for this sheet, so no treasury movement is created — cancelling only stops the entry."
   },
   "guides": {
     "contentsNav": "Guides contents",
