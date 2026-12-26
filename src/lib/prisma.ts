@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { currentAuditActor, currentAuditTx, isExplicitlyAudited } from "@/lib/audit-context";
 import { shortCacheClear } from "@/lib/short-cache";
+import { shouldAuditModel } from "@/lib/audit-skip";
 import { captureDbFailure } from "@/lib/error-capture";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
@@ -43,8 +44,6 @@ function changedFields(before: unknown, after: unknown): string[] | null {
 }
 
 /** Models that are never logged: the log itself, and pure counters. */
-const AUDIT_SKIP = new Set(["AuditLog"]);
-
 /** The parts of the open transaction the audit hook needs. */
 type AuditTxClient = {
   auditLog?: { create: (a: unknown) => Promise<unknown> };
@@ -119,7 +118,7 @@ async function runOperation(
   const model = rawModel ?? "";
         const isWrite = ["create", "createMany", "update", "updateMany", "delete", "deleteMany", "upsert"].includes(operation);
         const actor = currentAuditActor();
-        if (!isWrite || AUDIT_SKIP.has(model)) return query(args);
+        if (!isWrite || !shouldAuditModel(model)) return query(args);
         // A money route already logs this entity inside its own transaction.
         if (isExplicitlyAudited(model)) return query(args);
         // Inside an interactive transaction the row is written through that same

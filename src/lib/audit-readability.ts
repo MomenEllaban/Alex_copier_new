@@ -811,10 +811,23 @@ export function fieldLabel(field: string, locale = "ar"): string {
   if (hit) return hit[locale === "ar" ? "ar" : "en"];
   // An unmapped name is read word by word. A word nobody knows contributes
   // nothing: the label is Arabic or it is empty, never raw code.
-  const named = splitFieldName(field)
+  const words = splitFieldName(field);
+  const named = words
     .map((word) => WORD_LABELS[word.toLowerCase()] ?? WORD_LABELS[word.toLowerCase().replace(/s$/, "")])
     .filter((entry): entry is { ar: string; en: string } => Boolean(entry))
     .map((entry) => (locale === "ar" ? entry.ar : entry.en));
+  // Arabic puts the qualifier first: «وقت الإنشاء», not «الإنشاء الوقت». The
+  // English name runs noun-then-qualifier (createdAt, periodId, assignedDate),
+  // so the last word moves to the front. This is why the log read
+  // «التعيين التاريخ» and «الفترة المعرّف» — the words were in English order.
+  const QUALIFIERS = new Set(["at", "id", "date", "by", "number"]);
+  const last = words[words.length - 1]?.toLowerCase() ?? "";
+  if (locale === "ar" && named.length >= 2 && QUALIFIERS.has(last)) {
+    // «وقت الإنشاء», not «الوقت الإنشاء»: the qualifier takes the construct
+    // position and drops its article, the way the words actually run.
+    const qualifier = named[named.length - 1].replace(/^ال/, "");
+    return [qualifier, ...named.slice(0, -1)].join(" ");
+  }
   return named.join(" ");
 }
 
@@ -883,6 +896,25 @@ export function describeAuditRow(
     // share a label. The reader needs the sentence once, so the first (the id,
     // which formats to the name when it can) wins.
     .filter((change, index, all) => all.findIndex((other) => other.label === change.label) === index);
+}
+
+/**
+ * Which side of a change the row shows.
+ *
+ * A delete carries what the row said in `before` and, when the caller recorded
+ * one, the reason in `after`. The screen printed only `before` for a delete, so
+ * the reason the delete dialog promised to keep — «الكشف كامل بيتسجل في سجل
+ * التغييرات مع السبب» — was on the row and never on the screen. The side with
+ * something in it is the one to show.
+ */
+export function changeSides(
+  change: { from: string; to: string },
+  action: string,
+): { mode: "from" | "to" | "both"; from: string; to: string } {
+  const has = (value: string) => value.trim() !== "" && value.trim() !== "—";
+  if (action === "CREATE") return { mode: "to", from: change.from, to: change.to };
+  if (action === "DELETE") return { mode: has(change.from) ? "from" : "to", from: change.from, to: change.to };
+  return { mode: "both", from: change.from, to: change.to };
 }
 
 /**

@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import SortableTh from "@/components/SortableTh";
 import Link from "next/link";
 import { History, Search } from "lucide-react";
-import { actionLabel, entityLabel, roleLabel, screenLabel } from "@/lib/audit-readability";
+import { actionLabel, entityLabel, roleLabel, screenLabel, changeSides } from "@/lib/audit-readability";
 import Pagination from "@/components/Pagination";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
@@ -385,13 +385,18 @@ export default function AuditLogPage() {
                                 {` — ${when(row.createdAt)}`}
                               </div>
                               {Array.isArray(row.changes) && row.changes.length ? (
-                                row.changes.map((change) => (
+                                row.changes.map((change) => {
+                                  // A delete keeps its reason in `after`; showing
+                                  // only `before` is why the reason the dialog
+                                  // promised never appeared on the row.
+                                  const sides = changeSides(change, row.action);
+                                  return (
                                   <div key={change.field} className="text-xs leading-6 text-slate-700">
                                     <span className="font-semibold">{change.label}</span>
                                     {": "}
-                                    {row.action === "CREATE" ? (
+                                    {sides.mode === "to" ? (
                                       <span>{change.to}</span>
-                                    ) : row.action === "DELETE" ? (
+                                    ) : sides.mode === "from" ? (
                                       <span>{change.from}</span>
                                     ) : (
                                       <span>
@@ -400,7 +405,8 @@ export default function AuditLogPage() {
                                       </span>
                                     )}
                                   </div>
-                                ))
+                                  );
+                                })
                               ) : (
                                 <div className="text-xs text-slate-500">{t("auditLog.empty")}</div>
                               )}
