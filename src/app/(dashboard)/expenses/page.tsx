@@ -98,6 +98,12 @@ export default function FinancePage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
+  /**
+   * What the server says about the whole filtered set. The list, the count, the
+   * three cards and the export all read this, so none of them can describe a
+   * different set from the rows on screen.
+   */
+  const [meta, setMeta] = useState({ total: 0, sum: 0, todaySum: 0, monthSum: 0 });
   const rowIdRef = useRef(0);
   /** The id this save attempt sends, reused until the expenses are saved. */
   const saveRequestId = useRef<string>("");
@@ -133,10 +139,33 @@ export default function FinancePage() {
     return query ? `?${query}` : "";
   };
 
+  /**
+   * The list's query: the period, the company, the category, the search and the
+   * page. All of it reaches the database, so the rows, the count, the sums and
+   * the export describe the same set — they used to be four different answers
+   * over whatever page happened to be loaded (audit 2.2). «الكل» is an empty
+   * filter, which adds no clause.
+   */
+  const listQuery = useCallback(
+    (targetPage: number, size = PAGE_SIZE) => {
+      const params = new URLSearchParams(expensePeriodQuery(dateFrom, dateTo).replace(/^\?/, ""));
+      if (companyFilter) params.set("filterCompanyId", companyFilter);
+      if (categoryFilter) params.set("categoryId", categoryFilter);
+      if (search.trim()) params.set("q", search.trim());
+      params.set("page", String(targetPage));
+      params.set("pageSize", String(size));
+      return `/api/expenses?${params.toString()}`;
+    },
+    [dateFrom, dateTo, companyFilter, categoryFilter, search],
+  );
+
   const fetchData = useCallback(async () => {
     try {
       const [expenseResult, companyResult, categoryResult] = await Promise.all([
-        apiFetch<Expense[]>(`/api/expenses${expensePeriodQuery(dateFrom, dateTo)}`, { action: "load expenses", cache: "no-store" }),
+        apiFetch<{ items: Expense[]; total: number; sum: number; todaySum: number; monthSum: number }>(listQuery(page), {
+          action: "load expenses",
+          cache: "no-store",
+        }),
         apiFetch<Company[]>("/api/companies", { action: "load companies", cache: "no-store" }),
         apiFetch<Category[]>("/api/expense-categories", { action: "load expense categories", cache: "no-store" }),
       ]);
@@ -148,7 +177,14 @@ export default function FinancePage() {
         signOut({ callbackUrl: "/login" });
         return;
       }
-      setExpenses(Array.isArray(expenseResult.data) ? expenseResult.data : []);
+      const pageOfExpenses = expenseResult.data;
+      setExpenses(Array.isArray(pageOfExpenses?.items) ? pageOfExpenses.items : []);
+      setMeta({
+        total: pageOfExpenses?.total ?? 0,
+        sum: pageOfExpenses?.sum ?? 0,
+        todaySum: pageOfExpenses?.todaySum ?? 0,
+        monthSum: pageOfExpenses?.monthSum ?? 0,
+      });
       setCompanies(Array.isArray(companyResult.data) ? companyResult.data : []);
       setCategories(Array.isArray(categoryResult.data) ? categoryResult.data : []);
       const [trRes, invRes] = await Promise.all([
@@ -160,9 +196,30 @@ export default function FinancePage() {
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, dateTo]);
+  }, [listQuery, page]);
 
-  const { refresh, refreshing } = useAutoRefresh(fetchData, ["expenses", "companies"], { immediate: true });
+  // The mount fetch is the effect below, not the hook: the hook does not re-run
+  // when the callback changes, and the list now depends on the filters and the
+  // page, so a filter change has to fetch again.
+  const { refresh, refreshing } = useAutoRefresh(fetchData, ["expenses", "companies"], { immediate: false });
+
+  const queryKey = listQuery(page);
+  const lastQuery = useRef("");
+  useEffect(() => {
+    if (lastQuery.current === queryKey) return;
+    lastQuery.current = queryKey;
+    void fetchData();
+  }, [queryKey, fetchData]);
+
+  // A new filter starts from the first page: page 4 of the old filter is not a
+  // page of the new one.
+  const filtersKey = `${dateFrom}|${dateTo}|${companyFilter}|${categoryFilter}|${search}`;
+  const lastFilters = useRef(filtersKey);
+  useEffect(() => {
+    if (lastFilters.current === filtersKey) return;
+    lastFilters.current = filtersKey;
+    setPage(1);
+  }, [filtersKey]);
 
   useAutoAddForm(() => {
     setCompanyId("");
@@ -176,47 +233,17 @@ export default function FinancePage() {
     setShowForm(true);
   });
 
-  const filtered = expenses.filter((expense) => {
-    const matchesCompany = !companyFilter || expense.companyId === companyFilter;
-    let matchesCategory = true;
-    if (categoryFilter) {
-      const filterCatObj = categories.find((c) => c.id === categoryFilter);
-      const filterCatName = filterCatObj?.name || categoryFilter;
-      const expCatName = expense.expenseCategory?.name || expense.category;
-      const expCatId = expense.expenseCategory?.id || expense.categoryId;
-      matchesCategory = expCatId === categoryFilter || expCatName === filterCatName;
-    }
-    return (
-      matchesCompany &&
-      matchesCategory &&
-      inDateRange(expense.date || expense.createdAt, dateFrom, dateTo) &&
-      (matchesQuery(expense.category, search) ||
-        matchesQuery(expense.description, search) ||
-        matchesQuery(expense.company?.name, search))
-    );
-  });
-
-  const hasActiveFilters = companyFilter !== "" || categoryFilter !== "" || dateFrom !== "" || dateTo !== "" || search !== "";
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  // The rows on screen are the page the server returned: filtering, counting and
+  // paging all happen in the query now, so there is nothing to re-filter here.
+  const filtered = expenses;
+  const totalPages = Math.max(1, Math.ceil(meta.total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = expenses;
 
   const today = formatEgyptDateISO(new Date());
-  const currentMonth = today.slice(0, 7);
-  const total = filtered.reduce((sum, e) => sum + (e.amount || 0), 0);
-  // The date is stored as an instant, and an expense recorded today is Cairo
-  // midnight — which in UTC is still yesterday. Comparing the raw ISO string
-  // dropped it out of "today" and out of its own month. The calendar day is
-  // read in Cairo, which is the day the accountant means.
-  const expenseDay = (e: { date?: string | null; createdAt: string }) =>
-    formatEgyptDateISO(new Date(e.date || e.createdAt));
-  const todayTotal = filtered
-    .filter((e) => expenseDay(e) === today)
-    .reduce((sum, e) => sum + (e.amount || 0), 0);
-  const monthTotal = filtered
-    .filter((e) => expenseDay(e).slice(0, 7) === currentMonth)
-    .reduce((sum, e) => sum + (e.amount || 0), 0);
-  const stats = { count: filtered.length, total, today: todayTotal, month: monthTotal };
+  const stats = { count: meta.total, total: meta.sum, today: meta.todaySum, month: meta.monthSum };
+  const hasActiveFilters =
+    companyFilter !== "" || categoryFilter !== "" || dateFrom !== "" || dateTo !== "" || search !== "";
   const batchTotal = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
 
   // Deduplicated category options for table filter:
@@ -258,7 +285,26 @@ export default function FinancePage() {
       : uniqueFormCategories
   ).map((c) => ({ value: c.id, label: c.name }));
 
-  const exportExpenses = () => ({
+  /**
+   * The export is the whole filtered set, read from the same query the table
+   * uses — one page at a time, until the server says there is no more. It used
+   * to write the rows the browser had loaded, so a file could hold 25 rows of a
+   * set of 400 and say nothing about it.
+   */
+  const exportExpenses = async () => {
+    const all: Expense[] = [];
+    const size = 200;
+    for (let index = 0; index < 200; index += 1) {
+      const res = await apiFetch<{ items: Expense[]; total: number }>(listQuery(index + 1, size), {
+        action: "export expenses",
+        cache: "no-store",
+      });
+      const pageOfExpenses = res.data;
+      if (!Array.isArray(pageOfExpenses?.items)) break;
+      all.push(...pageOfExpenses.items);
+      if (all.length >= (pageOfExpenses.total ?? 0) || pageOfExpenses.items.length === 0) break;
+    }
+    return {
     headers: [
       t("common.date"),
       t("common.company"),
@@ -267,7 +313,7 @@ export default function FinancePage() {
       t("common.amount"),
       t("finance.paidBy"),
     ],
-    rows: filtered.map((expense) => [
+    rows: all.map((expense) => [
       formatEgyptDateISO(expense.date || expense.createdAt),
       expense.company?.name || "",
       expense.expenseCategory?.name || expense.category,
@@ -275,7 +321,8 @@ export default function FinancePage() {
       String(expense.amount),
       payerName(expense),
     ]),
-  });
+    };
+  };
 
   const openCreate = () => {
     setCompanyId("");
@@ -577,7 +624,7 @@ export default function FinancePage() {
               <SectionIcon section="companyTreasury" size="sm" />
             <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
               {t("finance.expenses")}{" "}
-              <span className="ms-1 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
+              <span className="ms-1 text-sm font-medium text-gray-400">({formatNumberAr(meta.total)})</span>
             </h1>
             </div>
           </div>
@@ -862,7 +909,7 @@ export default function FinancePage() {
             <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
               <RefreshButton onRefresh={refresh} refreshing={refreshing} />
               <TablePrintButton page="finance" title={"المصروفات"} filename="expenses" getRows={exportExpenses} />
-              <ExportButton filename="expenses" getExport={exportExpenses} columnTypes={["date", "text", "text", "text", "number", "text"]} disabled={filtered.length === 0} />
+              <ExportButton filename="expenses" getExport={exportExpenses} columnTypes={["date", "text", "text", "text", "number", "text"]} disabled={meta.total === 0} />
             </div>
           </div>
           {loading ? (

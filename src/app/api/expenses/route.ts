@@ -38,8 +38,86 @@ async function GET__raw(request: Request) {
           },
         }
       : {};
+    // The company, the category and the search belong to the query too: they
+    // ran in the browser over whatever page had been fetched, so the list, its
+    // totals, its paging and its export each described a different set of rows
+    // (audit 2.2). «الكل» stays the default: an empty filter adds no clause.
+    const filterCompanyId = (searchParams.get("filterCompanyId") ?? "").trim();
+    const categoryId = (searchParams.get("categoryId") ?? "").trim();
+    const search = (searchParams.get("q") ?? "").trim();
+    const filterClauses: Record<string, unknown>[] = [];
+    if (filterCompanyId) filterClauses.push({ companyId: filterCompanyId });
+    if (categoryId) filterClauses.push({ expenseCategoryId: categoryId });
+    if (search) {
+      filterClauses.push({
+        OR: [
+          { description: { contains: search, mode: "insensitive" } },
+          { category: { contains: search, mode: "insensitive" } },
+          { company: { name: { contains: search, mode: "insensitive" } } },
+          { expenseCategory: { name: { contains: search, mode: "insensitive" } } },
+        ],
+      });
+    }
+    const where = {
+      ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+      ...dateFilter,
+      ...(filterClauses.length ? { AND: filterClauses } : {}),
+    };
+    // A paged request gets the page, its total and the sum of the filtered set;
+    // an unpaged one still gets the array, so every other caller is unaffected.
+    const rawPage = Number(searchParams.get("page"));
+    const rawSize = Number(searchParams.get("pageSize"));
+    const paged = Number.isFinite(rawPage) && rawPage > 0 && Number.isFinite(rawSize) && rawSize > 0;
+    if (paged) {
+      const page = Math.floor(rawPage);
+      const pageSize = Math.min(Math.floor(rawSize), 200);
+      const [items, total, sum] = await Promise.all([
+        prisma.expense.findMany({
+          where,
+          include: {
+            company: true,
+            payer: { select: { id: true, name: true } },
+            expenseCategory: { select: { id: true, name: true } },
+            treasury: { select: { id: true, name: true, code: true } },
+            treasuryTransaction: {
+              select: {
+                id: true,
+                partyType: true,
+                investorId: true,
+                isDeleted: true,
+                status: true,
+                treasury: { select: { id: true, name: true, code: true } },
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.expense.count({ where }),
+        prisma.expense.aggregate({ where, _sum: { amount: true } }),
+      ]);
+      // The two cards read the same filtered set, so they are counted here and
+      // not over the page in hand.
+      const todayStart = egyptDayStart(new Date().toISOString().slice(0, 10));
+      const todayEnd = egyptDayEnd(new Date().toISOString().slice(0, 10));
+      const monthStart = egyptDayStart(`${new Date().toISOString().slice(0, 7)}-01`);
+      const [todayAgg, monthAgg] = await Promise.all([
+        prisma.expense.aggregate({ where: { ...where, date: { gte: todayStart, lte: todayEnd } }, _sum: { amount: true } }),
+        prisma.expense.aggregate({ where: { ...where, date: { gte: monthStart } }, _sum: { amount: true } }),
+      ]);
+      return NextResponse.json({
+        items,
+        total,
+        page,
+        pageSize,
+        sum: Number(sum._sum.amount ?? 0),
+        todaySum: Number(todayAgg._sum.amount ?? 0),
+        monthSum: Number(monthAgg._sum.amount ?? 0),
+      });
+    }
     const expenses = await prisma.expense.findMany({
-      where: { ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}), ...dateFilter },
+      where,
       include: {
         company: true,
         payer: { select: { id: true, name: true } },
