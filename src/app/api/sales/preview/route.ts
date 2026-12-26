@@ -1,5 +1,5 @@
 import { POST as createSalesOrder } from "../route";
-import { authFailure } from "@/lib/api-errors";
+import { authFailure, withApiErrors } from "@/lib/api-errors";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 
 /**
@@ -9,7 +9,7 @@ import { requireAction, requireAuth } from "@/lib/auth-helpers";
  * runs the real create inside a transaction it always rolls back and answers
  * with the figures — the customer's debt and the shelf each line comes off.
  */
-export async function POST(request: Request) {
+async function POST__raw(request: Request) {
   const actor = await requireAction("sales", "add");
   if (!actor) return authFailure(await requireAuth());
 
@@ -19,3 +19,5 @@ export async function POST(request: Request) {
   headers.set("content-type", "application/json");
   return createSalesOrder(new Request(request.url, { method: "POST", headers, body }));
 }
+
+export const POST = withApiErrors(POST__raw);

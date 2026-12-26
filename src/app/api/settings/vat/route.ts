@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-helpers";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { REFERENCE_TAGS, cachedReference } from "@/lib/reference-cache";
+import { withApiErrors } from "@/lib/api-errors";
 
-export async function GET() {
+async function GET__raw() {
   const user = await requireAuth();
   if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
   const defaultVatRate = await cachedReference(["settings-vat"], REFERENCE_TAGS.vat, getGlobalVatRate);
@@ -14,3 +15,5 @@ export async function GET() {
     headers: { "Cache-Control": "private, max-age=0, must-revalidate" },
   });
 }
+
+export const GET = withApiErrors(GET__raw);

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
-import { authFailure } from "@/lib/api-errors";
+import { authFailure, withApiErrors } from "@/lib/api-errors";
 import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { OPENING_REF, OPENING_REVERSAL_REF } from "../route";
@@ -21,7 +21,7 @@ import { OPENING_REF, OPENING_REVERSAL_REF } from "../route";
 
 const REVERSAL_ROLES = new Set(["GENERAL_MANAGER", "COMPANY_MANAGER", "ACCOUNTANT"]);
 
-export async function POST(request: Request) {
+async function POST__raw(request: Request) {
   const actor = await requireAction("companies", "edit");
   if (!actor) return authFailure(await requireAuth());
 
@@ -198,3 +198,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withApiErrors(POST__raw);
