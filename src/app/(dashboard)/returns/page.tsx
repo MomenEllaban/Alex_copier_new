@@ -175,6 +175,18 @@ const statusClasses: Record<string, string> = {
   COMPLETED: "bg-green-100 text-green-800",
 };
 
+/** The cards on the returns screen, counted by the server over the filtered set. */
+interface ReturnStats {
+  approvedCount: number;
+  rejectedCount: number;
+  reversedCount: number;
+  saleReturns: number;
+  purchaseReturns: number;
+  totalValue: number;
+  rejectedValue: number;
+  reversedValue: number;
+}
+
 export default function ReturnsPage() {
   const { t, dir } = useI18n();
   const { success: toastSuccess, error: toastError } = useToast();
@@ -195,6 +207,18 @@ export default function ReturnsPage() {
   const saveRequestId = useRef<string>("");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [meta, setMeta] = useState({ total: 0 });
+  const [returnStats, setReturnStats] = useState<ReturnStats>({
+    approvedCount: 0,
+    rejectedCount: 0,
+    reversedCount: 0,
+    saleReturns: 0,
+    purchaseReturns: 0,
+    totalValue: 0,
+    rejectedValue: 0,
+    reversedValue: 0,
+  });
   const [companyFilter, setCompanyFilter] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 25;
@@ -225,18 +249,26 @@ export default function ReturnsPage() {
   const router = useRouter();
   const customerFilter = searchParams.get("customer") ?? "";
   const supplierFilter = searchParams.get("supplier") ?? "";
-  const returnsUrl = (() => {
-    const params = new URLSearchParams();
+  /**
+   * The list's query: the customer and supplier, the type, the status, the search
+   * and the page. All of it reaches the database, so the rows, the count, the
+   * cards and the export describe the same set — they used to be four answers
+   * over whatever had been loaded (audit 2.4). «الكل» adds no clause.
+   */
+  const returnsUrl = (targetPage: number, size = PAGE_SIZE) => {
+    const params = new URLSearchParams({ page: String(targetPage), pageSize: String(size) });
     if (customerFilter) params.set("customer", customerFilter);
     if (supplierFilter) params.set("supplier", supplierFilter);
-    const query = params.toString();
-    return query ? `/api/returns?${query}` : "/api/returns";
-  })();
+    if (typeFilter) params.set("type", typeFilter);
+    if (statusFilter) params.set("status", statusFilter);
+    if (search.trim()) params.set("q", search.trim());
+    return `/api/returns?${params.toString()}`;
+  };
 
   const fetchData = async () => {
     try {
       const [returnsRes, companiesRes] = await Promise.all([
-        fetch(returnsUrl, { cache: "no-store" }),
+        fetch(returnsUrl(page), { cache: "no-store" }),
         fetch("/api/companies"),
       ]);
       if (!returnsRes.ok) {
@@ -247,10 +279,16 @@ export default function ReturnsPage() {
         return;
       }
 
-      const returnData = await returnsRes.json();
+      const returnData = (await returnsRes.json()) as {
+        items?: ReturnRecord[];
+        stats?: ReturnStats;
+        total?: number;
+      } | null;
       const companiesData = await companiesRes.json();
 
-      setReturns(Array.isArray(returnData) ? returnData : []);
+      setReturns(Array.isArray(returnData?.items) ? returnData.items : []);
+      if (returnData?.stats) setReturnStats(returnData.stats);
+      setMeta({ total: returnData?.total ?? 0 });
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
       setLoadError("");
     } catch {
@@ -261,7 +299,7 @@ export default function ReturnsPage() {
     }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [page, typeFilter, statusFilter, search, customerFilter, supplierFilter]);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory"]);
 
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
@@ -443,84 +481,57 @@ export default function ReturnsPage() {
     updateLine(key, { invoiceItemId: undefined, productId: invoiceItemId, unitPrice: String(suggested ?? 0) });
   };
 
-  const filteredReturns = useMemo(() => {
-    return returns.filter((item) => {
-      const matchesType = !typeFilter || item.type === typeFilter;
-      const matchesCompany = !companyFilter || item.companyId === companyFilter;
-      const customerName = item.customer?.name ?? "";
-      const supplierName = item.supplier?.name ?? "";
-      const productName = item.product?.name ?? "";
-      const orderNum = item.salesOrder?.id
-        ? `${item.salesOrder.invoiceNumber || displayOrderReference(item.salesOrder.id, "SO")} ${item.salesOrder.id}`
-        : "";
-      const purchaseOrderNum = item.purchaseOrder?.id
-        ? `${item.purchaseOrder.orderNumber ?? ""} ${displayOrderReference(item.purchaseOrder.id, "PO")} ${item.purchaseOrder.id}`
-        : "";
-      return matchesType && matchesCompany && (
-        matchesQuery(displayReturnNumber(item), search) ||
-        matchesQuery(customerName, search) ||
-        matchesQuery(supplierName, search) ||
-        matchesQuery(productName, search) ||
-        matchesQuery(orderNum, search) ||
-        matchesQuery(purchaseOrderNum, search) ||
-        matchesQuery(item.reason ?? "", search) ||
-        matchesQuery(RETURN_TYPE_LABELS(t)[item.type] ?? item.type, search)
-      );
-    });
-  }, [returns, search, typeFilter, companyFilter]);
+  // The rows on screen are the page the server returned.
+  const filteredReturns = returns;
 
-  const totalPages = Math.max(1, Math.ceil(filteredReturns.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedReturns = filteredReturns.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const exportReturns = () => ({
-    headers: [
-      t("common.type"),
-      t("common.company"),
-      t("common.product"),
-      t("returns.documentNumber"),
-      t("returns.customerSupplier"),
-      t("returns.quantity"),
-      t("returns.unitPrice"),
-      t("returns.total"),
-      t("common.status"),
-    ],
-    rows: filteredReturns.map((item) => [
-      RETURN_TYPE_LABELS(t)[item.type] || item.type,
-      item.company?.nameAr || item.company?.name || "",
-      item.product?.name || "",
-      displayReturnNumber(item),
-      item.customer?.name || item.supplier?.name || "",
-      String(item.quantity),
-      String(item.unitPrice),
-      String(item.total),
-      RETURN_STATUS_LABELS(t)[item.status] || item.status,
-    ]),
-  });
-
-  const totals = useMemo(() => {
-    // Only approved returns affect stock and balances; rejected ones get their own card.
-    const approved = returns.filter((i) => i.status === "APPROVED");
-    const rejected = returns.filter((i) => i.status === "REJECTED");
-    const saleReturns = approved.filter((i) => i.type === "SALE_RETURN").length;
-    const purchaseReturns = approved.filter((i) => i.type === "PURCHASE_RETURN").length;
-    const totalValue = approved.reduce((sum, i) => sum + Number(i.total || 0), 0);
-    const rejectedValue = rejected.reduce((sum, i) => sum + Number(i.total || 0), 0);
-    // A reversed return is neither approved nor rejected; without its own card it
-    // disappeared from every count while still sitting in the table.
-    const reversed = returns.filter((i) => i.status === "REVERSED");
-    const reversedValue = reversed.reduce((sum, i) => sum + Number(i.total || 0), 0);
+  // The cards describe the filtered set, from the server, so they add up to the
+  // rows under them and not to the 25 on screen.
+  /**
+   * The file is the whole filtered set, read from the same query the table uses —
+   * one page at a time until the server says there is no more.
+   */
+  const exportReturns = async () => {
+    const all: ReturnRecord[] = [];
+    const size = 200;
+    for (let index = 0; index < 200; index += 1) {
+      const res = await fetch(returnsUrl(index + 1, size), { cache: "no-store" });
+      if (!res.ok) break;
+      const body = (await res.json()) as { items?: ReturnRecord[]; total?: number } | null;
+      if (!Array.isArray(body?.items)) break;
+      all.push(...body.items);
+      if (all.length >= (body.total ?? 0) || body.items.length === 0) break;
+    }
     return {
-      approvedCount: approved.length,
-      rejectedCount: rejected.length,
-      reversedCount: reversed.length,
-      saleReturns,
-      purchaseReturns,
-      totalValue,
-      rejectedValue,
-      reversedValue,
+      headers: [
+        t("common.type"),
+        t("common.company"),
+        t("common.product"),
+        t("returns.documentNumber"),
+        t("returns.customerSupplier"),
+        t("returns.quantity"),
+        t("returns.unitPrice"),
+        t("returns.total"),
+        t("common.status"),
+      ],
+      rows: all.map((item) => [
+        RETURN_TYPE_LABELS(t)[item.type] || item.type,
+        item.company?.nameAr || item.company?.name || "",
+        item.product?.name || "",
+        displayReturnNumber(item),
+        item.customer?.name || item.supplier?.name || "",
+        String(item.quantity),
+        String(item.unitPrice),
+        String(item.total),
+        RETURN_STATUS_LABELS(t)[item.status] || item.status,
+      ]),
     };
-  }, [returns]);
+  };
+
+  const totals = returnStats;
+
+  const totalPages = Math.max(1, Math.ceil(meta.total / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedReturns = returns;
 
   const formTotal = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0);
 
@@ -985,9 +996,21 @@ export default function ReturnsPage() {
               allLabel={`${t("returns.typeFilter")} — ${t("common.all")}`}
               className="lg:w-56"
             />
+            <FilterSelect
+              value={statusFilter}
+              onChange={(v) => { setStatusFilter(v); setPage(1); }}
+              options={[
+                { value: "PENDING", label: RETURN_STATUS_LABELS(t).PENDING },
+                { value: "APPROVED", label: RETURN_STATUS_LABELS(t).APPROVED },
+                { value: "REJECTED", label: RETURN_STATUS_LABELS(t).REJECTED },
+                { value: "REVERSED", label: RETURN_STATUS_LABELS(t).REVERSED },
+              ]}
+              allLabel={`${t("common.status")} — ${t("common.all")}`}
+              className="lg:w-44"
+            />
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <TablePrintButton page="returns" title={t("returns.title")} filename="returns" getRows={exportReturns} />
-            <ExportButton filename="returns" getExport={exportReturns} disabled={filteredReturns.length === 0} />
+            <ExportButton filename="returns" getExport={exportReturns} disabled={meta.total === 0} />
             <span className="text-xs leading-4 text-gray-500" title={t("ui.theExportBringsEveryReturn")}>
               {t("ui.theExportBringsEveryStatus")}
               <br />
@@ -1081,7 +1104,7 @@ export default function ReturnsPage() {
           </div>
         )}
         {filteredReturns.length > 0 && (
-          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filteredReturns.length} pageSize={PAGE_SIZE} />
+          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={meta.total} pageSize={PAGE_SIZE} />
         )}
       </div>
 
