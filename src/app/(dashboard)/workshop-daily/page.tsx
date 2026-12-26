@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { workshopClassificationLabel } from "@/lib/workshop-daily-classification";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import { ArrowDownCircle, ArrowUpCircle, Eye, Lock, Pencil, Plus, Tags, Trash2, Wallet, X } from "lucide-react";
 import { useI18n } from "@/i18n/context";
@@ -23,6 +24,13 @@ import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
+
+const CLASSIFICATION_LABELS = (t: (key: string) => string) => ({
+  serviceRevenue: t("workshopDaily.serviceRevenue"),
+  cashCollection: t("workshopDaily.cashCollection"),
+  otherIncome: t("workshopDaily.otherIncome"),
+  noCategory: t("workshopDaily.noCategory"),
+});
 
 interface Tx {
   id: string;
@@ -839,7 +847,10 @@ export default function WorkshopDailyPage() {
                     rows: filtered.map((tx) => [
                       fmtTime(tx.createdAt),
                       tx.direction === "IN" ? t("workshopDaily.in") : t("workshopDaily.out"),
-                      tx.category?.name || t("workshopDaily.noCategory"),
+                      workshopClassificationLabel(
+                        { direction: tx.direction, revenueType: tx.revenueType, categoryName: tx.category?.name },
+                        CLASSIFICATION_LABELS(t),
+                      ),
                       tx.reason,
                       String(tx.amount),
                       tx.status === "PENDING" ? t("workshopDaily.pending") : tx.status === "CONFIRMED" ? t("workshopDaily.confirmed") : t("workshopDaily.rejected"),
@@ -854,7 +865,10 @@ export default function WorkshopDailyPage() {
                     rows: filtered.map((tx) => [
                       fmtTime(tx.createdAt),
                       tx.direction === "IN" ? t("workshopDaily.in") : t("workshopDaily.out"),
-                      tx.category?.name || t("workshopDaily.noCategory"),
+                      workshopClassificationLabel(
+                        { direction: tx.direction, revenueType: tx.revenueType, categoryName: tx.category?.name },
+                        CLASSIFICATION_LABELS(t),
+                      ),
                       tx.reason,
                       String(tx.amount),
                       tx.status === "PENDING" ? t("workshopDaily.pending") : tx.status === "CONFIRMED" ? t("workshopDaily.confirmed") : t("workshopDaily.rejected"),
@@ -901,9 +915,16 @@ export default function WorkshopDailyPage() {
                           {/* An incoming movement has a revenue type, not an expense category,
                               so printing «بدون تصنيف» next to the type said the row had no
                               classification at all. */}
-                          {(tx.category?.name || tx.direction === "OUT") && (
+                          {/* One value per cell (T11): an incoming movement is classified
+                              by its revenue type, an outgoing one by its expense category.
+                              The cell used to print both, so a row read «بدون تصنيف» next
+                              to «خدمة ورشة». */}
+                          {(tx.direction !== "IN" || !tx.revenueType) && (
                             <span className="font-medium text-slate-700">
-                              {tx.category?.name || t("workshopDaily.noCategory")}
+                              {workshopClassificationLabel(
+                                { direction: tx.direction, revenueType: tx.revenueType, categoryName: tx.category?.name },
+                                CLASSIFICATION_LABELS(t),
+                              )}
                             </span>
                           )}
                           {tx.direction === "IN" && tx.revenueType && (
