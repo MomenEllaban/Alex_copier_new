@@ -121,7 +121,7 @@ describe("exporting an empty screen says so", () => {
     const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/accounting/journal/page.tsx"), "utf8");
     const body = page.slice(page.indexOf("const exportCsv = () =>"));
     const guard = body.indexOf('t("common.nothingToExport")');
-    const write = body.indexOf("exportRowsToCsv(");
+    const write = body.indexOf("exportRowsToXlsx(");
     expect(guard).toBeGreaterThan(-1);
     // The message comes before any file is written, and the write is skipped.
     expect(guard).toBeLessThan(write);
