@@ -25,7 +25,7 @@ import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-over
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
-import { printHtmlDocument } from "@/lib/print-document";
+import { printHtmlPage } from "@/lib/print-document";
 import {
   buildPayrollPrintHtml,
   type HREmployeeRef,
@@ -1124,7 +1124,7 @@ export default function ComprehensivePayrollPage() {
       } else if (companyScope === "__current__" || companyScope === base.companyId) {
         targetRuns = samePeriodRuns.filter((r) => r.companyId === base.companyId);
         if (targetRuns.length === 0) {
-          await printHtmlDocument(buildPayrollPrintHtml([base], locale), t("common.print"));
+          await printHtmlPage(buildPayrollPrintHtml([base], locale), t("common.print"));
           return;
         }
       } else {
@@ -1132,7 +1132,7 @@ export default function ComprehensivePayrollPage() {
       }
 
       if (targetRuns.length === 0) {
-        await printHtmlDocument(buildPayrollPrintHtml([base], locale), t("common.print"));
+        await printHtmlPage(buildPayrollPrintHtml([base], locale), t("common.print"));
         return;
       }
 
@@ -1150,7 +1150,7 @@ export default function ComprehensivePayrollPage() {
         return an.localeCompare(bn, "ar");
       });
 
-      await printHtmlDocument(buildPayrollPrintHtml(okDetails, locale), t("common.print"));
+      await printHtmlPage(buildPayrollPrintHtml(okDetails, locale), t("common.print"));
     } catch (err) {
       toastError(errorMessage(err, t("ui.anErrorOccurredWhilePreparing")));
     } finally {
