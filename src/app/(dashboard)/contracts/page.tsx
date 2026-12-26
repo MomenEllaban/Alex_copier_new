@@ -318,7 +318,9 @@ export default function ContractsPage() {
 
   /** One page of customers for the picker, searched on the server. */
   const searchCustomers = useCallback(async (query: string) => {
-    const params = new URLSearchParams({ fields: "id,name", limit: "50" });
+    // Living customers only: an archived row must never be selectable on a new
+    // contract, and the customers screen hides the same rows.
+    const params = new URLSearchParams({ fields: "id,name", limit: "50", archived: "0" });
     if (query.trim()) params.set("q", query.trim());
     const res = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });
     if (!res.ok) return [];
@@ -334,7 +336,7 @@ export default function ContractsPage() {
         fetch(buildContractsUrl(page, PAGE_SIZE), { cache: "no-store" }),
         // The picker shows a name. The whole customer record is 1.7 MB for
         // 2,500 rows, and none of it was rendered here.
-        fetch("/api/customers?fields=id,name", { cache: "no-store" }),
+        fetch("/api/customers?fields=id,name&archived=0", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
       ]);

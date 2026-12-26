@@ -365,7 +365,7 @@ export default function TreasuryPage() {
   useEffect(() => {
     Promise.all([
       fetch("/api/companies").then((r) => (r.ok ? r.json() : [])),
-      fetch("/api/customers?fields=id,name").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/customers?fields=id,name&archived=0").then((r) => (r.ok ? r.json() : [])),
       fetch("/api/suppliers").then((r) => (r.ok ? r.json() : [])),
       fetch("/api/expense-categories").then((r) => (r.ok ? r.json() : [])),
     ])

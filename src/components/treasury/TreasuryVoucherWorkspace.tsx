@@ -338,7 +338,8 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   const searchCustomers = useCallback(
     async (query: string) => {
       if (!formCompanyId) return [];
-      const params = new URLSearchParams({ fields: "id,name", limit: "50", company: formCompanyId });
+      // Living customers only: an archived row must not be picked on a voucher.
+      const params = new URLSearchParams({ fields: "id,name", limit: "50", company: formCompanyId, archived: "0" });
       if (query.trim()) params.set("q", query.trim());
       const res = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) return [];

@@ -660,7 +660,11 @@ export default function SalesPage() {
    */
   const searchCustomers = useCallback(
     async (query: string, companyId?: string) => {
-      const params = new URLSearchParams({ fields: "id,name", limit: "50" });
+      // The picker offers the living customers only: an archived (deleted) one
+      // must never be selectable on a new invoice. The list screen sends the same
+      // archived=0, and the two disagreed — the picker showed a customer the
+      // customers screen had hidden.
+      const params = new URLSearchParams({ fields: "id,name", limit: "50", archived: "0" });
       if (query.trim()) params.set("q", query.trim());
       if (companyId) params.set("company", companyId);
       const res = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });

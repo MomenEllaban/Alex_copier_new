@@ -149,7 +149,7 @@ export default function SettlementsPage() {
 
   const fetchData = async () => {
     try {
-      const [sRes, coRes, cuRes, eRes, trRes] = await Promise.all([fetch("/api/settlements", { cache: "no-store" }), fetch("/api/companies"), fetch("/api/customers?fields=id,name"), fetch("/api/engineers/options"), fetch("/api/treasury", { cache: "no-store" })]);
+      const [sRes, coRes, cuRes, eRes, trRes] = await Promise.all([fetch("/api/settlements", { cache: "no-store" }), fetch("/api/companies"), fetch("/api/customers?fields=id,name&archived=0"), fetch("/api/engineers/options"), fetch("/api/treasury", { cache: "no-store" })]);
       const sData = await sRes.json().catch(() => []);
       const cData = await coRes.json().catch(() => []);
       const cuData = await cuRes.json().catch(() => []);

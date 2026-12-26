@@ -179,7 +179,7 @@ export default function MachinesPage() {
     try {
       const [mRes, cRes] = await Promise.all([
         fetch(buildMachinesUrl(page, PAGE_SIZE)),
-        fetch("/api/customers?fields=id,name"),
+        fetch("/api/customers?fields=id,name&archived=0"),
       ]);
       if (!mRes.ok) {
         // A 500 still parses as JSON: check the response or a broken
