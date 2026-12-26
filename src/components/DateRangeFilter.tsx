@@ -60,11 +60,14 @@ function DateField({
   onChange,
   title,
   placeholder,
+  onIncomplete,
 }: {
   value: string;
   onChange: (iso: string) => void;
   title: string;
   placeholder: string;
+  /** True while the text is not yet a whole day/month/year date. */
+  onIncomplete?: (incomplete: boolean) => void;
 }) {
   const [text, setText] = useState(() => isoToDisplay(value));
 
@@ -85,10 +88,15 @@ function DateField({
         const next = maskDate(event.target.value);
         setText(next);
         if (next === "") {
+          onIncomplete?.(false);
           onChange("");
           return;
         }
         const iso = displayToIso(next);
+        // A half-typed date is not a filter: it was silently ignored, so a reader
+        // who typed «01/11» and saw the whole list concluded the range does
+        // nothing. The parent says so instead.
+        onIncomplete?.(!iso);
         if (iso) onChange(iso);
       }}
       className="w-28 rounded-lg border border-gray-300 px-2 py-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -105,14 +113,19 @@ export default function DateRangeFilter({ from, to, onFromChange, onToChange }: 
   const { t } = useI18n();
   const placeholder = t("common.datePlaceholder");
   const reversed = isReversedRange(from, to);
+  const [incomplete, setIncomplete] = useState(false);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1">
-        <DateField value={from} onChange={onFromChange} title={t("common.from")} placeholder={placeholder} />
+        <DateField value={from} onChange={onFromChange} title={t("common.from")} placeholder={placeholder} onIncomplete={setIncomplete} />
         <span className="text-gray-400 text-sm">—</span>
-        <DateField value={to} onChange={onToChange} title={t("common.to")} placeholder={placeholder} />
+        <DateField value={to} onChange={onToChange} title={t("common.to")} placeholder={placeholder} onIncomplete={setIncomplete} />
       </div>
-      {reversed ? (
+      {incomplete ? (
+        <p role="alert" className="text-xs font-medium text-amber-700">
+          {t("common.dateNeedsTheWholeDay")}
+        </p>
+      ) : reversed ? (
         <p role="alert" className="text-[11px] font-medium text-rose-600">
           {t("common.reversedDateRange")}
         </p>

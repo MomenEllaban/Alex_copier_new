@@ -968,9 +968,22 @@ async function DELETE__raw(
         existing.items.map((it) => it.tradeInProductId).filter((pid): pid is string => Boolean(pid))
       );
 
-      // Delete non-active returns so they do not become orphaned with salesOrderId = null
-      await tx.returnTransaction.deleteMany({
+      // A return is never erased with its invoice. It was: deleting SO-2026-000122
+      // took the reversed RET-2026-000059 with it, and a document that was issued
+      // and reversed vanished from the returns screen — an audit trail a person
+      // cannot defend. The return stays, marked REVERSED and detached from the
+      // invoice that no longer exists, so it is still visible as what it was.
+      await tx.returnTransaction.updateMany({
         where: { salesOrderId: id, status: { notIn: ["APPROVED", "COMPLETED"] } },
+        data: { salesOrderId: null, status: "REVERSED" },
+      });
+      // Every remaining return is detached from the invoice before it goes, so
+      // the foreign key cannot take it with the row. Its own status and its
+      // amounts are untouched: a return that is still live stays live, and one
+      // that was already reversed stays reversed.
+      await tx.returnTransaction.updateMany({
+        where: { salesOrderId: id },
+        data: { salesOrderId: null },
       });
 
       // The invoice's own ledger entry goes with it. Deleting the sale used to

@@ -267,7 +267,21 @@ export default function JournalPage() {
         setPeriodLabel(data.period?.label ?? "");
       }
     } catch (e) {
+      // A refused period says so, and the table has to agree with it. Leaving the
+      // previous rows on screen under «المدى مقلوب» gave a page that contradicted
+      // itself: a message saying there are no results over «٧٢ قيد — صفحة ١ من ٣».
       setError(e instanceof Error ? e.message : t("ui.anErrorOccurred"));
+      if (tab === "journal") {
+        setEntries([]);
+        setTotal(0);
+        setPages(1);
+        setJournalTotals({ debit: 0, credit: 0 });
+        setGroups([]);
+      } else if (tab === "ledger") {
+        setLedger(null);
+      } else {
+        setRows([]);
+      }
     } finally {
       setLoading(false);
     }

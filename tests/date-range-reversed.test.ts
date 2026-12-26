@@ -54,3 +54,12 @@ describe("the range says how it applies", () => {
     expect(filter).toContain("reversed ? (");
   });
 });
+
+describe("a refused range never leaves rows under the message", () => {
+  it("the journal clears its rows, its total and its page count when the period is refused", () => {
+    const page = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/accounting/journal/page.tsx"), "utf8");
+    // The message said «مفيش نتائج» while the table still read «٧٢ قيد — صفحة ١ من ٣».
+    expect(page).toMatch(/setEntries\(\[\]\);[\s\S]{0,400}setTotal\(0\);/);
+    expect(page).toMatch(/setTotal\(0\);[\s\S]{0,200}setPages\(1\);/);
+  });
+});

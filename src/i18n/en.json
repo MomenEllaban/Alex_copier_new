@@ -337,7 +337,8 @@
     "deleting": "Deleting...",
     "reversedDateRange": "The «from» date is after the «to» date — the range is reversed, so nothing will show. Swap the two dates.",
     "allCompanies": "All companies",
-    "dateRangeAppliesAtOnce": "The range applies as soon as the date is complete (day/month/year) — there is no button to press and no Enter."
+    "dateRangeAppliesAtOnce": "The range applies as soon as the date is complete (day/month/year) — there is no button to press and no Enter.",
+    "dateNeedsTheWholeDay": "The date is not complete yet — write the whole day/month/year and the filter applies at once, with no button."
   },
   "pagination": {
     "showing": "Showing",

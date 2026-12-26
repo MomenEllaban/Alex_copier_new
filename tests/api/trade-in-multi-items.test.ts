@@ -203,7 +203,7 @@ function makeTx() {
       create: async ({ data }: any) => { store.payments.push({ ...data }); return data; },
       deleteMany: async () => ({ count: 0 }),
     },
-    returnTransaction: { findMany: async () => [], deleteMany: async () => ({ count: 0 }) },
+    returnTransaction: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
     auditLog: { create: async () => ({}) },
     journalEntry: { count: async () => 0, deleteMany: async () => ({ count: 0 }) },
   };

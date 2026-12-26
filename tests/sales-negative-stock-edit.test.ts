@@ -103,7 +103,7 @@ function buildTx(work: { inventory: Row[]; movements: Movement[] }) {
     customer: { findUnique: async () => ({ totalDebt: 0, remainingDebt: 0, id: CUSTOMER }), update: async () => ({}) },
     customerLedger: { upsert: async () => ({}) },
     customerPayment: { findMany: async () => [], create: async () => ({}), deleteMany: async () => ({ count: 0 }) },
-    returnTransaction: { findMany: async () => [], deleteMany: async () => ({ count: 0 }) },
+    returnTransaction: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
     auditLog: { create: async () => ({}) },
     journalEntry: { deleteMany: async () => ({ count: 0 }) },
     inventorySetting: {
