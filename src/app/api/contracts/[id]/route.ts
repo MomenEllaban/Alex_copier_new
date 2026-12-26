@@ -8,6 +8,8 @@ import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, reverseTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { canViewCompanyReport } from "@/lib/company-scope";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
+import { CONTRACT_RECEIVABLE_REFERENCE, allocateCollections, postContractReceivable } from "@/lib/contract-receivables";
 
 async function GET__raw(
   request: Request,
@@ -38,7 +40,35 @@ async function GET__raw(
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
-    return NextResponse.json(contract);
+    // The rent schedule travels with the contract: which cycles fall due, when,
+    // and how much of each is still owed. What was collected is read from the
+    // receipts themselves, oldest cycle first, so the panel can never show a
+    // paid amount the treasury does not have.
+    const [schedule, collected] = await Promise.all([
+      prisma.contractInstallment.findMany({
+        where: { contractId: id },
+        orderBy: { sequence: "asc" },
+        select: { sequence: true, dueDate: true, amount: true },
+      }),
+      prisma.treasuryTransaction.aggregate({
+        where: {
+          contractId: id,
+          voucherType: "RECEIPT",
+          status: "POSTED",
+          isDeleted: false,
+          reversedTransactionId: null,
+        },
+        _sum: { amount: true },
+      }),
+    ]);
+    const collectedTotal = Math.round(Number(collected._sum.amount ?? 0) * 100) / 100;
+
+    return NextResponse.json({
+      ...contract,
+      installments: allocateCollections(schedule, collectedTotal),
+      collected: collectedTotal,
+      scheduledTotal: Math.round(schedule.reduce((sum, row) => sum + row.amount, 0) * 100) / 100,
+    });
   } catch {
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
@@ -146,8 +176,11 @@ async function PUT__raw(
     }
 
     const contract = await auditTransaction(async (tx) => {
-      const original = await tx.contract.findUnique({ where: { id }, select: { id: true, companyId: true, contractType: true, contractNumber: true, amountPaid: true, value: true, status: true } });
+      const original = await tx.contract.findUnique({ where: { id }, select: { id: true, companyId: true, contractType: true, contractNumber: true, amountPaid: true, value: true, status: true, billingCycle: true, startDate: true, endDate: true, paymentMethod: true } });
       if (!original) throw Object.assign(new Error("العقد غير موجود"), { code: "P2025" });
+      // A contract written before the schedule existed has no company to reverse
+      // into; its recognition entry, if any, is in its own company anyway.
+      const targetCompanyForReversal = original.companyId ?? "";
       const requestedPaid = amountPaid === undefined ? Number(original.amountPaid) : Number(amountPaid);
       if (!Number.isFinite(requestedPaid) || requestedPaid < 0 || requestedPaid > Number(value ?? original.value)) {
         throw Object.assign(new Error("المبلغ المدفوع غير صالح"), { code: "INVALID_CONTRACT_PAID_AMOUNT" });
@@ -187,7 +220,7 @@ async function PUT__raw(
         await tx.contractMachine.deleteMany({ where: { contractId: id } });
       }
 
-      return tx.contract.update({
+      const updated = await tx.contract.update({
         where: { id },
         data: {
           ...updateData,
@@ -208,6 +241,43 @@ async function PUT__raw(
           visits: true,
         },
       });
+
+      // The schedule follows the contract. A contract that was recognised and
+      // then changed — another value, another cycle, another term, or turned
+      // from «آجل» to cash — has its old entry closed out with a reason and the
+      // corrected one posted on top, so the receivable always says what the
+      // contract says. Closing out the net first is what keeps a second edit
+      // from reversing the first one twice.
+      const scheduleChanged =
+        value !== undefined || billingCycle !== undefined || startDate !== undefined || endDate !== undefined || paymentMethod !== undefined;
+      const recognised = await tx.journalEntry.count({
+        where: { referenceId: id, referenceType: { equals: CONTRACT_RECEIVABLE_REFERENCE, mode: "insensitive" } },
+      });
+      const scheduled = await tx.contractInstallment.count({ where: { contractId: id } });
+      if (scheduleChanged && (recognised > 0 || scheduled > 0)) {
+        if (recognised > 0) {
+          await closeOutJournalEntries(tx, {
+            referenceTypes: [CONTRACT_RECEIVABLE_REFERENCE],
+            referenceId: id,
+            companyId: updated.companyId ?? targetCompanyForReversal,
+            reason: `تعديل العقد ${updated.contractNumber} — إعادة تقدير الإيجار المستحق`,
+            reversalReferenceType: "CONTRACT_RECEIVABLE_REVERSAL",
+          });
+        }
+        await tx.contractInstallment.deleteMany({ where: { contractId: id } });
+        await postContractReceivable(tx, {
+          id: updated.id,
+          contractNumber: updated.contractNumber,
+          companyId: updated.companyId,
+          contractType: updated.contractType,
+          paymentMethod: updated.paymentMethod,
+          startDate: updated.startDate,
+          endDate: updated.endDate,
+          billingCycle: updated.billingCycle as "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY",
+          value: Number(updated.value),
+        });
+      }
+      return updated;
     });
 
     return NextResponse.json(contract);
@@ -272,6 +342,16 @@ async function DELETE__raw(
       for (const receipt of receipts) {
         await reverseTreasuryTransaction(tx, receipt.id, actor.id, `حذف العقد ${original.contractNumber} — ${reason}`);
       }
+      // The contract's recognition entry does not die with the row: it is closed
+      // out with a reversal carrying the reason, so the receivable it created
+      // leaves the books the same way every other document's does.
+      await closeOutJournalEntries(tx, {
+        referenceTypes: [CONTRACT_RECEIVABLE_REFERENCE],
+        referenceId: id,
+        companyId: before.companyId ?? "",
+        reason: `حذف العقد — ${reason}`,
+        reversalReferenceType: "CONTRACT_RECEIVABLE_REVERSAL",
+      });
       // The receipt and its reversal stay in the treasury as history. Detach
       // them (and other soft links) explicitly so the delete never depends on
       // how the foreign key was created in an older migration.

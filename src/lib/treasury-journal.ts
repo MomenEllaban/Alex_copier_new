@@ -26,6 +26,12 @@ export type VoucherForJournal = {
   advanceId?: string | null;
   loanId?: string | null;
   customerId?: string | null;
+  /**
+   * The contract a receipt was collected against. A rent contract that carries a
+   * receivable schedule settles that receivable when the money arrives, instead
+   * of recognising the same rent a second time.
+   */
+  contractId?: string | null;
 };
 
 /**
@@ -255,8 +261,18 @@ async function resolveCounterAccount(tx: PrismaTx, v: VoucherForJournal): Promis
     }
     case "INVESTOR":
       return byCode(["2100"], "حساب مستحق للمستثمرين");
+    case "RENTAL": {
+      // A deferred rent contract recognised its rent on the day it started and
+      // made it due on the customer, so the money that arrives now settles that
+      // receivable. Crediting revenue a second time would count the same rent
+      // twice — once as due and once as collected.
+      if (v.contractId) {
+        const scheduled = await tx.contractInstallment.count({ where: { contractId: v.contractId } });
+        if (scheduled > 0) return byCode(["1100"], "حساب العملاء / المدينون");
+      }
+      return byCode(["4001"], "حساب إيرادات المبيعات (أو حساب إيراد تعاقدي مخصص)");
+    }
     case "MAINTENANCE_CONTRACT":
-    case "RENTAL":
     case "WORKSHOP":
       // Both are company revenue. The chart has no dedicated contract or
       // workshop revenue account, so they land on sales revenue until one is

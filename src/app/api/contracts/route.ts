@@ -11,6 +11,7 @@ import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { expiringContractWhere } from "@/lib/dashboard";
+import { postContractReceivable } from "@/lib/contract-receivables";
 
 /**
  * Arabic type labels the contracts screen has always searched on. A search for
@@ -355,6 +356,21 @@ async function POST__raw(request: Request) {
           include: { machine: true },
         },
       },
+      });
+
+      // A deferred («آجل») rent contract owes its rent from the day it starts:
+      // the value is recognised on the customer and falls due over the contract's
+      // cycles, instead of appearing only when the money is collected (T15).
+      await postContractReceivable(tx, {
+        id: created.id,
+        contractNumber,
+        companyId,
+        contractType: created.contractType,
+        paymentMethod: created.paymentMethod,
+        startDate: created.startDate,
+        endDate: created.endDate,
+        billingCycle: created.billingCycle as "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY",
+        value: Number(created.value),
       });
 
       if (normalizedPaid > 0) {

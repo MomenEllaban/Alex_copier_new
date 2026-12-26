@@ -335,6 +335,7 @@ model Company {
   warehouses            Warehouse[]
   purchaseOrders        PurchaseOrder[]
   salesOrders           SalesOrder[]
+  contractInstallments  ContractInstallment[]
   interCompanySales     InterCompanyInvoice[] @relation("InterCompanySales")
   interCompanyPurchases InterCompanyInvoice[] @relation("InterCompanyPurchases")
   expenses              Expense[]
@@ -1365,6 +1366,10 @@ model Contract {
   company  Company?          @relation(fields: [companyId], references: [id], onDelete: SetNull)
   machines ContractMachine[]
   visits   Visit[]
+  /// The rent contract's receivable schedule: one row per billing cycle. Empty
+  /// for a cash contract, and for every contract written before the schedule
+  /// existed — those keep recognising on collection, exactly as they did.
+  installments ContractInstallment[]
   treasuryTransactions TreasuryTransaction[]
   // Set when the customer swaps the machine out; the contract itself survives.
   machineReplacements MachineReplacement[]
@@ -2914,4 +2919,30 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([entity, createdAt])
   @@index([companyId, createdAt])
+}
+
+/// A rent contract's receivable schedule (T15 decision 2).
+///
+/// A deferred («آجل») rent contract used to recognise nothing until money came
+/// in, so a customer who owed the whole year showed a zero balance and no due
+/// date. The contract's value is now recognised once, on the day it starts, and
+/// the money is due on the customer from then: this table carries the cycles it
+/// falls due in. Paid amounts are never stored here — they are read from the
+/// receipts actually collected against the contract, oldest cycle first, so the
+/// schedule can never disagree with the treasury.
+model ContractInstallment {
+  id         String   @id @default(cuid())
+  contractId String
+  companyId  String?
+  /// 1 for the first cycle. Unique per contract, so a rebuild cannot duplicate it.
+  sequence   Int
+  dueDate    DateTime
+  amount     Float
+  createdAt  DateTime @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  company  Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@unique([contractId, sequence])
+  @@index([companyId, dueDate])
 }
