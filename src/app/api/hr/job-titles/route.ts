@@ -64,8 +64,20 @@ async function POST__raw(request: Request) {
     const code = typeof body.code === "string" && body.code.trim() ? body.code.trim() : null;
     const companyId = resolveCompanyId(actor, body.companyId);
 
-    if (!title || !companyId) {
-      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+    // The dialog sent no company at all and this answered with the generic
+    // «راجع الحقول المشار إليها» — naming no field, on a form that had no
+    // company field to look at. Each missing field now says which one it is.
+    if (!companyId) {
+      return NextResponse.json(
+        { error: "اختار الشركة الأول — المسمى الوظيفي بيتسجل على شركة واحدة.", code: "COMPANY_REQUIRED", field: "companyId" },
+        { status: 400 },
+      );
+    }
+    if (!title) {
+      return NextResponse.json(
+        { error: "اكتب اسم المسمى الوظيفي.", code: "TITLE_REQUIRED", field: "title" },
+        { status: 400 },
+      );
     }
 
     // The dialog sends the department with the title. It used to be dropped.

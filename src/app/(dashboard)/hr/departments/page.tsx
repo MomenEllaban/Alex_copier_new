@@ -34,6 +34,7 @@ interface Department {
 interface Company {
   id: string;
   name: string;
+  nameAr?: string | null;
 }
 
 interface JobTitle {
@@ -42,6 +43,7 @@ interface JobTitle {
   title: string;
   titleAr?: string | null;
   departmentId?: string | null;
+  companyId?: string | null;
   Department?: { name: string; nameAr?: string | null } | null;
 }
 
@@ -79,7 +81,7 @@ export default function DepartmentsPage() {
   const [formError, setFormError] = useState("");
 
   const [deptForm, setDeptForm] = useState({ code: "", name: "", nameAr: "", companyId: "" });
-  const [jobForm, setJobForm] = useState({ code: "", title: "", titleAr: "", departmentId: "" });
+  const [jobForm, setJobForm] = useState({ code: "", title: "", titleAr: "", departmentId: "", companyId: "" });
 
   // A promise chain rather than `async`/`await`: the mount effect calls this, and
   // a direct async call from an effect body is a second synchronous render pass
@@ -202,6 +204,12 @@ export default function DepartmentsPage() {
       setFormError(t("hr.departments.jobValid"));
       return;
     }
+    // The API refuses a job title with no company and the dialog had no company
+    // field at all, so adding one was impossible.
+    if (!jobForm.companyId) {
+      setFormError(t("ui.chooseTheCompanyFirst"));
+      return;
+    }
 
     startTransition(async () => {
       try {
@@ -217,7 +225,7 @@ export default function DepartmentsPage() {
         toastSuccess(editingJobId ? t("common.updatedSuccessfully") : t("hr.departments.toastJobAdded"));
         setShowJobModal(false);
         setEditingJobId(null);
-        setJobForm({ code: "", title: "", titleAr: "", departmentId: "" });
+        setJobForm({ code: "", title: "", titleAr: "", departmentId: "", companyId: "" });
         reload();
       } catch (err) {
         setFormError(errorMessage(err, t("hr.departments.toastAddError")));
@@ -351,7 +359,7 @@ export default function DepartmentsPage() {
             {t("hr.departments.addDept")}
           </button>}
           {canAdd && <button
-            onClick={() => { setFormError(""); setEditingJobId(null); setJobForm({ code: "", title: "", titleAr: "", departmentId: "" }); setShowJobModal(true); }}
+            onClick={() => { setFormError(""); setEditingJobId(null); setJobForm({ code: "", title: "", titleAr: "", departmentId: "", companyId: "" }); setShowJobModal(true); }}
             className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
           >
             <Plus size={18} className="shrink-0" />
@@ -524,6 +532,9 @@ export default function DepartmentsPage() {
                                   title: j.title,
                                   titleAr: j.titleAr || "",
                                   departmentId: j.departmentId || "",
+                                  // The company the title already belongs to, so an
+                                  // edit never moves it to another company.
+                                  companyId: j.companyId || "",
                                 });
                                 setShowJobModal(true);
                               }}
@@ -648,6 +659,23 @@ export default function DepartmentsPage() {
                 {formError}
               </div>
             )}
+
+            <div>
+              <label htmlFor="jobCompanyLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("ui.company")}</label>
+              <select id="jobCompanyLabel"
+                required
+                value={jobForm.companyId}
+                onChange={(e) => setJobForm({ ...jobForm, companyId: e.target.value })}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="">{t("ui.chooseTheCompany")}</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nameAr || c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div>
               <label htmlFor="jobCodeLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobCodeLabel")}</label>
