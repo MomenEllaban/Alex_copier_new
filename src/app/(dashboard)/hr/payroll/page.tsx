@@ -245,6 +245,9 @@ interface HrSettings {
   overtimeWeekendRate: number;
   absenceDeductionMultiplier: number;
   lateGraceMinutes: number;
+  workStartTime: string;
+  workEndTime: string;
+  attendanceTrackingEnabled: boolean;
   maxAdvancePercentOfSalary: number;
   maxActiveLoansPerEmployee: number;
   maxLoanSalaryMultiple: number;
@@ -2819,6 +2822,35 @@ export default function ComprehensivePayrollPage() {
                       onChange={(e) => setSettings({ ...settings, lateGraceMinutes: parseInt(e.target.value) || 0 })}
                       className="w-full border rounded-lg p-2 text-sm"
                     />
+                  </div>
+                  <div>
+                    <label htmlFor="workStartTime" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.workStartTime")}</label>
+                    <input id="workStartTime"
+                      type="time"
+                      value={settings.workStartTime || "09:00"}
+                      onChange={(e) => setSettings({ ...settings, workStartTime: e.target.value })}
+                      className="w-full border rounded-lg p-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="workEndTime" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.workEndTime")}</label>
+                    <input id="workEndTime"
+                      type="time"
+                      value={settings.workEndTime || "17:00"}
+                      onChange={(e) => setSettings({ ...settings, workEndTime: e.target.value })}
+                      className="w-full border rounded-lg p-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="attendanceTrackingEnabled" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.attendanceTrackingEnabled")}</label>
+                    <label className="flex items-center gap-2 rounded-lg border p-2 text-xs text-slate-700">
+                      <input id="attendanceTrackingEnabled"
+                        type="checkbox"
+                        checked={settings.attendanceTrackingEnabled === true}
+                        onChange={(e) => setSettings({ ...settings, attendanceTrackingEnabled: e.target.checked })}
+                      />
+                      {t("ui.attendanceTrackingHint")}
+                    </label>
                   </div>
                   <div>
                     <label htmlFor="daytimeOvertimeMultiplier" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.daytimeOvertimeMultiplier")}</label>

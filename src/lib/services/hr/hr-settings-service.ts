@@ -16,6 +16,11 @@ export interface HrPolicyConfig {
   overtimeWeekendRate: number;
   absenceDeductionMultiplier: number;
   lateGraceMinutes: number;
+  /** The company's working day, used when an employee has no shift of his own. */
+  workStartTime: string;
+  workEndTime: string;
+  /** Attendance is informational until this is on: no automatic absence/late deduction. */
+  attendanceTrackingEnabled: boolean;
   lateDeductionTiers?: LateDeductionTier[];
   annualLeaveDefaultDays: number;
   sickLeaveDefaultDays: number;

@@ -383,15 +383,24 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       itemComponents.push({ label: b.title || "حافز", type: "ALLOWANCE", amount: b.amount });
     }
 
+    // Absence and lateness come off the attendance record, and attendance is
+    // informational until the company switches tracking on: the payroll used to
+    // dock a day for every «غائب» row and every late minute with nobody having
+    // asked for that. With the switch off the employee takes his full salary and
+    // any deduction stays the accountant's manual decision (T2).
+    const attendanceDeductionsApply = settings.attendanceTrackingEnabled === true;
+
     // Absence deduction
-    const absenceAmount = Math.round(absentDays * dailyRate * settings.absenceDeductionMultiplier * 100) / 100;
+    const absenceAmount = attendanceDeductionsApply
+      ? Math.round(absentDays * dailyRate * settings.absenceDeductionMultiplier * 100) / 100
+      : 0;
     if (absenceAmount > 0) {
       itemComponents.push({ label: `خصم غياب (${absentDays} يوم)`, type: "DEDUCTION", amount: absenceAmount });
     }
 
     // Late deduction
     let lateDeductionAmount = 0;
-    if (totalLateMinutes > settings.lateGraceMinutes) {
+    if (attendanceDeductionsApply && totalLateMinutes > settings.lateGraceMinutes) {
       const chargeableLateMin = totalLateMinutes - settings.lateGraceMinutes;
       lateDeductionAmount = Math.round(chargeableLateMin * minuteRate * 100) / 100;
       if (lateDeductionAmount > 0) {

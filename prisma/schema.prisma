@@ -2577,6 +2577,15 @@ model HrSetting {
   overtimeWeekendRate        Float    @default(2.0)
   absenceDeductionMultiplier Float    @default(1.0)
   lateGraceMinutes           Int      @default(15)
+  /// The company's working day, used for lateness when an employee has no shift
+  /// of his own. One company-wide window the accountant can change, instead of a
+  /// start time nobody could set (T2).
+  workStartTime              String   @default("09:00")
+  workEndTime                String   @default("17:00")
+  /// Attendance is recorded for information only until this is switched on:
+  /// while it is off, a lateness or an absence never reduces a payroll sheet on
+  /// its own — any deduction is the accountant's manual decision.
+  attendanceTrackingEnabled  Boolean  @default(false)
   lateDeductionTiers         Json?
   annualLeaveDefaultDays     Float    @default(21.0)
   sickLeaveDefaultDays       Float    @default(7.0)

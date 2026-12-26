@@ -291,7 +291,9 @@ async function DELETE__raw(request: Request) {
       const authed = await requireAuth();
       return authFailure(authed);
     }
-    const { id } = await request.json();
+    const body = await request.json().catch(() => ({}));
+    const { id } = body;
+    const cancelReason = typeof body?.reason === "string" ? body.reason.trim() : "";
     if (typeof id !== "string" || !id) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
@@ -337,14 +339,25 @@ async function DELETE__raw(request: Request) {
             data: { [balanceField]: { increment: leave.daysCount } },
           });
         }
-        await tx.leaveRequest.delete({ where: { id } });
+        // The request is cancelled, not erased: the days go back to the balance
+        // and the row stays in the log as «ملغاة» with the reason and the date,
+        // so the month's leave total still adds up (T6).
+        await tx.leaveRequest.update({
+          where: { id },
+          data: {
+            status: "CANCELLED",
+            rejectReason: cancelReason || "إلغاء إجازة مقبولة",
+            approvedBy: actor.id,
+            approvedAt: new Date(),
+          },
+        });
         await tx.approvalLog.create({
           data: {
             userId: actor.id,
             action: "REVERSE_LEAVE",
             entityType: "LeaveRequest",
             entityId: id,
-            notes: `إلغاء إجازة مقبولة وإرجاع ${leave.daysCount} يوم للرصيد`,
+            notes: `إلغاء إجازة مقبولة وإرجاع ${leave.daysCount} يوم للرصيد${cancelReason ? ` — السبب: ${cancelReason}` : ""}`,
           },
         });
       });

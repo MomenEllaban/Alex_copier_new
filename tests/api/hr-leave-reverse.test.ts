@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   const db: Record<string, any> = {
-    leaveRequest: { findUnique: vi.fn(), delete: vi.fn() },
+    leaveRequest: { findUnique: vi.fn(), delete: vi.fn(), update: vi.fn() },
     employee: { update: vi.fn() },
     approvalLog: { create: vi.fn() },
     $transaction: vi.fn(),
@@ -55,7 +55,12 @@ describe("DELETE /api/hr/leaves (T26)", () => {
       where: { id: "e1" },
       data: { annualLeaveBalance: { increment: 3 } },
     });
-    expect(mocks.db.leaveRequest.delete).toHaveBeenCalledWith({ where: { id: "l1" } });
+    // T6: the approved leave is cancelled, not erased — the row stays as «ملغاة».
+    expect(mocks.db.leaveRequest.update).toHaveBeenCalledWith({
+      where: { id: "l1" },
+      data: expect.objectContaining({ status: "CANCELLED" }),
+    });
+    expect(mocks.db.leaveRequest.delete).not.toHaveBeenCalled();
     expect(mocks.db.approvalLog.create).toHaveBeenCalled();
   });
 

@@ -15,7 +15,7 @@ import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useToast, useReasonConfirm } from "@/components/UIProvider";
 import { Calendar, Plus, CheckCircle2, XCircle, Clock, Trash2 } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -50,6 +50,7 @@ export default function LeavesPage() {
   const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
+  const reasonConfirm = useReasonConfirm();
 
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
   // The screen is readable by roles that may not act on it, so the new request
@@ -263,23 +264,50 @@ export default function LeavesPage() {
       return;
     }
     const reversing = leave.status === "APPROVED";
-    const ok = await confirmAction({
-      title: reversing ? t("ui.cancelTheLeave") : t("common.delete"),
-      message: reversing
-        ? t("ui.theApprovedLeaveWillBe", { p1: leave.daysCount, p2: leave.Employee?.fullNameAr || leave.Employee?.fullName || "" })
-        : `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
-      confirmLabel: reversing ? t("ui.cancelTheLeave") : t("common.delete"),
-    });
-    if (!ok) return;
-    try {
+    if (!reversing) {
+      const ok = await confirmAction({
+        title: t("common.delete"),
+        message: `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
+        confirmLabel: t("common.delete"),
+      });
+      if (!ok) return;
       const res = await fetch("/api/hr/leaves", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: leave.id }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error || t("common.error"));
+      if (!res.ok) {
+        toastError(data?.error || t("common.error"));
+        return;
+      }
       toastSuccess(t("common.deletedSuccessfully"));
+      reload();
+      return;
+    }
+
+    // Cancelling an approved leave returns the days to the balance and keeps the
+    // request in the log as «ملغاة», so the reason is part of the record (T6).
+    const answer = await reasonConfirm({
+      title: t("ui.cancelTheLeave"),
+      message: t("ui.cancelLeaveKeepsTheRequest", {
+        p1: leave.daysCount,
+        p2: leave.Employee?.fullNameAr || leave.Employee?.fullName || "",
+      }),
+      confirmLabel: t("ui.cancelTheLeave"),
+      reasonLabel: t("ui.cancelReason"),
+      reasonPlaceholder: t("ui.cancelReasonPlaceholder"),
+    });
+    if (!answer.confirmed) return;
+    try {
+      const res = await fetch("/api/hr/leaves", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: leave.id, reason: answer.reason }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || t("common.error"));
+      toastSuccess(t("ui.theLeaveWasCancelled"));
       reload();
     } catch (err) {
       toastError(errorMessage(err, t("common.error")));

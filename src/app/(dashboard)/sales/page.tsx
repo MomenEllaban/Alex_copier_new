@@ -1496,7 +1496,11 @@ export default function SalesPage() {
         const targetCompanyId = interForm.toCompanyId;
         const targetTier = COMPANY_ORDER_TIERS[targetCompanyId] || "sectori";
         if (productChanged && targetCompanyId && product) {
-          merged.internalPrice = String(getProductTierPrice(product, targetTier));
+          // The internal purchase price is what the selling company paid for the
+          // item, never the destination's selling price. Copying the tier price
+          // here charged the buying company a sale price on a transfer: a part
+          // that cost 150 moved internally at 1,000 (T1).
+          merged.internalPrice = product.purchasePrice ? String(product.purchasePrice) : "";
         }
         if (product) {
           if (productChanged) {
@@ -1565,7 +1569,16 @@ export default function SalesPage() {
       }));
     if (!items.length) { toastError(t("errors.INVALID_SALE_ITEMS")); return; }
     if (items.some((item) => item.internalPrice <= 0)) {
-      toastError(t("ui.theInternalPurchasePriceMust"));
+      // A zero internal price is a missing cost, not a cheap transfer: name the
+      // line so the operator knows which item needs its cost.
+      const missing = items
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => item.internalPrice <= 0)
+        .map(({ index }) => {
+          const product = products.find((candidate) => candidate.id === interRows[index]?.productId);
+          return product?.name ?? `#${index + 1}`;
+        });
+      toastError(t("ui.interCostMissing", { p1: missing.join(" · ") }));
       return;
     }
     if (!interForm.fromCompanyId || !interForm.toCompanyId || !interForm.customerId) {

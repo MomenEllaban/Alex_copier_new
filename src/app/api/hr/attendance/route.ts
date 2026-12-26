@@ -160,11 +160,24 @@ async function POST__raw(request: Request) {
     // Late minutes come from the employee's shift, which is the only rule the
     // system holds. An employee with no shift gets none, and the column stays
     // as it was rather than being given a number nothing supports.
+    // The shift on the employee wins; a company with no per-employee shifts still
+    // has a working day, so the company's own hours are the fallback. Without it
+    // there was nowhere to say the day starts at 9:00, and every punch read «في
+    // الموعد» (T2).
     const shiftRow = await prisma.employee.findUnique({
       where: { id: employeeId },
-      select: { Shift: { select: { startTime: true, gracePeriod: true } } },
+      select: { companyId: true, Shift: { select: { startTime: true, gracePeriod: true } } },
     });
-    const lateMinutes = nonWorkingStatus ? 0 : lateMinutesFor(inAt, shiftRow?.Shift ?? null);
+    const companyShift = shiftRow?.Shift
+      ? null
+      : await prisma.hrSetting
+          .findUnique({
+            where: { companyId: shiftRow?.companyId ?? "" },
+            select: { workStartTime: true, lateGraceMinutes: true },
+          })
+          .then((row) => (row ? { startTime: row.workStartTime, gracePeriod: row.lateGraceMinutes } : null))
+          .catch(() => null);
+    const lateMinutes = nonWorkingStatus ? 0 : lateMinutesFor(inAt, shiftRow?.Shift ?? companyShift ?? null);
 
     const record = await prisma.dailyAttendanceRecord.upsert({
       where: { employeeId_date: { employeeId, date } },

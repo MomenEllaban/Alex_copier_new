@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   attendanceFindMany: vi.fn(),
   attendanceUpsert: vi.fn(),
   employeeFindUnique: vi.fn(),
+  hrSettingFindUnique: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-helpers", () => ({
@@ -25,8 +26,10 @@ vi.mock("@/lib/prisma", () => ({
       findMany: mocks.attendanceFindMany,
       upsert: mocks.attendanceUpsert,
     },
-    // The shift is read to compute the delay; no shift here, so no minutes.
+    // The shift is read to compute the delay; with no shift on the employee the
+    // company's own working day is used (T2).
     employee: { findUnique: mocks.employeeFindUnique },
+    hrSetting: { findUnique: mocks.hrSettingFindUnique },
   },
 }));
 vi.mock("@/lib/api-errors", () => ({
@@ -46,6 +49,8 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
     mocks.findEmployeeForActor.mockResolvedValue({ id: "e1", companyId: "c1" });
     mocks.attendanceFindMany.mockResolvedValue([]);
     mocks.attendanceUpsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => create);
+    mocks.employeeFindUnique.mockResolvedValue({ companyId: "c1", Shift: null });
+    mocks.hrSettingFindUnique.mockResolvedValue({ workStartTime: "09:00", lateGraceMinutes: 15 });
   });
 
   it("queries the Africa/Cairo day window around midnight in GET", async () => {
@@ -148,6 +153,27 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
     expect(call.update.firstIn).toBeNull();
     expect(call.update.lastOut).toBeNull();
     expect(call.update.workedMinutes).toBe(0);
+  });
+
+  it("counts lateness from the company's working day when the employee has no shift", async () => {
+    // T2: the grace period existed but there was nowhere to say when the day
+    // starts, so a 10:00 punch read «في الموعد».
+    const res = await POST(new Request("http://localhost/api/hr/attendance", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "e1",
+        date: "2026-12-04",
+        notes: "بصمة متأخرة",
+        firstIn: "2026-12-04T10:00",
+        lastOut: "2026-12-04T17:00",
+      }),
+    }));
+    expect(res.status).toBe(201);
+    const call = mocks.attendanceUpsert.mock.calls[0][0];
+    // 10:00 against a 09:00 start with a 15-minute grace = 45 minutes late.
+    expect(call.create.lateMinutes).toBe(45);
+    expect(call.create.status).toBe("LATE");
   });
 
   it("rejects check-out before check-in with OUT_BEFORE_IN", async () => {
