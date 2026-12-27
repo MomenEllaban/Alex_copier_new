@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useI18n, type TFn } from "@/i18n/context";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { apiErrorMessage } from "@/lib/api-client";
 import { getErrorDefinition } from "@/lib/error-catalog";
 import RefreshButton from "@/components/RefreshButton";
@@ -81,6 +82,30 @@ export default function ErrorReportsPage() {
   const { canAct } = usePermissions();
   const canEditReports = canAct("settings", "edit");
   const [reports, setReports] = useState<ErrorReport[]>([]);
+  // The sweep asks why and says how many reports it takes — the count is the
+  // whole point of the dialog here, since it is not one record.
+  const [sweepOpen, setSweepOpen] = useState(false);
+  const [sweepBusy, setSweepBusy] = useState(false);
+  const [sweepError, setSweepError] = useState<string | null>(null);
+
+  const clearInbox = async (reason: string) => {
+    setSweepBusy(true);
+    setSweepError(null);
+    const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setSweepBusy(false);
+    if (!res.ok) {
+      setSweepError(apiErrorMessage(data, t));
+      return;
+    }
+    setSweepOpen(false);
+    success(`${t("common.errorInbox.Cleared")} (${data.deleted ?? 0})`);
+    load();
+  };
   // Both filters open on «الكل»: an inbox that hides reports by default is an
   // inbox nobody trusts. Narrowing it is the reader's choice, one click away.
   const [filter, setFilter] = useState("ALL");
@@ -164,27 +189,7 @@ export default function ErrorReportsPage() {
           <button
             type="button"
             disabled={reports.length === 0}
-            onClick={() => {
-              // A browser pop-up was the only guard, and a click that swept the
-              // whole inbox needs a dialog that says how many reports it takes
-              // and cannot be dismissed by reflex.
-              void (async () => {
-                const confirmed = await confirmAction({
-                  title: t("common.errorInbox.Clear"),
-                  message: `${t("common.errorInbox.ClearConfirm")} (${formatNumberByLocale(total, locale)})`,
-                  confirmLabel: t("common.errorInbox.Clear"),
-                });
-                if (!confirmed) return;
-                const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}`, { method: "DELETE" });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                  toastError(apiErrorMessage(data, t));
-                  return;
-                }
-                success(`${t("common.errorInbox.Cleared")} (${data.deleted ?? 0})`);
-                load();
-              })();
-            }}
+            onClick={() => { setSweepError(null); setSweepOpen(true); }}
             className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
           >
             {t("common.errorInbox.Clear")}
@@ -403,6 +408,22 @@ export default function ErrorReportsPage() {
           />
         </div>
       )}
+
+      <GuardedDeleteDialog
+        open={sweepOpen}
+        title={t("common.errorInbox.Clear")}
+        subject={`${t("common.errorInbox.ClearConfirm")}`}
+        consequences={[
+          t("ui.p1ReportsWillBeDeleted", { p1: formatNumberByLocale(total, locale) }),
+          t("ui.whatIsDeletedIsCopiedToTheChangeLogBeforeItGoes"),
+          t("ui.reportsOutsideTheCurrentFilterStay"),
+        ]}
+        confirmLabel={t("common.errorInbox.Clear")}
+        busy={sweepBusy}
+        error={sweepError}
+        onCancel={() => { setSweepOpen(false); setSweepError(null); }}
+        onConfirm={clearInbox}
+      />
     </div>
   );
 }

@@ -4739,7 +4739,10 @@
     "itsJournalEntryIsReversedNotErased": "قيده بيتعكس بقيد عكسي بالسبب — مش بيتمسح، والسجل بيفضل يوري الاتنين.",
     "thePaymentsAndCapitalAlreadyRecordedStayAsTheyAre": "الدفعات ورأس المال المسجلين قبل كده بيفضلوا زي ما هم.",
     "theDistributionLeavesTheInvestorReportAndHisShareGoesBack": "التوزيعة بتتشال من تقرير المستثمر، ونصيبه في الدورة بيرجع زي ما كان قبل التوزيع.",
-    "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "الأرباح المسجلة للدورة نفسها بتفضل زي ما هي — اللي بيتشال هو التوزيع بس."
+    "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "الأرباح المسجلة للدورة نفسها بتفضل زي ما هي — اللي بيتشال هو التوزيع بس.",
+    "p1ReportsWillBeDeleted": "هيتمسح {p1} بلاغ بالفلتر اللي على الشاشة دلوقتي.",
+    "whatIsDeletedIsCopiedToTheChangeLogBeforeItGoes": "البلاغات بتتنسخ في سجل التغييرات قبل ما تتمسح، فالسبب واللي اتمسح بيتفضلوا موثقين.",
+    "reportsOutsideTheCurrentFilterStay": "أي بلاغ بره الفلتر الحالي مش هيتأثر."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

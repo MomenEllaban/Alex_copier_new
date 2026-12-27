@@ -117,6 +117,12 @@ async function DELETE__raw(request: Request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "ALL";
     const kind = searchParams.get("kind") || "ALL";
+    // The sweep asks why before it runs; the reason goes in the log with the
+    // rows it took. The old fixed sentence stays as the fallback.
+    const sweepBody = await request.clone().json().catch(() => null);
+    const sweepReason = typeof (sweepBody as { reason?: unknown } | null)?.reason === "string"
+      ? ((sweepBody as { reason: string }).reason).trim()
+      : "";
     const where = {
       ...(status === "ALL" ? {} : { status }),
       ...(kind === "ALL" ? {} : { kind }),
@@ -139,7 +145,7 @@ async function DELETE__raw(request: Request) {
         entity: "ErrorReport",
         action: "DELETE",
         before: {
-          reason: "مسح المعروض من شاشة بلاغات الأخطاء",
+          reason: sweepReason || "مسح المعروض من شاشة بلاغات الأخطاء",
           deletedRecords: doomed.map((row) => ({
             code: row.code,
             kind: row.kind,

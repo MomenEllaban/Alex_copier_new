@@ -4739,7 +4739,10 @@
     "itsJournalEntryIsReversedNotErased": "Its journal entry is reversed with a mirror entry carrying the reason — not erased, and the ledger keeps showing both.",
     "thePaymentsAndCapitalAlreadyRecordedStayAsTheyAre": "The payments and capital already recorded stay as they are.",
     "theDistributionLeavesTheInvestorReportAndHisShareGoesBack": "The distribution leaves the investor's report and his share for the cycle goes back to what it was before it.",
-    "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "The profit recorded for the cycle itself stays as it is — only the distribution goes."
+    "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "The profit recorded for the cycle itself stays as it is — only the distribution goes.",
+    "p1ReportsWillBeDeleted": "{p1} reports will be deleted, matching the filter on the screen now.",
+    "whatIsDeletedIsCopiedToTheChangeLogBeforeItGoes": "The reports are copied into the change log before they go, so the reason and what was deleted stay on record.",
+    "reportsOutsideTheCurrentFilterStay": "Any report outside the current filter is left alone."
   },
   "guides": {
     "contentsNav": "Guides contents",
