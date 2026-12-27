@@ -115,7 +115,7 @@ export default function OpeningBalancesPage() {
   /** The window before the posting: the entry, the balancing figure, and what else it writes. */
   const [preview, setPreview] = useState<ImpactPreview | null>(null);
   /** Which save the open window belongs to: the posting itself, or the stock value. */
-  const [previewKind, setPreviewKind] = useState<"opening" | "stock" | "reverse">("opening");
+  const [previewKind, setPreviewKind] = useState<"opening" | "stock" | "reverse" | "adjust">("opening");
   const toast = useToast();
 
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
@@ -432,7 +432,7 @@ export default function OpeningBalancesPage() {
     return Math.round((value - adjusting.current) * 100) / 100;
   }, [adjusting, adjustAmount]);
 
-  const submitAdjust = useCallback(async () => {
+  const submitAdjust = useCallback(async (previewShown = false) => {
     if (!adjusting || !companyId) return;
     if (Math.abs(adjustDelta) < 0.005) {
       toast.error(
@@ -448,6 +448,41 @@ export default function OpeningBalancesPage() {
           ? "Write the reason for the correction — it posts a journal entry."
           : "اكتب سبب التصحيح — التصحيح بيسجّل قيد في اليومية، ولازم يبقى واضح ليه.",
       );
+      return;
+    }
+    // The window first: what the line was posted with, what earlier corrections
+    // did to it, and the entry this correction writes.
+    if (!previewShown) {
+      setAdjustBusy(true);
+      try {
+        const res = await fetch("/api/opening-balances/adjust", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            companyId,
+            kind: adjusting.kind,
+            refId: adjusting.refId,
+            newAmount: Number(adjustAmount),
+            expectedCurrent: adjusting.current,
+            action: "preview",
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          toast.error(data?.error || (isEnAdjust ? "The correction did not go through." : "التصحيح متمّش."));
+          if (data?.code === "STALE_BALANCE") {
+            setAdjusting(null);
+            await load();
+          }
+          return;
+        }
+        setPreview(data);
+        setPreviewKind("adjust");
+      } catch {
+        toast.error(isEnAdjust ? "The correction did not go through." : "التصحيح متمّش.");
+      } finally {
+        setAdjustBusy(false);
+      }
       return;
     }
     setAdjustBusy(true);
@@ -1308,7 +1343,9 @@ export default function OpeningBalancesPage() {
         busy={busy}
         confirmLabel={previewKind === "reverse"
           ? (locale === "en" ? "Reverse the entry" : "اعكس القيد")
-          : t("openingBalances.post")}
+          : previewKind === "adjust"
+            ? (locale === "en" ? "Record the correction" : "سجّل التصحيح")
+            : t("openingBalances.post")}
         onCancel={() => {
           if (busy) return;
           setPreview(null);
@@ -1318,6 +1355,7 @@ export default function OpeningBalancesPage() {
           setPreview(null);
           if (kind === "stock") void postUnpostedStock(true);
           else if (kind === "reverse") void reverseOpening(true);
+          else if (kind === "adjust") void submitAdjust(true);
           else void submit(true);
         }}
       />
