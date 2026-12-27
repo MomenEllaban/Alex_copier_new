@@ -114,6 +114,8 @@ export default function OpeningBalancesPage() {
   const confirmAction = useConfirm();
   /** The window before the posting: the entry, the balancing figure, and what else it writes. */
   const [preview, setPreview] = useState<ImpactPreview | null>(null);
+  /** Which save the open window belongs to: the posting itself, or the stock value. */
+  const [previewKind, setPreviewKind] = useState<"opening" | "stock" | "reverse">("opening");
   const toast = useToast();
 
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
@@ -265,17 +267,35 @@ export default function OpeningBalancesPage() {
     [stockItems, priceById],
   );
 
-  const reverseOpening = useCallback(async () => {
+  const reverseOpening = useCallback(async (previewShown = false) => {
     if (!companyId) return;
     const isEn = locale === "en";
-    const ok = await confirmAction({
-      title: isEn ? "Reverse the opening entry?" : "تعكس القيد الافتتاحي؟",
-      message: isEn
-        ? "The books keep both the original entry and its reversal, and every customer, supplier, treasury and shelf goes back to where it was."
-        : "الدفاتر هتفضل فيها القيد الأصلى وقيد العكس، وكل عميل ومورد وخزينة وصنف هيرجعوا للى كانوا عليه.",
-      confirmLabel: isEn ? "Reverse the entry" : "اعكس القيد",
-    });
-    if (!ok) return;
+    // The window first: the mirror entry, the balances that go back, and the
+    // note that the original entry stays in the books as history.
+    if (!previewShown) {
+      setReversing(true);
+      try {
+        const res = await fetch("/api/opening-balances/reverse", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ companyId, action: "preview" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          toast.error(data?.code === "OPENING_STOCK_REVERSAL_BLOCKED"
+            ? t("openingBalances.stockReversalBlocked")
+            : data?.error ?? (isEn ? "The reversal did not go through." : "العكس متمّش."));
+          return;
+        }
+        setPreview(data);
+        setPreviewKind("reverse");
+      } catch {
+        toast.error(isEn ? "The reversal did not go through." : "العكس متمّش.");
+      } finally {
+        setReversing(false);
+      }
+      return;
+    }
     setReversing(true);
     try {
       const response = await fetch("/api/opening-balances/reverse", {
@@ -297,7 +317,7 @@ export default function OpeningBalancesPage() {
     } finally {
       setReversing(false);
     }
-  }, [companyId, confirmAction, load, locale, t, toast]);
+  }, [companyId, load, locale, t, toast]);
 
   const numbers = useMemo(
     () => ({
@@ -323,19 +343,33 @@ export default function OpeningBalancesPage() {
   const money = (value: number) => formatNumberByLocale(Math.round(value * 100) / 100, locale);
 
   /** Post the value of opening stock that arrived after the opening entry. */
-  const postUnpostedStock = async () => {
+  const postUnpostedStock = async (previewShown = false) => {
     const pending = state.unpostedStock;
     if (!pending || pending.value <= 0) return;
-    const confirmed = await confirmAction({
-      title: t("ui.postUnpostedStockTitle"),
-      message: t("ui.postUnpostedStockConfirm", {
-        p1: String(pending.count),
-        p2: money(pending.value),
-      }),
-      confirmLabel: t("ui.postUnpostedStockValue", { p1: money(pending.value) }),
-      dismissOnBackdrop: false,
-    });
-    if (!confirmed) return;
+    // One entry per product, at the product's own purchase price — the window
+    // shows the products and the values before they are posted.
+    if (!previewShown) {
+      setPostingStock(true);
+      try {
+        const res = await fetch("/api/opening-balances/stock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ companyId, action: "preview" }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          toast.error(apiErrorMessage(data, t));
+          return;
+        }
+        setPreview(data);
+        setPreviewKind("stock");
+      } catch {
+        toast.error(t("ui.couldNotPostTheOpeningStock"));
+      } finally {
+        setPostingStock(false);
+      }
+      return;
+    }
     setPostingStock(true);
     try {
       const res = await fetch("/api/opening-balances/stock", {
@@ -611,6 +645,7 @@ export default function OpeningBalancesPage() {
           return;
         }
         setPreview(data);
+        setPreviewKind("opening");
       } catch {
         toast.error(t("openingBalances.postFailed"));
       } finally {
@@ -795,7 +830,7 @@ export default function OpeningBalancesPage() {
                   the missing value as a supplementary opening entry. */}
               <button
                 type="button"
-                onClick={postUnpostedStock}
+                onClick={() => void postUnpostedStock()}
                 disabled={postingStock || state.unpostedStock.value <= 0}
                 className="mt-2 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
               >
@@ -809,7 +844,7 @@ export default function OpeningBalancesPage() {
           {canReverse && (
           <button
             type="button"
-            onClick={reverseOpening}
+            onClick={() => void reverseOpening()}
             disabled={reversing}
             className="mt-4 inline-flex items-center gap-2 rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
           >
@@ -1271,14 +1306,19 @@ export default function OpeningBalancesPage() {
         open={Boolean(preview)}
         preview={preview}
         busy={busy}
-        confirmLabel={t("openingBalances.post")}
+        confirmLabel={previewKind === "reverse"
+          ? (locale === "en" ? "Reverse the entry" : "اعكس القيد")
+          : t("openingBalances.post")}
         onCancel={() => {
           if (busy) return;
           setPreview(null);
         }}
         onConfirm={() => {
+          const kind = previewKind;
           setPreview(null);
-          void submit(true);
+          if (kind === "stock") void postUnpostedStock(true);
+          else if (kind === "reverse") void reverseOpening(true);
+          else void submit(true);
         }}
       />
     </div>

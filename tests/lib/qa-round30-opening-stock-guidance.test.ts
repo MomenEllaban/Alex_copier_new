@@ -44,8 +44,12 @@ describe("the report repairs from where the problem shows", () => {
   });
 
   it("the endpoint honours a single product and still refuses a double post", () => {
-    expect(route).toContain("const only = Array.isArray(body?.productIds)");
-    expect(route).toContain(".filter(\n        (candidate) => !only || only.has(candidate.productId),\n      );");
+    // The posting moved into the service the preview also runs; the single-product
+    // filter and the skip-already-posted rule live there now.
+    const service = readFileSync("src/lib/accounting/opening-stock-service.ts", "utf8");
+    expect(service).toContain("const only = Array.isArray(input.productIds)");
+    expect(service).toContain("candidates.filter((candidate) => !only || only.has(candidate.productId))");
+    expect(route).toContain("postOpeningStock({ companyId, productIds: body?.productIds })");
   });
 
   it("both languages carry the words", () => {
