@@ -30,6 +30,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { useSaveOnce } from "@/lib/use-save-once";
 import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { buildExpenseBatchBody, expenseRowsTotal } from "@/lib/expenses/expense-batch-body";
+import { ExpenseRowsEditor, makeExpenseRow, type ExpenseRowValue } from "@/components/expenses/ExpenseRowsEditor";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import { notifyDataChanged } from "@/lib/data-events";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -223,9 +224,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   // The batch the last save wrote, so the screen can print and reverse the whole
   // operation instead of hunting its vouchers one by one.
   const [lastBatch, setLastBatch] = useState<{ batchId: string; count: number } | null>(null);
-  const [expenseRows, setExpenseRows] = useState<
-    { id: string; categoryId: string; description: string; amount: string }[]
-  >([{ id: "exp-1", categoryId: "", description: "", amount: "" }]);
+  const [expenseRows, setExpenseRows] = useState<ExpenseRowValue[]>([makeExpenseRow("exp-1")]);
   const [errorMsg, setErrorMsg] = useState("");
 
   const [partyBalanceState, setPartyBalanceState] = useState<{
@@ -498,18 +497,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   // expenses batch, which writes a voucher and an entry per line.
   const expenseBatch = isExpenseParty && expenseRows.length > 1;
   const voucherAmount = isExpenseParty ? expenseTotal : amountNum;
-  const updateExpenseRow = (
-    id: string,
-    patch: Partial<{ categoryId: string; description: string; amount: string }>,
-  ) => setExpenseRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
-  const addExpenseRow = () =>
-    setExpenseRows((prev) => [
-      ...prev,
-      { id: `exp-${Date.now()}-${prev.length}`, categoryId: "", description: "", amount: "" },
-    ]);
-  const removeExpenseRow = (id: string) =>
-    setExpenseRows((prev) => (prev.length === 1 ? prev : prev.filter((row) => row.id !== id)));
-
   const voucherDescription = isExpenseParty
     ? expenseRows.length === 1
       ? expenseRows[0].description.trim()
@@ -1585,98 +1572,23 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
 
           {isExpenseParty && (
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-slate-700">{t("ui.expenseLines")}</p>
-                <p className="text-xs font-bold text-slate-900">
-                  {t("ui.expenseLineTotal")}: {formatNumberAr(expenseTotal)} {t("ui.egp")}
-                </p>
-              </div>
-              <div className="space-y-2">
-                {expenseRows.map((row, index) => (
-                  <div key={row.id} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                    <div className="flex items-center gap-2 sm:col-span-1">
-                      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-white px-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
-                        {index + 1}
-                      </span>
-                    </div>
-                    <select
-                      value={row.categoryId}
-                      onChange={(e) => updateExpenseRow(row.id, { categoryId: e.target.value })}
-                      disabled={!formCompanyId}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs sm:col-span-4"
-                    >
-                      <option value="">{t("ui.generalTreasuryExpenses")}</option>
-                      {formExpenseCategories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      value={row.description}
-                      onChange={(e) => updateExpenseRow(row.id, { description: e.target.value })}
-                      placeholder={t("ui.description_2")}
-                      className="rounded-lg border border-slate-200 px-2 py-2 text-xs sm:col-span-4"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={row.amount}
-                      onChange={(e) => updateExpenseRow(row.id, { amount: e.target.value })}
-                      placeholder="0.00"
-                      className="rounded-lg border border-slate-200 px-2 py-2 text-xs font-bold sm:col-span-2"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeExpenseRow(row.id)}
-                      disabled={expenseRows.length === 1}
-                      className="rounded-lg border border-red-200 bg-white px-2 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-40 sm:col-span-1"
-                      aria-label={t("ui.deleteLine")}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={addExpenseRow}
-                  className="rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-50"
-                >
-                  + {t("ui.addExpenseLine")}
-                </button>
-                <SelectWithAdd
-                  value=""
-                  onChange={(id) => {
-                    setExpenseCategories((prev) =>
-                      prev.some((cat) => cat.id === id)
-                        ? prev
-                        : [{ id, name: t("ui.newExpenseCategory"), companyId: formCompanyId }, ...prev],
-                    );
-                  }}
-                  options={[]}
-                  placeholder={t("ui.addANewExpenseCategory")}
-                  disabled={!formCompanyId}
-                  quickAddTitle={t("ui.addANewExpenseCategory")}
-                  quickAddFields={[
-                    { key: "companyId", label: t("ui.company_3"), type: "hidden" },
-                    { key: "name", label: t("ui.expenseCategoryName"), required: true, colSpan: 2 },
-                  ]}
-                  quickAddDefaults={{ companyId: formCompanyId }}
-                  quickAddEndpoint="/api/expense-categories"
-                  notifyEntities={["expenses"]}
-                  onQuickAddSuccess={(item) => {
-                    setExpenseCategories((prev) =>
-                      prev.some((cat) => cat.id === item.id)
-                        ? prev
-                        : [{ id: item.id, name: item.name, companyId: item.companyId || formCompanyId }, ...prev],
-                    );
-                    toastSuccess(t("ui.theExpenseCategoryWasAdded"));
-                  }}
-                />
-              </div>
+              {/* The same editor the expenses screen uses: these are the same
+                  records, so they are entered the same way. */}
+              <ExpenseRowsEditor
+                rows={expenseRows}
+                onRowsChange={setExpenseRows}
+                categories={formExpenseCategories}
+                companyId={formCompanyId}
+                companies={companies}
+                onCategoryAdded={(item) => {
+                  setExpenseCategories((prev) =>
+                    prev.some((cat) => cat.id === item.id)
+                      ? prev
+                      : [{ id: item.id, name: item.name, companyId: item.companyId || formCompanyId }, ...prev],
+                  );
+                  toastSuccess(t("ui.theExpenseCategoryWasAdded"));
+                }}
+              />
               {expenseBatch && (
                 <p className="mt-2 rounded-md bg-sky-50 px-2 py-1 text-[11px] font-medium text-sky-800">
                   {t("ui.oneSaveMakesOneVoucherPerLine")}

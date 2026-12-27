@@ -53,9 +53,14 @@ describe("no form answers a bare «مطلوب»", () => {
   });
 
   it("the inline row refusals name their own field", () => {
+    // The row refusals live in the one editor both entry points use (the
+    // expenses screen and the voucher's «مصروف» party write the same records).
+    const rows = read("src/components/expenses/ExpenseRowsEditor.tsx");
+    expect(rows).toContain('اختار «${t("ui.expenseCategory")}»');
+    expect(rows).toContain('اكتب «${t("common.description")}»');
+    // And the screen still uses that editor rather than its own copy.
     const expenses = read("src/app/(dashboard)/expenses/page.tsx");
-    expect(expenses).toContain('اختار «${t("ui.expenseCategory")}»');
-    expect(expenses).toContain('اكتب «${t("common.description")}»');
+    expect(expenses).toContain("<ExpenseRowsEditor");
     const suppliers = read("src/app/(dashboard)/suppliers/page.tsx");
     expect(suppliers).toContain('اكتب «${t("suppliers.name")}»');
   });

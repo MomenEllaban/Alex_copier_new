@@ -21,6 +21,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SelectWithAdd from "@/components/SelectWithAdd";
+import { ExpenseRowsEditor } from "@/components/expenses/ExpenseRowsEditor";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
 import { DateOnlyCell } from "@/components/DateOnlyCell";
@@ -751,107 +752,26 @@ export default function FinancePage() {
               </div>
             )}
 
-            <div className="space-y-3">
-              {!editingId && (
-                <div className="hidden gap-3 px-1 text-xs font-medium text-slate-500 md:grid md:grid-cols-[1.25fr_0.7fr_1.3fr]">
-                  <span>{t("finance.category")}</span>
-                  <span>{t("common.amount")}</span>
-                  <span>{t("common.description")}</span>
-                </div>
-              )}
-
-              {rows.map((row, index) => (
-                <div key={row.key} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-white px-1.5 text-xs text-slate-500 ring-1 ring-slate-200">{index + 1}</span>
-                      {t("finance.rowNumber")}
-                    </span>
-                    {!editingId && rows.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeExpenseRow(row.key)}
-                        title={t("finance.removeRow")}
-                        aria-label={t("finance.removeRow")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                      >
-                        <Trash2 size={13} />{t("common.remove")}
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid gap-3 md:grid-cols-[1.25fr_0.7fr_1.3fr]">
-                    <SelectWithAdd
-                      hideLabel
-                      value={row.categoryId}
-                      onChange={(value) => selectCategory(row.key, value)}
-                      options={formCategoryOptions}
-                      placeholder={t("finance.selectCategory")}
-                      buttonTitle={t("finance.addCategory")}
-                      required
-                      disabled={!companyId}
-                      quickAddTitle={t("finance.addCategory")}
-                      quickAddFields={[
-                        { key: "name", label: t("finance.categoryName"), required: true },
-                        { key: "companyId", label: t("common.company"), type: "select", required: true, options: companies.map((c) => ({ value: c.id, label: c.name })) },
-                      ]}
-                      quickAddDefaults={{ companyId }}
-                      quickAddEndpoint="/api/expense-categories"
-                      onQuickAddSuccess={(item) => {
-                        const newCompanyId = item.companyId || companyId;
-                        setCategories((prev) => [...prev, { id: item.id, name: item.name, companyId: newCompanyId }]);
-                        patchRow(row.key, { categoryId: item.id, category: item.name });
-                        // This saves a بند مصروف, not a مصروف: name the thing it saved.
-                        toastSuccess(successMessage({ action: "saved", entity: "بند مصروف", reference: item.name ?? null, locale }));
-                        notifyDataChanged(["expenses"]);
-                      }}
-                    />
-                    {invalidRowIndex === index && !row.categoryId && !row.category.trim() && (
-                      <p className="text-xs text-red-600 md:col-span-3" role="alert">{`اختار «${t("ui.expenseCategory")}»`}</p>
-                    )}
-                    <input
-                      type="number"
-                      value={row.amount}
-                      onChange={(e) => patchRow(row.key, { amount: e.target.value })}
-                      placeholder={t("common.amount")}
-                      aria-label={t("common.amount")}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                      min="0"
-                      step="0.01"
-                    />
-                    {invalidRowIndex === index && (!Number.isFinite(Number(row.amount)) || Number(row.amount) <= 0) && (
-                      <p className="text-xs text-red-600" role="alert">{t("finance.invalidRow")}</p>
-                    )}
-                    <textarea
-                      value={row.description}
-                      onChange={(e) => patchRow(row.key, { description: e.target.value })}
-                      placeholder={t("common.description")}
-                      aria-label={t("common.description")}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      rows={2}
-                      required
-                    />
-                    {invalidRowIndex === index && !row.description.trim() && (
-                      <p className="text-xs text-red-600" role="alert">{`اكتب «${t("common.description")}»`}</p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {!editingId && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={addExpenseRow}
-                  disabled={rows.length >= MAX_EXPENSE_ROWS}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Plus size={15} />{t("finance.addRow")}
-                </button>
-                <span className="text-xs text-slate-400">{t("finance.maxRows")}</span>
-              </div>
-            )}
+            {/* One editor for both entry points: the expenses screen and the
+                cash payment voucher's «مصروف» party write the same records. */}
+            <ExpenseRowsEditor
+              rows={rows}
+              onRowsChange={setRows}
+              categories={formCategoryOptions.map((option) => ({ id: option.value, name: option.label }))}
+              companyId={companyId}
+              companies={companies}
+              editing={Boolean(editingId)}
+              maxRows={MAX_EXPENSE_ROWS}
+              invalidRowIndex={invalidRowIndex}
+              showTotal={false}
+              onCategoryAdded={(item) => {
+                const newCompanyId = item.companyId || companyId;
+                setCategories((prev) => [...prev, { id: item.id, name: item.name, companyId: newCompanyId }]);
+                // This saves a بند مصروف, not a مصروف: name the thing it saved.
+                toastSuccess(successMessage({ action: "saved", entity: "بند مصروف", reference: item.name ?? null, locale }));
+                notifyDataChanged(["expenses"]);
+              }}
+            />
 
             <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-3 border-t border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
