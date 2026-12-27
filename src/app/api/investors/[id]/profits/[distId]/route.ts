@@ -1,16 +1,22 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string; distId: string }> },
 ) {
   try {
+    // The dialog asks why before it sends; the reason rides on the change-log row.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
     const actor = await requireAction("investors", "delete");
     if (!actor) {
       const authed = await requireAuth();

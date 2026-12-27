@@ -47,12 +47,6 @@ const STILL_ON_A_BARE_CONFIRM: Record<string, string> = {
   "src/app/(dashboard)/sales/page.tsx": "the second delete on the screen is still a bare confirm",
   "src/app/(dashboard)/workshop-daily/page.tsx": "one of its two deletes is still a bare confirm",
   "src/components/roles/RolesPermissionsPage.tsx": "the delete inside the permissions editor",
-  "src/components/InvestorStatementModal.tsx":
-    "deletes an investor payment from the statement overlay behind a bare confirm",
-  "src/components/RecordInvestorPaymentModal.tsx":
-    "deletes a recorded investor payment behind a bare confirm",
-  "src/app/(dashboard)/reports/investors/page.tsx":
-    "deletes an investor payment from the report screen behind a bare confirm",
 };
 
 describe("every delete says what it does and asks why", () => {

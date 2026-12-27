@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { formatNumberAr } from "@/lib/format-number";
 import { Save, Wallet, AlertCircle, Trash2, Sparkles } from "lucide-react";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SubmitButton from "@/components/SubmitButton";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
@@ -238,31 +239,39 @@ export default function RecordInvestorPaymentModal({
     }
   };
 
-  const handleDelete = async () => {
-    if (!payment || saving || deleting) return;
-    const confirmed = await confirmAction({
-      title: t("ui.deleteAndReverseTheInvestor"),
-      message: t("ui.areYouSureYouWant_15", { p1: payment.docNumber || "", p2: formatNumberAr(payment.amount) }),
-      confirmLabel: t("common.delete"),
-    });
-    if (!confirmed) return;
+  // The one delete dialog: the payment by document number and amount, what
+  // reversing it does to the investor's balance and the box, and the reason.
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const handleDelete = () => {
+    if (!payment || saving || deleting) return;
+    setDeleteError(null);
+    setDeleteOpen(true);
+  };
+
+  const deleteConfirmed = async (reason: string) => {
+    if (!payment) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       const res = await fetch(`/api/investors/${investor.id}/payments/${payment.id}`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toastError(data?.error || apiErrorMessage(data, t));
+        setDeleteError(data?.error || apiErrorMessage(data, t));
         return;
       }
+      setDeleteOpen(false);
       toastSuccess(t("ui.thePaymentWasDeletedAnd"));
       notifyDataChanged(["investors", "treasury"]);
       await Promise.resolve(onSuccess());
       onClose();
     } catch {
-      toastError(t("common.error"));
+      setDeleteError(t("common.error"));
     } finally {
       setDeleting(false);
     }
@@ -470,6 +479,21 @@ export default function RecordInvestorPaymentModal({
           </div>
         </div>
       </form>
+
+      <GuardedDeleteDialog
+        open={deleteOpen && Boolean(payment)}
+        title={t("ui.deleteAndReverseTheInvestor")}
+        subject={payment ? `سند ${payment.docNumber || "—"} · ${formatNumberAr(payment.amount)} ج.م` : undefined}
+        consequences={[
+          t("ui.thePaymentIsReversedNotErased"),
+          t("ui.theInvestorSBalanceGoesBackUpByTheAmount"),
+          t("ui.theTreasuryVoucherAndItsEntryAreReversedWithIt"),
+        ]}
+        busy={deleting}
+        error={deleteError}
+        onCancel={() => { setDeleteOpen(false); setDeleteError(null); }}
+        onConfirm={deleteConfirmed}
+      />
     </FormModal>
   );
 }

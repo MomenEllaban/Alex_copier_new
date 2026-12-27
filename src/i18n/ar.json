@@ -4731,7 +4731,15 @@
     "theLastGeneralManagerCannotBeDeleted": "مينفعش تحذف حسابك، ولا آخر مدير عام في النظام.",
     "theRoleLeavesTheRolesListAndTheAssignmentForm": "الدور بيتشال من قائمة الأدوار ومن نموذج إسناد المستخدمين، ومش هيتسند لحد تاني.",
     "aRoleThatSomeoneStillHoldsIsRefusedWithTheirCount": "لو فيه مستخدمين على الدور، الحذف بيترفض ويقولك عددهم — انقلهم لدور تاني الأول.",
-    "theSystemRolesCannotBeDeletedAtAll": "أدوار النظام الأساسية مينفعش تتحذف خالص."
+    "theSystemRolesCannotBeDeletedAtAll": "أدوار النظام الأساسية مينفعش تتحذف خالص.",
+    "thePaymentIsReversedNotErased": "الدفعة بتتعكس مش بتتمسح: أثرها في الحساب والسجل بيفضل، وبيتضاف قيد عكسي بالسبب.",
+    "theInvestorSBalanceGoesBackUpByTheAmount": "رصيد المستثمر بيرجع يزيد بالمبلغ اللي اتدفع، زي ما كان قبل الدفعة.",
+    "theTreasuryVoucherAndItsEntryAreReversedWithIt": "سند الخزينة المرتبط بيها بيتعكس هو كمان، فالصندوق بيرجع زي ما كان.",
+    "theAccrualLeavesTheInvestorStatementAndItsBalance": "بند الأرباح بيتشال من كشف المستثمر، ورصيده بيرجع زي ما كان قبل البند.",
+    "itsJournalEntryIsReversedNotErased": "قيده بيتعكس بقيد عكسي بالسبب — مش بيتمسح، والسجل بيفضل يوري الاتنين.",
+    "thePaymentsAndCapitalAlreadyRecordedStayAsTheyAre": "الدفعات ورأس المال المسجلين قبل كده بيفضلوا زي ما هم.",
+    "theDistributionLeavesTheInvestorReportAndHisShareGoesBack": "التوزيعة بتتشال من تقرير المستثمر، ونصيبه في الدورة بيرجع زي ما كان قبل التوزيع.",
+    "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "الأرباح المسجلة للدورة نفسها بتفضل زي ما هي — اللي بيتشال هو التوزيع بس."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

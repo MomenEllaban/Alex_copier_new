@@ -2,6 +2,7 @@
 
 import { printHtmlPage } from "@/lib/print-document";
 import { formatNumberAr } from "@/lib/format-number";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import type { PrintCompany } from "@/lib/print-layout";
 import { useState } from "react";
 import {
@@ -155,28 +156,41 @@ export default function InvestorStatementModal({
     }
   };
 
-  const handleDeleteProfit = async (entry: InvestorStatementEntry) => {
-    const confirmed = await confirmAction({
-      title: t("ui.deleteTheProfitAccrual"),
-      message: t("ui.areYouSureYouWant_14", { p1: entry.label, p2: formatNumberAr(entry.credit).replace(/\u061C/g, "") }),
-      confirmLabel: t("common.delete"),
-    });
-    if (!confirmed) return;
+  // The one delete dialog: the accrual by its label and amount, what removing it
+  // does to the investor's position, and the reason.
+  const [profitDelete, setProfitDelete] = useState<InvestorStatementEntry | null>(null);
+  const [profitDeleteBusy, setProfitDeleteBusy] = useState(false);
+  const [profitDeleteError, setProfitDeleteError] = useState<string | null>(null);
 
+  const handleDeleteProfit = (entry: InvestorStatementEntry) => {
+    setProfitDeleteError(null);
+    setProfitDelete(entry);
+  };
+
+  const deleteProfit = async (reason: string) => {
+    const entry = profitDelete;
+    if (!entry) return;
+    setProfitDeleteBusy(true);
+    setProfitDeleteError(null);
     try {
       const res = await fetch(`/api/investors/${statement.investorId}/profits/${entry.id}`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toastError(data?.error || t("ui.couldNotDeleteTheProfit"));
+        setProfitDeleteError(data?.error || t("ui.couldNotDeleteTheProfit"));
         return;
       }
+      setProfitDelete(null);
       toastSuccess(t("ui.theProfitItemWasDeleted"));
       notifyDataChanged(["investors"]);
       onChanged?.();
     } catch {
-      toastError(t("ui.anErrorOccurredWhileDeleting_3"));
+      setProfitDeleteError(t("ui.anErrorOccurredWhileDeleting_3"));
+    } finally {
+      setProfitDeleteBusy(false);
     }
   };
 
@@ -532,6 +546,21 @@ export default function InvestorStatementModal({
           </table>
         </div>
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(profitDelete)}
+        title={t("ui.deleteTheProfitAccrual")}
+        subject={profitDelete ? `${profitDelete.label} · ${formatNumberAr(profitDelete.credit)} ج.م` : undefined}
+        consequences={[
+          t("ui.theAccrualLeavesTheInvestorStatementAndItsBalance"),
+          t("ui.itsJournalEntryIsReversedNotErased"),
+          t("ui.thePaymentsAndCapitalAlreadyRecordedStayAsTheyAre"),
+        ]}
+        busy={profitDeleteBusy}
+        error={profitDeleteError}
+        onCancel={() => { setProfitDelete(null); setProfitDeleteError(null); }}
+        onConfirm={deleteProfit}
+      />
     </FormModal>
   );
 }

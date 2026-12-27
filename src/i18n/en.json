@@ -4731,7 +4731,15 @@
     "theLastGeneralManagerCannotBeDeleted": "You cannot delete your own account, or the last general manager.",
     "theRoleLeavesTheRolesListAndTheAssignmentForm": "The role leaves the roles list and the user assignment form, and cannot be assigned to anyone else.",
     "aRoleThatSomeoneStillHoldsIsRefusedWithTheirCount": "If users still hold it the delete is refused and names their count — move them to another role first.",
-    "theSystemRolesCannotBeDeletedAtAll": "The built-in system roles cannot be deleted at all."
+    "theSystemRolesCannotBeDeletedAtAll": "The built-in system roles cannot be deleted at all.",
+    "thePaymentIsReversedNotErased": "The payment is reversed, not erased: its trail in the ledger and the log stays, and a reversal entry carrying the reason is added.",
+    "theInvestorSBalanceGoesBackUpByTheAmount": "The investor's balance goes back up by the amount that was paid, as it was before the payment.",
+    "theTreasuryVoucherAndItsEntryAreReversedWithIt": "The treasury voucher tied to it is reversed too, so the box goes back to what it was.",
+    "theAccrualLeavesTheInvestorStatementAndItsBalance": "The profit line leaves the investor's statement and his balance goes back to what it was before it.",
+    "itsJournalEntryIsReversedNotErased": "Its journal entry is reversed with a mirror entry carrying the reason — not erased, and the ledger keeps showing both.",
+    "thePaymentsAndCapitalAlreadyRecordedStayAsTheyAre": "The payments and capital already recorded stay as they are.",
+    "theDistributionLeavesTheInvestorReportAndHisShareGoesBack": "The distribution leaves the investor's report and his share for the cycle goes back to what it was before it.",
+    "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "The profit recorded for the cycle itself stays as it is — only the distribution goes."
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -7,6 +7,7 @@ import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/compone
 import { dateFormatter, moneyFormatter, numberFormatter } from "@/components/reports/format";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { notifyDataChanged } from "@/lib/data-events";
 import { getEgyptDateTimeLocal } from "@/lib/datetime";
 import { Plus, Save, Trash2, X } from "lucide-react";
@@ -293,6 +294,32 @@ export default function InvestorDistributionPage() {
   const { t, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
+  // The one delete dialog: the distribution by investor and amount, what removing
+  // it does to the report and the ledger, and the reason.
+  const [distributionDelete, setDistributionDelete] = useState<{ id: string; total: number; name: string } | null>(null);
+  const [distributionDeleteBusy, setDistributionDeleteBusy] = useState(false);
+  const [distributionDeleteError, setDistributionDeleteError] = useState<string | null>(null);
+
+  const deleteDistribution = async (reason: string) => {
+    const target = distributionDelete;
+    if (!target) return;
+    setDistributionDeleteBusy(true);
+    setDistributionDeleteError(null);
+    const res = await fetch(`/api/investors/distributions/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    const data = await res.json().catch(() => null);
+    setDistributionDeleteBusy(false);
+    if (!res.ok) {
+      setDistributionDeleteError(data?.error || t("common.error"));
+      return;
+    }
+    setDistributionDelete(null);
+    toastSuccess(t("ui.theDistributionWasDeleted"));
+    notifyDataChanged(["investors"]);
+  };
   // The investors screen shows each investor's agreed monthly profit; this
   // report only lists distributions that were actually recorded. Both numbers
   // are right, so the screen has to say what each one is instead of leaving
@@ -412,22 +439,7 @@ export default function InvestorDistributionPage() {
               type="button"
               title={t("ui.deleteTheDistribution")}
               aria-label={t("ui.deleteTheDistribution")}
-              onClick={async () => {
-                const ok = await confirmAction({
-                  title: t("ui.deleteTheProfitDistribution"),
-                  message: t("ui.areYouSureYouWant_13", { p1: moneyFormatter(r.totalProfit, locale) }),
-                  confirmLabel: t("common.delete"),
-                });
-                if (!ok) return;
-                const res = await fetch(`/api/investors/distributions/${r.id}`, { method: "DELETE" });
-                const data = await res.json().catch(() => null);
-                if (!res.ok) {
-                  toastError(data?.error || t("common.error"));
-                  return;
-                }
-                toastSuccess(t("ui.theDistributionWasDeleted"));
-                notifyDataChanged(["investors"]);
-              }}
+              onClick={() => { setDistributionDeleteError(null); setDistributionDelete({ id: r.id, total: r.totalProfit, name: r.distributions.map((d) => d.investor).join("، ") }); }}
               className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
             >
               <Trash2 size={12} />
@@ -627,6 +639,21 @@ export default function InvestorDistributionPage() {
         refreshDeps={["investors"]}
         searchPlaceholder={`${t("common.search")} ${t("reports.investor")}...`}
         searchFields={(r) => [r.cycleDate, ...r.distributions.map((d) => d.investor)]}
+      />
+
+      <GuardedDeleteDialog
+        open={Boolean(distributionDelete)}
+        title={t("ui.deleteTheProfitDistribution")}
+        subject={distributionDelete ? `${distributionDelete.name} · ${moneyFormatter(distributionDelete.total, locale)}` : undefined}
+        consequences={[
+          t("ui.theDistributionLeavesTheInvestorReportAndHisShareGoesBack"),
+          t("ui.itsJournalEntryIsReversedNotErased"),
+          t("ui.theProfitAlreadyRecordedForTheCycleStaysAsItIs"),
+        ]}
+        busy={distributionDeleteBusy}
+        error={distributionDeleteError}
+        onCancel={() => { setDistributionDelete(null); setDistributionDeleteError(null); }}
+        onConfirm={deleteDistribution}
       />
     </div>
   );
