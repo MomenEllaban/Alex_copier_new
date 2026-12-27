@@ -834,7 +834,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         steps: [
           "افتح «سجل التغييرات» من مجموعة الإدارة في القائمة الجانبية.",
           "فلتر بالمستخدم أو الكيان أو نوع العملية (إضافة/تعديل/حذف) أو الشاشة أو التاريخ، أو ابحث بمعرّف السجل.",
-          "اضغط على أي صف تشوف «قبل» و«بعد» كاملين والحقول اللي اتغيرت.",
+          "اضغط على أي صف تشوف الحقول اللي اتغيرت، ولكل حقل القيمة القديمة والقيمة الجديدة — مش نسخة كاملة من السجل. الحقول الحساسة مبتظهرش، والصفوف القديمة اللي اتسجلت قبل كده ممكن تظهر فيها حقول أقل.",
           "اضغط على اسم الكيان عشان تفتح السجل الأصلي — للأمر بيع والعميل والمورد والصنف والماكينة والفاتورة وسند الخزينة والكشف الرواتب والموظف. الكيانات اللي مالهاش شاشة بتظهر كنص عادي.",
         ],
         effects: [
@@ -2978,7 +2978,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         steps: [
           "Open Change log from the Administration group in the sidebar.",
           "Filter by user, entity, operation (create/update/delete), screen or date, or search by record id.",
-          "Click a row to see the full before and after and the fields that changed.",
+          "Click a row to see the fields that changed, with the old and the new value for each — not a full copy of the record. Sensitive fields are not shown, and rows written before this version may carry fewer fields.",
           "Click the entity name to open the original record — sales order, customer, supplier, product, machine, invoice, treasury voucher, payroll sheet and employee. Entities with no screen of their own are shown as plain text.",
         ],
         effects: [
