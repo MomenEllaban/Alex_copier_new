@@ -4756,7 +4756,15 @@
     "employeesHoldingItStayButLoseTheirJobTitle": "No employee is touched: if employees hold the title the delete is refused outright.",
     "aTitleStillInUseIsRefusedWithItsCount": "If the title is still in use the delete is refused and says employees are linked to it — move them to another title first.",
     "aProductWithDocumentsIsArchivedNotDeleted": "This product has documents (invoices or stock movements), so it is not deleted: it is archived, leaves the lists, keeps its data and documents, and you can restore it at any time.",
-    "reversalOfVoucher": "Reversal of"
+    "reversalOfVoucher": "Reversal of",
+    "expenseLines": "Expense lines",
+    "expenseLineTotal": "Lines total",
+    "addExpenseLine": "Add line",
+    "deleteLine": "Delete line",
+    "everyExpenseLineNeedsDescriptionAndAmount": "Every line needs a description and an amount above zero.",
+    "oneSaveMakesOneVoucherPerLine": "This save writes one payment voucher and one entry per line, tied together as one operation.",
+    "expenseBatchSaved": "Batch saved — vouchers:",
+    "newExpenseCategory": "New category"
   },
   "guides": {
     "contentsNav": "Guides contents",
