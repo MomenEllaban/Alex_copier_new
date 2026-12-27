@@ -32,10 +32,12 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const lang: "ar" | "en" = url.searchParams.get("lang") === "en" ? "en" : "ar";
-    const cookie = request.headers.get("cookie");
-    const auth = cookie ? { cookie } : {};
+    const cookie = request.headers.get("cookie") ?? "";
     const getJson = async (path: string) => {
-      const response = await fetch(new URL(path, url.origin), { cache: "no-store", headers: auth });
+      const response = await fetch(`${url.origin}${path}`, {
+        cache: "no-store",
+        headers: cookie ? { cookie } : undefined,
+      });
       if (!response.ok) return null;
       return response.json().catch(() => null);
     };
