@@ -1,11 +1,23 @@
 /** An expense batch as its own printable page (the browser opens the tab). */
+/**
+ * The session, forwarded to the API route that builds the sheet.
+ *
+ * A server-side fetch is a new request with no cookies, so the API route saw an
+ * anonymous caller, refused, and the print tab said «تعذر تجهيز مستند الطباعة»
+ * while the same URL with the browser's own cookies rendered fine.
+ */
+function cookieHeader(request: Request): Record<string, string> {
+  const cookie = request.headers.get("cookie");
+  return cookie ? { cookie } : {};
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ batchId: string }> }) {
   const { batchId } = await params;
   const url = new URL(request.url);
   const lang = url.searchParams.get("lang") === "en" ? "en" : "ar";
   const target = new URL(`/api/expenses/batch/${encodeURIComponent(batchId)}/print`, url.origin);
   target.searchParams.set("lang", lang);
-  const response = await fetch(target);
+  const response = await fetch(target, { cache: "no-store", headers: cookieHeader(request) });
   if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) {
     return new Response("تعذر تجهيز مستند الطباعة.", {
       status: response.status || 502,
