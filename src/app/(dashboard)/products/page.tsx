@@ -448,8 +448,17 @@ export default function ProductsPage() {
         return;
       }
       reason = answer.reason.trim();
-    } else if (!(await confirmAction({ message }))) {
-      return;
+    } else {
+      // A product that still has documents is archived, not deleted: the dialog
+      // says that and asks why, the same way the permanent branch asks for the
+      // name. «هل تريد الحذف؟» alone left the reader to find out from the toast.
+      const answer = await askReason({
+        title: t("common.delete"),
+        message: `${message}\n${t("ui.aProductWithDocumentsIsArchivedNotDeleted")}`,
+        confirmLabel: t("common.delete"),
+      });
+      if (!answer.confirmed) return;
+      reason = answer.reason.trim();
     }
     const res = await fetch(`/api/products/${id}`, {
       method: "DELETE",

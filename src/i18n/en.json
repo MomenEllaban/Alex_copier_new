@@ -4753,7 +4753,8 @@
     "anApprovedRequestIsCancelledNotDeletedAndItsDaysGoBack": "An approved request is cancelled, not deleted: its days go back to the employee's balance and the request stays in the record marked cancelled.",
     "theJobTitleLeavesTheEmployeeForm": "The job title leaves the employee form and cannot be picked for a new employee.",
     "employeesHoldingItStayButLoseTheirJobTitle": "No employee is touched: if employees hold the title the delete is refused outright.",
-    "aTitleStillInUseIsRefusedWithItsCount": "If the title is still in use the delete is refused and says employees are linked to it — move them to another title first."
+    "aTitleStillInUseIsRefusedWithItsCount": "If the title is still in use the delete is refused and says employees are linked to it — move them to another title first.",
+    "aProductWithDocumentsIsArchivedNotDeleted": "This product has documents (invoices or stock movements), so it is not deleted: it is archived, leaves the lists, keeps its data and documents, and you can restore it at any time."
   },
   "guides": {
     "contentsNav": "Guides contents",
