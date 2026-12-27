@@ -1402,6 +1402,7 @@ export default function ComprehensivePayrollPage() {
           });
           const previewData = await previewRes.json().catch(() => ({}));
           if (!previewRes.ok) throw new Error(previewData.error || t("ui.failedToRecordTheAdvance"));
+          setAdvPreviewIsEdit(false);
           setAdvCreatePreview(previewData as ImpactPreview);
         } catch (err) {
           toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
@@ -1410,15 +1411,37 @@ export default function ComprehensivePayrollPage() {
         }
         return;
       }
-      const ok = await confirmAction({
-        title: t("ui.confirmTheAdvanceEdit"),
-        message: t("ui.p1AmountP2EgpPaid", { p1: empName ? t("ui.employeeP1", { p1: empName }) : "", p2: formatNumberByLocale(parsedAmount, locale), p3: treasurySummary }),
-        confirmLabel: t("ui.confirmTheEdit"),
-      });
-      if (!ok) {
-        toastInfo(t("common.cancelledNotice"));
-        return;
+      // Editing a paid advance can move money — the amount, the treasury or the
+      // employee reverses the payout and posts a new one — so it opens the same
+      // window as recording one.
+      setRuleBusy(true);
+      try {
+        const previewRes = await fetch("/api/hr/advances", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: editingAdvanceId,
+            action: "preview-edit",
+            employeeId: advEmployeeId,
+            amount: parsedAmount,
+            deductMonth: Number(advMonth),
+            deductYear: Number(advYear),
+            reason: advReason,
+            treasuryId: resolvedTreasuryId || undefined,
+            requestDate: advRequestDate || undefined,
+            ...(force ? { force: true } : {}),
+          }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) throw new Error(previewData.error || t("ui.failedToEditTheAdvance"));
+        setAdvPreviewIsEdit(true);
+        setAdvCreatePreview(previewData as ImpactPreview);
+      } catch (err) {
+        toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+      } finally {
+        setRuleBusy(false);
       }
+      return;
     }
     if (!editingAdvanceId && !advRequestIdRef.current) {
       advRequestIdRef.current = globalThis.crypto.randomUUID();
@@ -1573,6 +1596,7 @@ export default function ComprehensivePayrollPage() {
 
   /** The advance-create window: the same create, shown before it is written. */
   const [advCreatePreview, setAdvCreatePreview] = useState<ImpactPreview | null>(null);
+  const [advPreviewIsEdit, setAdvPreviewIsEdit] = useState(false);
 
   const [advPayPreview, setAdvPayPreview] = useState<ImpactPreview | null>(null);
   const [advPayTarget, setAdvPayTarget] = useState("");
@@ -4646,7 +4670,7 @@ export default function ComprehensivePayrollPage() {
         open={Boolean(advCreatePreview)}
         preview={advCreatePreview}
         busy={ruleBusy}
-        confirmLabel={t("ui.confirmThePayment")}
+        confirmLabel={advPreviewIsEdit ? t("ui.confirmTheEdit") : t("ui.confirmThePayment")}
         onCancel={() => {
           if (ruleBusy) return;
           setAdvCreatePreview(null);

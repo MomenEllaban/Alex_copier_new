@@ -629,6 +629,8 @@ export interface UpdateAdvanceInput {
   deductYear?: number;
   requestDate?: Date | null;
   force?: boolean;
+  /** A preview passes the transaction it will roll back. */
+  client?: typeof prisma;
 }
 
 export async function updateAdvance(
@@ -714,8 +716,7 @@ export async function updateAdvance(
 
   const finalReason = withOverrideNote(cleanReason, warnings) || "سلفة موظف";
 
-  return auditTransaction(
-    async (tx) => {
+  const runOn = async (tx: AuditTx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("السلفة غير موجودة");
       if (advance.payrollItemId) throw new Error("لا يمكن تعديل سلفة تم خصمها في كشف الرواتب");
@@ -856,9 +857,12 @@ export async function updateAdvance(
         where: { id: advanceId },
         include: ADVANCE_RICH_INCLUDE,
       });
-    },
-    { timeout: 20000 },
-  );
+  };
+
+  // A preview holds a transaction it will roll back: joining it is what makes
+  // the window show the reversal and re-post the save will write.
+  if (data.client) return runOn(data.client as unknown as AuditTx);
+  return auditTransaction(runOn, { timeout: 20000 });
 }
 
 export async function deleteAdvance(advanceId: string, actorId: string, reason?: string) {

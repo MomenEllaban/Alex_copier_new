@@ -20,6 +20,7 @@ import { previewAdvanceDisburse } from "@/lib/hr/preview-advance-disburse";
 import { previewAdvanceCancel } from "@/lib/hr/preview-advance-cancel";
 import { previewAdvanceRepay } from "@/lib/hr/preview-advance-repay";
 import { previewAdvanceCreate } from "@/lib/hr/preview-advance-create";
+import { previewAdvanceEdit } from "@/lib/hr/preview-advance-edit";
 import { errorMessage } from "@/lib/prisma-errors";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
@@ -238,6 +239,24 @@ async function PATCH__raw(request: Request) {
           advanceId: id,
           actorId: actor.id,
           treasuryId: (treasuryId || treasuryAccountId) ?? null,
+        }),
+      );
+    }
+    if (action === "preview-edit") {
+      return NextResponse.json(
+        await previewAdvanceEdit({
+          advanceId: id,
+          actorId: actor.id,
+          data: {
+            employeeId: typeof body.employeeId === "string" ? body.employeeId : undefined,
+            treasuryId: typeof (treasuryId || treasuryAccountId) === "string" ? (treasuryId || treasuryAccountId) : undefined,
+            amount: body.amount !== undefined ? Number(body.amount) : undefined,
+            reason: typeof reason === "string" ? reason : undefined,
+            deductMonth: body.deductMonth !== undefined ? Number(body.deductMonth) : undefined,
+            deductYear: body.deductYear !== undefined ? Number(body.deductYear) : undefined,
+            requestDate: typeof body.requestDate === "string" && body.requestDate ? new Date(body.requestDate) : undefined,
+            force: body.force === true,
+          },
         }),
       );
     }
