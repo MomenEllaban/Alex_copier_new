@@ -92,11 +92,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       { label: lang === "ar" ? "الرصيد" : "Balance", align: "end" },
     ],
     rows,
+    // The label goes in the last text column, next to the figures it totals: put
+    // in the first column it printed at the far edge of the sheet, a hand's width
+    // away from its own numbers.
     totals: [
+      cell(""),
+      cell(""),
+      cell(""),
       cell(lang === "ar" ? "الإجمالي" : "Total"),
-      cell(""),
-      cell(""),
-      cell(""),
       cell(money(data.totals.in), "end"),
       cell(money(data.totals.out), "end"),
       cell(money(data.totals.closing), "end"),
