@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
-import { ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
+import { ROLE_LABELS_AR } from "@/lib/permissions";
 import { printLabels, printText, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
 
 /**
@@ -48,10 +48,7 @@ export async function GET(request: Request) {
       { text: user.name, align: "start" },
       { text: user.phone, align: "start" },
       {
-        text: user.roleRef?.name
-          || roleLabels[user.role as keyof typeof roleLabels]
-          || (ROLES as Record<string, string>)[user.role as keyof typeof ROLES]
-          || user.role,
+        text: user.roleRef?.name || roleLabels[user.role as string] || user.role,
         align: "start",
       },
       {
