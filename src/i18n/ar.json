@@ -3848,7 +3848,7 @@
     "theAllocationOfThePayment": "توزيع الدفعة على الفواتير المرتبطة بيها هيتراجع تلقائيًا.",
     "confirmDeletingThePayment": "تأكيد حذف الدفعة",
     "writeTheReasonForDeleting_2": "اكتب سبب حذف الدفعة…",
-    "p1Credit": "{p1}(دائن)",
+    "p1Credit": "{p1} (دائن)",
     "p1SuppliersAreOwed": "{p1} مورد مستحق لهم",
     "netPurchases": "صافي المشتريات",
     "p1PurchaseInvoices": "{p1} فاتورة مشتريات",

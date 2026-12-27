@@ -4,7 +4,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, FileText, Wallet, Building2 } from "lucide-react";
+import { ArrowRight, FileText, Wallet, Building2, Receipt } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -277,8 +277,12 @@ export default function SupplierBalancesPage() {
 
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
             <div className="flex items-center justify-between">
+              {/* The card is the gross total of purchase documents. It carried a
+                  second label, «صافي المشتريات» (net), on the same figure — two
+                  names for one number, and the reader paired the wrong one with
+                  the payable beside it. */}
               <p className="text-xs font-semibold text-blue-700">{t("suppliers.totalPurchases")}</p>
-              <span className="text-xs font-bold text-blue-600">{t("ui.netPurchases")}</span>
+              <Receipt size={18} className="text-blue-500" />
             </div>
             <p className="mt-2 text-2xl font-black text-blue-800">
               {t("ui.p1Egp_2", { p1: formatNumberAr(stats.totalPurchases) })}
