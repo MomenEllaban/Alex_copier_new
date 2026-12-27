@@ -95,6 +95,14 @@ describe("paying an advance", () => {
     expect(mocks.treasuryPost).not.toHaveBeenCalled();
   });
 
+  it("says it is already paid instead of answering 200 on a second press", async () => {
+    mocks.tx.employeeAdvance.findUnique.mockResolvedValue({ ...advance, disbursedAt: new Date("2026-12-27") });
+    mocks.tx.treasuryTransaction.findFirst.mockResolvedValue({ voucherNumber: "PAY-2026-0034" });
+
+    await expect(disburseAdvance("adv-1", "u1", undefined, "t1", mocks.tx as never)).rejects.toThrow("PAY-2026-0034");
+    expect(mocks.treasuryPost).not.toHaveBeenCalled();
+  });
+
   it("shows the voucher, the balance and the stamp before the save", async () => {
     const preview = await previewAdvanceDisburse({ advanceId: "adv-1", actorId: "u1" });
 

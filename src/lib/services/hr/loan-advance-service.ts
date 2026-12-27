@@ -371,8 +371,17 @@ export async function disburseAdvance(
       if (advance.status === "REJECTED" || advance.status === "COMPLETED") {
         throw new Error("هذه السلفة ملغاة أو مسددة بالفعل");
       }
+      // A second press says so out loud instead of answering 200 with the same
+      // record: a silent success reads like a second payment went through.
       if (advance.disbursedAt) {
-        return advance;
+        const paid = await tx.treasuryTransaction.findFirst({
+          where: { advanceId, voucherType: "PAYMENT", status: "POSTED" },
+          orderBy: { createdAt: "desc" },
+          select: { voucherNumber: true },
+        });
+        throw new Error(
+          `السلفة مصروفة بالفعل${paid?.voucherNumber ? ` (${paid.voucherNumber})` : ""} — متصرفش تاني`,
+        );
       }
 
       // A payout already in the books is the same money. The stamp below is what
