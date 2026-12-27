@@ -23,6 +23,7 @@ import ImportDialog from "@/components/ImportDialog";
 import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import ReplaceMachineModal, {
   DeleteBlockedModal,
   type MachineBlockers,
@@ -381,24 +382,43 @@ export default function MachinesPage() {
    * full list of blockers, so a refused delete has to be surfaced as a refusal
    * plus the replacement flow, never as a success toast.
    */
-  const handleDelete = async (id: string, serialNumber: string) => {
+  // The one delete dialog: the machine by its serial, what removing it does to
+  // the customer and the documents that point at it, and the reason.
+  const [machineDelete, setMachineDelete] = useState<{ id: string; serialNumber: string; label: string } | null>(null);
+  const [machineDeleteBusy, setMachineDeleteBusy] = useState(false);
+  const [machineDeleteError, setMachineDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string, serialNumber: string) => {
     const target = machines.find((m) => m.id === id);
     const label = [target?.manufacturer, target?.model].filter(Boolean).join(" ");
-    if (!(await confirmAction({
-      title: `${t("common.delete")}: ${serialNumber}`,
-      message: t("ui.p1MachineP2P3Its", { p1: t("common.deleteConfirm"), p2: serialNumber, p3: label ? ` (${label})` : "" }),
-    }))) return;
-    const res = await fetch(`/api/machines/${id}`, { method: "DELETE" });
+    setMachineDeleteError(null);
+    setMachineDelete({ id, serialNumber, label });
+  };
+
+  const deleteMachine = async (reason: string) => {
+    const target = machineDelete;
+    if (!target) return;
+    setMachineDeleteBusy(true);
+    setMachineDeleteError(null);
+    const res = await fetch(`/api/machines/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const json = await res.json().catch(() => ({}));
 
     if (!res.ok) {
+      setMachineDeleteBusy(false);
       if (json.code === "MACHINE_HAS_HISTORY" && json.blockers) {
-        setBlockedMachine({ blockers: json.blockers, serialNumber });
+        setMachineDelete(null);
+        setBlockedMachine({ blockers: json.blockers, serialNumber: target.serialNumber });
         return;
       }
-      toastError(json.error ?? t("common.error"));
+      setMachineDeleteError(json.error ?? t("common.error"));
       return;
     }
+    setMachineDelete(null);
+    setMachineDeleteBusy(false);
 
     refresh();
     notifyDataChanged(["machines", "sales", "workshop", "contracts", "customers"]);
@@ -983,6 +1003,21 @@ export default function MachinesPage() {
         entity="machines"
         title={`${t("common.import")} — ${t("machines.title")}`}
         onImported={refresh}
+      />
+
+      <GuardedDeleteDialog
+        open={Boolean(machineDelete)}
+        title={t("ui.deletePermanently")}
+        subject={machineDelete ? `الماكينة ${machineDelete.serialNumber}${machineDelete.label ? ` (${machineDelete.label})` : ""}` : undefined}
+        consequences={[
+          t("ui.theMachineLeavesTheListsAndItsSerialIsFreed"),
+          t("ui.aMachineWithAContractServiceOrMovementIsRefused"),
+          t("ui.theMachinesCountersAndTestHistoryStayInTheRecords"),
+        ]}
+        busy={machineDeleteBusy}
+        error={machineDeleteError}
+        onCancel={() => { setMachineDelete(null); setMachineDeleteError(null); }}
+        onConfirm={deleteMachine}
       />
 
       {blockedMachine && (

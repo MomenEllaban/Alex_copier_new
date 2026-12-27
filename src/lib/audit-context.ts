@@ -20,6 +20,14 @@ export interface AuditActor {
   explicit?: string[];
   /** The open interactive transaction, so a log row can join it and roll back with it. */
   tx?: unknown;
+  /**
+   * Why the change was made, when the screen asked for a reason.
+   *
+   * A delete carries what the row said in `before`; without this the row's
+   * «why» was whatever the reader could guess, and the reason the accountant
+   * typed in the dialog was thrown away with the request.
+   */
+  reason?: string | null;
 }
 
 const storage = new AsyncLocalStorage<AuditActor>();
@@ -47,6 +55,24 @@ export function setAuditActor(actor: AuditActor): void {
 
 export function currentAuditActor(): AuditActor | null {
   return storage.getStore() ?? null;
+}
+
+/**
+ * Record why this request is making its change.
+ *
+ * The delete dialogs ask for a reason before anything is sent; this carries it
+ * to the log row the write itself produces, so the row says «السبب: …» without
+ * every route having to hand-build an audit entry.
+ */
+export function setAuditReason(reason: string | null | undefined): void {
+  const trimmed = typeof reason === "string" ? reason.trim() : "";
+  if (!trimmed) return;
+  const store = storage.getStore();
+  if (store) {
+    store.reason = trimmed;
+    return;
+  }
+  storage.enterWith({ reason: trimmed });
 }
 
 /** Stop the generic hook from logging these entities again in this request. */

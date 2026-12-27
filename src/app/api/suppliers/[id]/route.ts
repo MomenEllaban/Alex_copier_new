@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure, unknownFieldBody, unknownFieldName, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { nameTooLong } from "@/lib/name-length";
 import { archivedBecauseUsedMessage, supplierUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helpers";
@@ -266,6 +267,12 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    // The dialog asks why before it sends; the reason goes on the change-log row
+    // this delete writes, so the trail says who removed the supplier and why.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
 
     const existing = await prisma.supplier.findUnique({
       where: { id },

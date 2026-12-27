@@ -4692,7 +4692,13 @@
     "theNumberIsExpectedUntilTheSave": "This number is expected, not reserved: it is fixed when you save. If someone else saves first, the document takes the next number and this figure moves.",
     "insuranceIsOnWithNoRate": "The insurance switch is on and every rate is zero, so nothing would be deducted. Enter the employee and company shares first, or the save will be refused.",
     "taxIsOnWithNoBrackets": "The tax switch is on and no bracket has a rate, so nothing would be deducted. Enter the tax brackets first, or the save will be refused.",
-    "coverageHint": "The rates live in the payroll policy (insurance and income tax). These two boxes say whether this employee is covered by them — with both off, the salary is calculated exactly as it is today, with no deduction."
+    "coverageHint": "The rates live in the payroll policy (insurance and income tax). These two boxes say whether this employee is covered by them — with both off, the salary is calculated exactly as it is today, with no deduction.",
+    "theSupplierLeavesTheListsAndHisBalanceWithIt": "The supplier leaves the supplier lists and every picker, and his balance goes with him. His invoices and vouchers stay in the records as they are.",
+    "aSupplierWithRecordedPaymentsCannotBeDeleted": "If he has recorded payments the delete is refused and names their count and total — delete the payments from his statement first.",
+    "aSupplierThatStillHasInvoicesOrVouchersIsArchived": "If he still has invoices or vouchers that carry an effect, he is archived instead: he leaves the lists, his data stays, and you can restore him.",
+    "theMachineLeavesTheListsAndItsSerialIsFreed": "The machine leaves the machine list and every picker, and its serial number is freed.",
+    "aMachineWithAContractServiceOrMovementIsRefused": "If it carries a contract, a service request or a movement the delete is refused and names what holds it — a machine with history cannot be deleted.",
+    "theMachinesCountersAndTestHistoryStayInTheRecords": "Its counters and its customers' tests stay in the records as they are."
   },
   "guides": {
     "contentsNav": "Guides contents",

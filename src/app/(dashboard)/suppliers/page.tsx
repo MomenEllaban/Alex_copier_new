@@ -19,6 +19,7 @@ import { buildExportPayload } from "@/lib/entity-columns";
 import { Eye, FileText, Pencil, Plus, RotateCcw, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
 import ImportDialog from "@/components/ImportDialog";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
@@ -400,24 +401,38 @@ export default function SuppliersPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    // The dialog names the supplier: "are you sure?" alone cannot tell two
-    // suppliers apart, and a deleted supplier takes its balances with it.
-    const record = suppliers.find((row) => row.id === id);
-    const recordLabel = record?.name ? ` «${record.name}»` : "";
-    if (!(await confirmAction({
-      title: dir === "rtl" ? t("ui.confirmDeletingTheSupplierP1", { p1: recordLabel }) : `Confirm supplier deletion${recordLabel}`,
-      message:
-        dir === "rtl"
-          ? t("ui.supplierP1WillBeDeleted", { p1: recordLabel })
-          : `Supplier${recordLabel} will be deleted permanently with its balance and linked records. This cannot be undone.`,
-    }))) return;
-    const res = await fetch(`/api/suppliers/${id}`, { method: "DELETE" });
+  // The one delete dialog: the supplier by name, what removing him does to his
+  // balance, his documents and the box, and the reason that goes in the log.
+  const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string) => {
+    setDeleteError(null);
+    setDeleteTarget(suppliers.find((row) => row.id === id) ?? null);
+  };
+
+  const deleteSupplier = async (reason: string) => {
+    const record = deleteTarget;
+    if (!record) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    const res = await fetch(`/api/suppliers/${record.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      toastError(apiErrorMessage(data, t));
+      // The refusal stays in the dialog: a supplier with payments keeps his
+      // count and total in the message, and a toast would fade before the
+      // reader could copy it.
+      setDeleteError(apiErrorMessage(data, t));
+      setDeleteBusy(false);
       return;
     }
+    setDeleteTarget(null);
+    setDeleteBusy(false);
     setSelected(null);
     refresh({ force: true });
     notifyDataChanged(["suppliers", "purchases"]);
@@ -1031,6 +1046,21 @@ export default function SuppliersPage() {
       {/* After the statement on purpose: both overlays share a z-index, so the
           later one paints on top. Rendered before it, the payment form opened
           underneath the statement and the button looked dead. */}
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("ui.deletePermanently")}
+        subject={deleteTarget ? `المورد «${deleteTarget.name}»` : undefined}
+        consequences={[
+          t("ui.theSupplierLeavesTheListsAndHisBalanceWithIt"),
+          t("ui.aSupplierWithRecordedPaymentsCannotBeDeleted"),
+          t("ui.aSupplierThatStillHasInvoicesOrVouchersIsArchived"),
+        ]}
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => { setDeleteTarget(null); setDeleteError(null); }}
+        onConfirm={deleteSupplier}
+      />
+
       <RecordSupplierPaymentModal
         open={showPaymentModal}
         onClose={() => {

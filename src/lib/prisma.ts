@@ -226,7 +226,15 @@ async function runOperation(
               action,
               screen: actor?.screen ?? null,
               before: before ? (redact(before) as object) : undefined,
-              after: after ? (redact(after) as object) : undefined,
+              // A delete keeps what the row said in `before`; the reason the
+              // screen asked for goes in `after`, which is where the change log
+              // looks for a delete's «why».
+              after:
+                action === "DELETE" && actor?.reason
+                  ? { reason: actor.reason }
+                  : after
+                    ? (redact(after) as object)
+                    : undefined,
               changedFields: changedFields(before, after) ?? undefined,
             },
           });
