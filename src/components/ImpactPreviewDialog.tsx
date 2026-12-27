@@ -211,7 +211,16 @@ export default function ImpactPreviewDialog({
               <ul className="divide-y divide-slate-100">
                 {preview.effects.map((line) => (
                   <li key={`${line.label}-${line.before}-${line.after}`} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
-                    <span className="text-slate-700">{line.label}</span>
+                    <span className="text-slate-700">
+                      {line.label}
+                      {/* The explanation is worth reading next to the numbers too:
+                          a line that has a before/after used to drop its note, so
+                          a changed setting showed 15 ← 20 with no word about what
+                          it does. */}
+                      {line.note && line.before !== undefined ? (
+                        <span className="block text-xs text-slate-500">{line.note}</span>
+                      ) : null}
+                    </span>
                     <span className="font-medium text-slate-900">
                       {line.before !== undefined || line.after !== undefined ? (
                         <>
