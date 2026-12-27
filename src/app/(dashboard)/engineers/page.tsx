@@ -12,6 +12,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { Pencil, Plus, Trash2, Package, Eye, Save, ScrollText, Link2, Users, UserCheck, Wallet, ClipboardList } from "lucide-react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { apiErrorMessage } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
@@ -386,20 +387,36 @@ export default function EngineersPage() {
     }));
   };
 
-  const handleDelete = async (id: string) => {
+  // The one delete dialog: the engineer by name, what happens to his sign-in and
+  // to the work recorded in his name, and the reason.
+  const [engineerDelete, setEngineerDelete] = useState<{ id: string; name: string; loginName: string | null } | null>(null);
+  const [engineerDeleteBusy, setEngineerDeleteBusy] = useState(false);
+  const [engineerDeleteError, setEngineerDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string) => {
     const target = engineers.find((e) => e.id === id);
-    const linkedNote = target?.user
-      ? t("ui.theLinkedSignInAccount", { p1: target.user.name })
-      : "";
-    if (!(await confirmAction({ message: `${t("engineers.deleteConfirm")}${target ? ` (${target.name})` : ""}${linkedNote}` }))) return;
-    const res = await fetch(`/api/engineers/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      const payload = await res.json().catch(() => null);
-      toastSuccess(payload?.deactivated ? payload.message : t("common.deletedSuccessfully"));
-    } else {
-      const payload = await res.json().catch(() => null);
-      toastError(apiErrorMessage(payload, t));
+    setEngineerDeleteError(null);
+    setEngineerDelete({ id, name: target?.name ?? id, loginName: target?.user?.name ?? null });
+  };
+
+  const deleteEngineer = async (reason: string) => {
+    const target = engineerDelete;
+    if (!target) return;
+    setEngineerDeleteBusy(true);
+    setEngineerDeleteError(null);
+    const res = await fetch(`/api/engineers/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    const payload = await res.json().catch(() => null);
+    setEngineerDeleteBusy(false);
+    if (!res.ok) {
+      setEngineerDeleteError(apiErrorMessage(payload, t));
+      return;
     }
+    setEngineerDelete(null);
+    toastSuccess(payload?.deactivated ? payload.message : t("common.deletedSuccessfully"));
     refresh();
     notifyDataChanged(["engineers", "users", "sales", "service-requests", "settlements"]);
     setSelected(null);
@@ -752,6 +769,21 @@ export default function EngineersPage() {
           pageSize={PAGE_SIZE}
         />
       </div>
+
+      <GuardedDeleteDialog
+        open={Boolean(engineerDelete)}
+        title={t("ui.deletePermanently")}
+        subject={engineerDelete ? `المهندس «${engineerDelete.name}»` : undefined}
+        consequences={[
+          t("ui.theEngineerLeavesTheListsAndTheAssignments"),
+          t("ui.hisSignInAccountIsDeactivatedWithHim"),
+          t("ui.hisOldSalesAndSettlementsStayInTheRecords"),
+        ]}
+        busy={engineerDeleteBusy}
+        error={engineerDeleteError}
+        onCancel={() => { setEngineerDelete(null); setEngineerDeleteError(null); }}
+        onConfirm={deleteEngineer}
+      />
     </div>
   );
 }

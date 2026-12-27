@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { nameTooLong } from "@/lib/name-length";
 import { claimAudit, recordAudit } from "@/lib/audit";
 import { auditTransaction } from "@/lib/audit";
@@ -13,10 +14,15 @@ import { isSealedCredential, sealCredential } from "@/lib/credentials";
 import { checkEgyptPhone, PHONE_ERROR_AR } from "@/lib/phone";
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // The dialog asks why before it sends; the reason rides on the change-log row.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
     const admin = await requireSuperAdmin();
     if (!admin) {
       const authed = await requireAuth();

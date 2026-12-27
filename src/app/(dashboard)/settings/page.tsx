@@ -11,6 +11,7 @@ import Pagination from "@/components/Pagination";
 import PrinterLoader from "@/components/PrinterLoader";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import AccountingMappingCard from "@/components/AccountingMappingCard";
 import { apiErrorMessage } from "@/lib/api-client";
 import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server, Percent, Loader2 } from "lucide-react";
@@ -395,35 +396,49 @@ setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isActive: !user.i
       notifyDataChanged(["users", "engineers"]);
       setBanner({ type: "success", text: t("settings.statusChanged") });
     } catch {
-      setBanner({ type: "error", text: t("settings.actionFailed") });
+      setUserDeleteBusy(false);
+      setUserDeleteError(t("settings.actionFailed"));
     }
   };
 
-  const handleDelete = async (user: User) => {
+  // The one delete dialog: the user by name and phone, what removing the login
+  // takes with it, and the reason.
+  const [userDelete, setUserDelete] = useState<{ id: string; name: string; phone: string; role: string } | null>(null);
+  const [userDeleteBusy, setUserDeleteBusy] = useState(false);
+  const [userDeleteError, setUserDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (user: User) => {
     if (user.id === meId) {
       setBanner({ type: "error", text: t("settings.cannotDeleteSelf") });
       return;
     }
+    setUserDeleteError(null);
+    setUserDelete({ id: user.id, name: user.name, phone: user.phone, role: String(user.role ?? "") });
+  };
 
-    if (!(await confirmAction({ message: `${t("common.deleteConfirm")}\n${user.name} — ${user.phone}` }))) {
-      return;
-    }
-
+  const deleteUser = async (reason: string) => {
+    const user = userDelete;
+    if (!user) return;
+    setUserDeleteBusy(true);
+    setUserDeleteError(null);
     try {
-      const res = await fetch(`/api/users/${user.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/users/${user.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
         const msg = apiErrorMessage(data, t, "settings.actionFailed");
-        toastError(msg);
-        setBanner({
-          type: "error",
-          text: msg,
-        });
+        setUserDeleteBusy(false);
+        setUserDeleteError(msg);
         return;
       }
 
-setUsers((prev) => prev.filter((u) => u.id !== user.id));
+setUserDelete(null);
+      setUserDeleteBusy(false);
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
       notifyDataChanged(["users", "engineers"]);
       setBanner({ type: "success", text: t("common.deletedSuccessfully") });
     } catch {
@@ -999,6 +1014,21 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
 </div>
         </form>
       </FormModal>
+
+      <GuardedDeleteDialog
+        open={Boolean(userDelete)}
+        title={t("ui.deletePermanently")}
+        subject={userDelete ? `المستخدم «${userDelete.name}» — ${userDelete.phone}` : undefined}
+        consequences={[
+          t("ui.theUserLosesTheSignInAndLeavesTheLists"),
+          t("ui.whatHeRecordedStaysInTheLogWithHisName"),
+          t("ui.theLastGeneralManagerCannotBeDeleted"),
+        ]}
+        busy={userDeleteBusy}
+        error={userDeleteError}
+        onCancel={() => { setUserDelete(null); setUserDeleteError(null); }}
+        onConfirm={deleteUser}
+      />
     </div>
   );
 }

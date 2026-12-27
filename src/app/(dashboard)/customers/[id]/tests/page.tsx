@@ -7,6 +7,7 @@ import { ArrowRight, Camera, Plus, Trash2, X } from "lucide-react";
 
 import { useI18n } from "@/i18n/context";
 import { useToast, useConfirm } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -340,15 +341,36 @@ export default function CustomerTestsPage() {
     }
   };
 
-  const handleDelete = async (row: TestRow) => {
-    if (!(await confirmAction({ title: t("common.delete"), message: t("copierTests.deleteTestConfirm") })))
-      return;
-    const res = await fetch(`/api/tests/${row.id}`, { method: "DELETE" });
+  // The route has always demanded a reason before it deletes a test — and the
+  // screen never sent one, so the button could only ever answer «اكتب سبب حذف
+  // الاختبار الأول». The dialog asks for it, and the same dialog names the
+  // reading that goes with the test.
+  const [testDelete, setTestDelete] = useState<TestRow | null>(null);
+  const [testDeleteBusy, setTestDeleteBusy] = useState(false);
+  const [testDeleteError, setTestDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (row: TestRow) => {
+    setTestDeleteError(null);
+    setTestDelete(row);
+  };
+
+  const deleteTest = async (reason: string) => {
+    const row = testDelete;
+    if (!row) return;
+    setTestDeleteBusy(true);
+    setTestDeleteError(null);
+    const res = await fetch(`/api/tests/${row.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const data = await res.json().catch(() => null);
+    setTestDeleteBusy(false);
     if (!res.ok) {
-      toast.error(apiErrorMessage(data, t));
+      setTestDeleteError(apiErrorMessage(data, t));
       return;
     }
+    setTestDelete(null);
     refresh();
     notifyDataChanged(["customers", "sales", "settlements"]);
     toast.success(t("copierTests.testDeleted"));
@@ -965,6 +987,21 @@ export default function CustomerTestsPage() {
           />
         </div>
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(testDelete)}
+        title={t("ui.deletePermanently")}
+        subject={testDelete ? `اختبار الماكينة ${testDelete.machine?.serialNumber ?? ""}`.trim() : undefined}
+        consequences={[
+          t("ui.theTestLeavesTheCustomerFileAndTheMachineHistory"),
+          t("ui.theMeterReadingItCarriesGoesWithIt"),
+          t("ui.theCountersAndTheSettlementRecomputeWithoutIt"),
+        ]}
+        busy={testDeleteBusy}
+        error={testDeleteError}
+        onCancel={() => { setTestDelete(null); setTestDeleteError(null); }}
+        onConfirm={deleteTest}
+      />
     </div>
   );
 }

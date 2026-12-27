@@ -4719,7 +4719,16 @@
     "moveThoseExpensesToAnotherCategoryFirstOrKeepIt": "Move those expenses to another category first, or keep it.",
     "theSalesCategoryLeavesTheInvoiceFormAndItsReports": "The sales category leaves the invoice form and the sales reports, and cannot be picked on a new invoice.",
     "aCategoryWithSalesInvoicesIsRefusedWithTheirCount": "If invoices carry it the delete is refused and names their count — otherwise those invoices would be left with no category at all.",
-    "moveThoseInvoicesToAnotherCategoryFirstOrKeepIt": "Move those invoices to another category first, or keep it."
+    "moveThoseInvoicesToAnotherCategoryFirstOrKeepIt": "Move those invoices to another category first, or keep it.",
+    "theTestLeavesTheCustomerFileAndTheMachineHistory": "The test leaves the customer's file and the machine's history.",
+    "theMeterReadingItCarriesGoesWithIt": "The meter reading it carries goes with it — the counter falls back to the reading before it.",
+    "theCountersAndTheSettlementRecomputeWithoutIt": "The machine's counter and the settlement tied to it are recalculated without this test.",
+    "theEngineerLeavesTheListsAndTheAssignments": "The engineer leaves the engineer lists and the assignment pickers, and no new work is assigned to him.",
+    "hisSignInAccountIsDeactivatedWithHim": "His linked sign-in account is deactivated with him, so he can no longer sign in.",
+    "hisOldSalesAndSettlementsStayInTheRecords": "His old sales and settlements stay in the records as they are.",
+    "theUserLosesTheSignInAndLeavesTheLists": "The user loses the sign-in and leaves the user and assignment lists.",
+    "whatHeRecordedStaysInTheLogWithHisName": "Everything he recorded stays in the change log under his name — the delete removes the account, not the trail.",
+    "theLastGeneralManagerCannotBeDeleted": "You cannot delete your own account, or the last general manager."
   },
   "guides": {
     "contentsNav": "Guides contents",

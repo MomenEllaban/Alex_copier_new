@@ -4719,7 +4719,16 @@
     "moveThoseExpensesToAnotherCategoryFirstOrKeepIt": "غيّر فئة المصروفات دي الأول، أو سيبها زي ما هي.",
     "theSalesCategoryLeavesTheInvoiceFormAndItsReports": "فئة البيع بتتشال من نموذج الفاتورة ومن تقارير البيع، ومش هتقدر تختارها في فاتورة جديدة.",
     "aCategoryWithSalesInvoicesIsRefusedWithTheirCount": "لو عليها فواتير بيع، الحذف بيترفض ويقولك عددها — وإلا الفواتير كانت هتفضل بلا فئة.",
-    "moveThoseInvoicesToAnotherCategoryFirstOrKeepIt": "غيّر فئة الفواتير دي الأول، أو سيبها زي ما هي."
+    "moveThoseInvoicesToAnotherCategoryFirstOrKeepIt": "غيّر فئة الفواتير دي الأول، أو سيبها زي ما هي.",
+    "theTestLeavesTheCustomerFileAndTheMachineHistory": "الاختبار بيتشال من ملف العميل ومن تاريخ الماكينة.",
+    "theMeterReadingItCarriesGoesWithIt": "قراءة العداد اللي جواه بتروح معاه — العداد بيرجع لآخر قراءة قبله.",
+    "theCountersAndTheSettlementRecomputeWithoutIt": "حساب الماكينة والتسوية المرتبطة بيتحسبوا من غير الاختبار ده بعد الحذف.",
+    "theEngineerLeavesTheListsAndTheAssignments": "المهندس بيتشال من قوائم المهندسين ومن قوائم الإسناد، ومش هيتسند له شغل جديد.",
+    "hisSignInAccountIsDeactivatedWithHim": "حساب الدخول المرتبط بيه بيتوقف معاه، فمش هيقدر يدخل النظام.",
+    "hisOldSalesAndSettlementsStayInTheRecords": "مبيعاته وتسوياته القديمة بتفضل في السجلات زي ما هي.",
+    "theUserLosesTheSignInAndLeavesTheLists": "المستخدم بيفقد الدخول للنظام وبيتشال من قوائم المستخدمين والإسناد.",
+    "whatHeRecordedStaysInTheLogWithHisName": "كل اللي سجله بيفضل في سجل التغييرات باسمه — الحذف بيشيل الحساب، مش أثره.",
+    "theLastGeneralManagerCannotBeDeleted": "مينفعش تحذف حسابك، ولا آخر مدير عام في النظام."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",
