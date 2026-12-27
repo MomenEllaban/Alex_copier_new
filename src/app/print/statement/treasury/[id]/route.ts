@@ -101,6 +101,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       cell(money(data.totals.out), "end"),
       cell(money(data.totals.closing), "end"),
     ],
+    // The same closing block as every other statement that leaves the building:
+    // a sheet that carries money figures has to say who prepared, reviewed and
+    // approved it.
+    signatures: [labels.preparedBy, labels.reviewedBy, labels.approvedBy],
     emptyText: printText(lang, "noData"),
   });
 

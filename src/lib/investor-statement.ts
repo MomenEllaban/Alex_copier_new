@@ -403,7 +403,9 @@ export function buildInvestorStatementPrintHtml(
     { label: label("print.colDetails"), align: "start" },
     { label: label("print.colDebit"), align: "end", width: "20mm", nowrap: true },
     { label: label("print.colCredit"), align: "end", width: "20mm", nowrap: true },
-    { label: label("print.colRunning"), align: "end", width: "30mm", nowrap: true },
+    // «الرصيد» here and on the treasury statement: the same figure under the same
+    // plain word, not «الرصيد التراكمي» on one sheet and «الرصيد» on the other.
+    { label: lang === "ar" ? "الرصيد" : "Balance", align: "end", width: "30mm", nowrap: true },
   ];
 
   const rows: PrintCell[][] = statement.entries.map((entry, index) => [
