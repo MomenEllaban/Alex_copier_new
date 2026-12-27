@@ -1574,29 +1574,13 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  /**
+   * A cash repayment puts money back in the box and closes the advance. The
+   * window shows the receipt and the balance before the button is pressed; the
+   * old yes/no sentence only named the amount.
+   */
   const handleRepayAdvance = async (adv: Advance) => {
-    const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || t("ui.employee");
-    const ok = await confirmAction({
-      title: t("ui.recordADirectCashRepayment"),
-      message: t("ui.areYouSureYouWant_6", { p1: formatNumberAr(adv.amount), p2: empName, p3: adv.deductMonth, p4: adv.deductYear }),
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch("/api/hr/advances", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: adv.id, action: "repay" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || t("ui.failedToRecordTheAdvance_2"));
-
-      toastSuccess(t("ui.theAdvanceRepaymentP1Egp", { p1: formatNumberAr(adv.amount) }));
-      notifyDataChanged(["hr", "treasury"]);
-      fetchAdvances();
-    } catch (err) {
-      toastError(errorMessage(err, t("ui.anErrorOccurredWhileRepaying")));
-    }
+    await handleAdvanceAction(adv.id, "repay");
   };
 
   // ─────────────────────────────────────────────
