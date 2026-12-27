@@ -16,6 +16,7 @@ import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RuleWarningBanner from "@/components/RuleWarningBanner";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
@@ -843,14 +844,42 @@ export default function ComprehensivePayrollPage() {
   };
 
   /** Approve a calculated run: the step that makes it lockable. */
+  const [approvePreview, setApprovePreview] = useState<ImpactPreview | null>(null);
+  const [approveTargetId, setApproveTargetId] = useState("");
+  const [approveBusy, setApproveBusy] = useState(false);
+
+  /**
+   * Approving is the moment the sheet becomes a liability and its accrual reaches
+   * the ledger. The window shows that entry, the sheet's own figures and the
+   * state it moves to — computed by the server running the same approve the save
+   * runs, in a transaction it throws away — before anything is written.
+   */
   const handleApproveRun = async (runId: string) => {
-    const ok = await confirmAction({
-      title: t("ui.approveThePayrollRun"),
-      message:
-        t("ui.theCalculatedRunWillBe"),
-      confirmLabel: t("ui.approve"),
-    });
-    if (!ok) return;
+    setApproveBusy(true);
+    try {
+      const res = await fetch("/api/hr/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "preview-approve", runId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(String(data.error || t("ui.failedToApproveTheRun")));
+        return;
+      }
+      setApproveTargetId(runId);
+      setApprovePreview(data as ImpactPreview);
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      setApproveBusy(false);
+    }
+  };
+
+  const confirmApproveRun = async () => {
+    const runId = approveTargetId;
+    if (!runId) return;
+    setApproveBusy(true);
     try {
       const res = await fetch("/api/hr/payroll", {
         method: "POST",
@@ -860,18 +889,20 @@ export default function ComprehensivePayrollPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const message = String(data.error || t("ui.failedToApproveTheRun"));
-        // The accounts are the reason more often than not, and the refusal names
-        // them: it stays on the page with the way to fix it.
         if (message.includes("حسابات الرواتب") || message.includes("الحسابات")) {
           setAccountsNeeded({ message, companyId: String(data.companyId ?? "") });
         }
         throw new Error(message);
       }
       toastSuccess(t("ui.thePayrollRunWasApproved"));
+      setApprovePreview(null);
+      setApproveTargetId("");
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
       toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      setApproveBusy(false);
     }
   };
 
@@ -1058,16 +1089,38 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  const [payPreview, setPayPreview] = useState<ImpactPreview | null>(null);
+  const [payTargetId, setPayTargetId] = useState("");
+
+  /**
+   * Paying the sheet is the step that moves cash. The window shows the box going
+   * down by the net, the voucher that will appear and the entry that clears the
+   * payable — from the server running the same disburse inside a rolled-back
+   * transaction.
+   */
   const handleDisburseRun = async (runId: string) => {
     if (!disburseSave.begin()) return;
     try {
-      const ok = await confirmAction({
-        title: t("ui.payTheRunSSalaries"),
-        message:
-          t("ui.theNetSalariesOfThis"),
+      const res = await fetch("/api/hr/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "preview-disburse", runId }),
       });
-      if (!ok) return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || t("ui.failedToPayTheSalaries"));
+      setPayTargetId(runId);
+      setPayPreview(data as ImpactPreview);
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      disburseSave.end();
+    }
+  };
 
+  const confirmDisburseRun = async () => {
+    const runId = payTargetId;
+    if (!runId || !disburseSave.begin()) return;
+    try {
       const res = await fetch("/api/hr/payroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1077,6 +1130,8 @@ export default function ComprehensivePayrollPage() {
       if (!res.ok) throw new Error(data.error || t("ui.failedToPayTheSalaries"));
 
       toastSuccess(t("ui.theRunSSalariesWere"));
+      setPayPreview(null);
+      setPayTargetId("");
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
@@ -4379,6 +4434,27 @@ export default function ComprehensivePayrollPage() {
         busy={advDeleteBusy}
         onCancel={() => setAdvDelete(null)}
         onConfirm={(reason) => void handleAdvanceDelete(reason)}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(payPreview)}
+        preview={payPreview}
+        busy={false}
+        onCancel={() => {
+          setPayPreview(null);
+          setPayTargetId("");
+        }}
+        onConfirm={() => void confirmDisburseRun()}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(approvePreview)}
+        preview={approvePreview}
+        busy={approveBusy}
+        onCancel={() => {
+          if (approveBusy) return;
+          setApprovePreview(null);
+          setApproveTargetId("");
+        }}
+        onConfirm={() => void confirmApproveRun()}
       />
       <GuardedDeleteDialog
         open={Boolean(rowDelete)}

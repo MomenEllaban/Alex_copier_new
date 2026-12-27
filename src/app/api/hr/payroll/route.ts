@@ -13,6 +13,8 @@ import {
   disbursePayrollRun,
 } from "@/lib/services/hr/payroll-service";
 import { errorMessage } from "@/lib/prisma-errors";
+import { previewApprovePayrollRun } from "@/lib/payroll/preview-approve";
+import { previewDisbursePayrollRun } from "@/lib/payroll/preview-disburse";
 import { Prisma } from "@/generated/prisma/client";
 import {
   scopedRecord,
@@ -245,6 +247,22 @@ async function POST__raw(request: Request) {
       }
     }
 
+    // ─── PREVIEW APPROVE (read-only) ──────────────
+    if (action === "preview-approve") {
+      if (!runId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+      const scoped = await scopedRecord(actor, "كشف الرواتب", () => prisma.payrollRun.findUnique({ where: { id: runId } }));
+      if ("response" in scoped) return scoped.response;
+
+      try {
+        return NextResponse.json(await previewApprovePayrollRun(runId, actorId));
+      } catch (error) {
+        return NextResponse.json(
+          { error: errorMessage(error, "تعذر تجهيز معاينة الاعتماد. أعد المحاولة.") },
+          { status: 400 },
+        );
+      }
+    }
+
     // ─── LOCK ─────────────────────────────────────
     if (action === "lock") {
       if (!runId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
@@ -253,6 +271,28 @@ async function POST__raw(request: Request) {
 
       const result = await lockPayrollRun(runId, actorId);
       return NextResponse.json(result);
+    }
+
+    // ─── PREVIEW DISBURSE (read-only) ─────────────
+    if (action === "preview-disburse") {
+      if (!runId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+      const scoped = await scopedRecord(actor, "كشف الرواتب", () => prisma.payrollRun.findUnique({ where: { id: runId } }));
+      if ("response" in scoped) return scoped.response;
+
+      try {
+        return NextResponse.json(
+          await previewDisbursePayrollRun({
+            runId,
+            actorId,
+            treasuryId: typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null,
+          }),
+        );
+      } catch (error) {
+        return NextResponse.json(
+          { error: errorMessage(error, "تعذر تجهيز معاينة الصرف. أعد المحاولة.") },
+          { status: 400 },
+        );
+      }
     }
 
     // ─── DISBURSE ─────────────────────────────────

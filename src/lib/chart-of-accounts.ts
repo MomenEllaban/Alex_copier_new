@@ -101,8 +101,15 @@ export interface SeedResult {
  * keeps its value. Companies that already have accounts are untouched beyond
  * the codes they were missing.
  */
-export async function ensureStandardAccounts(companyId: string): Promise<SeedResult> {
-  const existing = await prisma.account.findMany({
+export async function ensureStandardAccounts(
+  companyId: string,
+  client: typeof prisma = prisma,
+): Promise<SeedResult> {
+  // A preview runs this inside a transaction it rolls back: the accounts it would
+  // create have to appear for the preview's own reads and then disappear with
+  // everything else, so every write here goes through the caller's client.
+  const db = client;
+  const existing = await db.account.findMany({
     where: { companyId },
     select: { id: true, code: true, name: true },
   });
@@ -117,7 +124,7 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
       alreadyThere.push({ code: found.code, name: found.name });
       continue;
     }
-    const row = await prisma.account.create({
+    const row = await db.account.create({
       data: { companyId, code: standard.code, name: standard.name, accountType: standard.accountType },
       select: { id: true, code: true, name: true },
     });
@@ -130,8 +137,8 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
   // its choice.
   // A brand-new company has no HR settings row yet; the same read the HR screen
   // uses creates it with the defaults, so the mapping lands on a real row.
-  await getCompanyHrSettings(companyId);
-  const settings = await prisma.hrSetting.findUnique({ where: { companyId } });
+  if (client === prisma) await getCompanyHrSettings(companyId);
+  const settings = await db.hrSetting.findUnique({ where: { companyId } });
   const linkedHrFields: string[] = [];
   if (settings) {
     const patch: Record<string, string> = {};
@@ -146,7 +153,7 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
       }
     }
     if (Object.keys(patch).length > 0) {
-      await prisma.hrSetting.update({ where: { companyId }, data: patch });
+      await db.hrSetting.update({ where: { companyId }, data: patch });
     }
   }
 
@@ -165,7 +172,7 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
   for (const { role, code } of roleCodes) {
     const account = byCode.get(code);
     if (!account) continue;
-    await prisma.accountingRoleMap.upsert({
+    await db.accountingRoleMap.upsert({
       where: { companyId_role: { companyId, role } },
       update: {},
       create: { companyId, role, accountId: account.id },
