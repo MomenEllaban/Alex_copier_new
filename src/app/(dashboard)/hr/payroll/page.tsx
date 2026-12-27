@@ -1121,10 +1121,28 @@ export default function ComprehensivePayrollPage() {
     const runId = payTargetId;
     if (!runId || !disburseSave.begin()) return;
     try {
+      // Paying from a box that cannot cover the month is the accountant's call,
+      // not the app's: the window already showed the balance going negative, and
+      // what it needs before it goes through is the reason the log will keep.
+      let overdraft: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {};
+      if ((payPreview?.warnings ?? []).some((line) => line.includes("سالبة"))) {
+        const answer = await askReason({
+          title: "الرصيد هيبقى سالب",
+          message: "الخزينة مش هتغطي صافي الشهر. اكتب سبب الصرف عشان يتسجل في سجل الاعتمادات.",
+          confirmLabel: "متابعة مع رصيد سالب",
+          reasonLabel: "سبب الصرف مع رصيد غير كافٍ (مطلوب)",
+          reasonPlaceholder: "مثال: صرف الرواتب قبل تحصيل إيراد الشهر",
+        });
+        if (!answer.confirmed) {
+          toastInfo(t("common.cancelledNotice"));
+          return;
+        }
+        overdraft = { confirmInsufficientBalance: true, insufficientBalanceReason: answer.reason };
+      }
       const res = await fetch("/api/hr/payroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "disburse", runId }),
+        body: JSON.stringify({ action: "disburse", runId, ...overdraft }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || t("ui.failedToPayTheSalaries"));

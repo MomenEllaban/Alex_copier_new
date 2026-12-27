@@ -12,9 +12,14 @@ import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
  * back from it — so the numbers are the save's, not a second guess.
  */
 export async function previewDisbursePayrollRun(
-  options: { runId: string; actorId: string; treasuryId?: string | null },
+  options: {
+    runId: string;
+    actorId: string;
+    treasuryId?: string | null;
+    overdraft?: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string };
+  },
 ): Promise<ImpactPreview> {
-  const { runId, actorId, treasuryId } = options;
+  const { runId, actorId, treasuryId, overdraft } = options;
 
   return previewInRollback<ImpactPreview>(async (tx) => {
     const before = await tx.payrollRun.findUnique({
@@ -39,6 +44,7 @@ export async function previewDisbursePayrollRun(
       runId,
       actorId,
       treasuryId: treasuryId ?? undefined,
+      overdraft: options.overdraft,
       client: tx as never,
     });
 

@@ -15,6 +15,7 @@ import {
 import { errorMessage } from "@/lib/prisma-errors";
 import { previewApprovePayrollRun } from "@/lib/payroll/preview-approve";
 import { previewDisbursePayrollRun } from "@/lib/payroll/preview-disburse";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { Prisma } from "@/generated/prisma/client";
 import {
   scopedRecord,
@@ -285,6 +286,7 @@ async function POST__raw(request: Request) {
             runId,
             actorId,
             treasuryId: typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null,
+            overdraft: readOverdraftConfirmation(body),
           }),
         );
       } catch (error) {
@@ -307,6 +309,9 @@ async function POST__raw(request: Request) {
         treasuryAccountId: body.treasuryAccountId || undefined,
         treasuryId: body.treasuryId || undefined,
         disbursementMethod: body.disbursementMethod || undefined,
+        // A box that cannot cover the month warns and asks why; the reason is
+        // what the approval log keeps, exactly as the expense and voucher screens do.
+        overdraft: readOverdraftConfirmation(body),
       });
       return NextResponse.json(result);
     }

@@ -1239,6 +1239,13 @@ export interface DisbursePayrollOptions {
    */
   treasuryId?: string;
   disbursementMethod?: string;
+  /**
+   * The reader's answer when the payout leaves the box below zero. Paying
+   * salaries from an overdrawn box is the accountant's decision, not the app's
+   * (Momen, 27/12): the numbers are shown, a written reason is required, and the
+   * payment goes through — the same rule every other money screen follows.
+   */
+  overdraft?: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string };
 }
 
 /**
@@ -1640,6 +1647,9 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions & { cli
         // name; the accrual it settles is already in the ledger.
         partyType: "OTHER",
         createdBy: actorId || "system",
+        // A box short of the month's salaries warns and asks why; it does not
+        // refuse the payout.
+        ...(options.overdraft ?? {}),
       });
       // The voucher says which run it pays, so the cancel guard can add up what
       // really left the box for this sheet instead of trusting that a payout
