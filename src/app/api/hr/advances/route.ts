@@ -16,6 +16,7 @@ import {
   deleteAdvance,
 } from "@/lib/services/hr/loan-advance-service";
 import { TreasuryError } from "@/lib/treasury";
+import { previewAdvanceDisburse } from "@/lib/hr/preview-advance-disburse";
 import { errorMessage } from "@/lib/prisma-errors";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
@@ -208,6 +209,17 @@ async function PATCH__raw(request: Request) {
     if ("response" in scoped) return scoped.response;
 
     let result;
+    // What paying this advance will do, computed by the same disburse in a
+    // transaction it throws away.
+    if (action === "preview-disburse") {
+      return NextResponse.json(
+        await previewAdvanceDisburse({
+          advanceId: id,
+          actorId: actor.id,
+          treasuryId: (treasuryId || treasuryAccountId) ?? null,
+        }),
+      );
+    }
     if (action === "approve") {
       result = await approveAdvance(id, actor.id);
     } else if (action === "disburse") {

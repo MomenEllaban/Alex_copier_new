@@ -1513,13 +1513,32 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  /**
+   * Paying an advance takes cash out of the box and writes a payment voucher.
+   * The window shows that with the save's own numbers before the button is
+   * pressed; cancel and repay keep their own confirmation for now.
+   */
   const handleAdvanceAction = async (id: string, action: "disburse" | "cancel" | "repay") => {
-    const actionLabel =
-      action === "disburse"
-        ? t("ui.activateAndPay")
-        : action === "cancel"
-          ? t("ui.cancelAndReverse")
-          : t("ui.directCashRepayment");
+    if (action === "disburse") {
+      setAdvPayBusy(true);
+      try {
+        const res = await fetch("/api/hr/advances", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, action: "preview-disburse" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || t("ui.anUnexpectedErrorOccurred"));
+        setAdvPayTarget(id);
+        setAdvPayPreview(data as ImpactPreview);
+      } catch (err) {
+        toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+      } finally {
+        setAdvPayBusy(false);
+      }
+      return;
+    }
+    const actionLabel = action === "cancel" ? t("ui.cancelAndReverse") : t("ui.directCashRepayment");
     const ok = await confirmAction({
       title: t("ui.p1TheAdvance", { p1: actionLabel }),
       message:
@@ -1545,6 +1564,33 @@ export default function ComprehensivePayrollPage() {
       fetchAdvances();
     } catch (err) {
       toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    }
+  };
+
+  const [advPayPreview, setAdvPayPreview] = useState<ImpactPreview | null>(null);
+  const [advPayTarget, setAdvPayTarget] = useState("");
+  const [advPayBusy, setAdvPayBusy] = useState(false);
+
+  const confirmAdvanceDisburse = async () => {
+    if (!advPayTarget) return;
+    setAdvPayBusy(true);
+    try {
+      const res = await fetch("/api/hr/advances", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: advPayTarget, action: "disburse" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || t("ui.anUnexpectedErrorOccurred"));
+      toastSuccess(t("ui.theAdvanceWasP1Successfully", { p1: t("ui.activateAndPay") }));
+      setAdvPayPreview(null);
+      setAdvPayTarget("");
+      notifyDataChanged(["hr", "treasury"]);
+      fetchAdvances();
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      setAdvPayBusy(false);
     }
   };
 
@@ -4584,6 +4630,18 @@ export default function ComprehensivePayrollPage() {
           setPayTargetId("");
         }}
         onConfirm={() => void confirmDisburseRun()}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(advPayPreview)}
+        preview={advPayPreview}
+        busy={advPayBusy}
+        confirmLabel={t("ui.activateAndPay")}
+        onCancel={() => {
+          if (advPayBusy) return;
+          setAdvPayPreview(null);
+          setAdvPayTarget("");
+        }}
+        onConfirm={() => void confirmAdvanceDisburse()}
       />
       <ImpactPreviewDialog
         open={Boolean(calcPreview)}

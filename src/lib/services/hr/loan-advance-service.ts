@@ -10,7 +10,7 @@
  * - Safe cancellation with full Treasury reversal
  */
 import { prisma } from "@/lib/prisma";
-import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit, type AuditTx } from "@/lib/audit";
 import { getCompanyHrSettings } from "./hr-settings-service";
 import { addMonths } from "date-fns";
 import { assertOrOverride, withOverrideNote } from "./rule-warning";
@@ -351,9 +351,10 @@ export async function disburseAdvance(
   disbursedBy: string,
   disbursementMethod?: string,
   treasuryAccountId?: string,
+  client?: typeof prisma,
 ) {
-  return auditTransaction(
-    async (tx) => {
+  const db = client ?? prisma;
+  const runOn = async (tx: AuditTx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("طلب السلفة غير موجود");
       if (advance.status === "REJECTED" || advance.status === "COMPLETED") {
@@ -361,6 +362,17 @@ export async function disburseAdvance(
       }
       if (advance.disbursedAt) {
         return advance;
+      }
+
+      // A payout already in the books is the same money. The stamp below is what
+      // the screen uses to stop offering the button, so an advance paid before
+      // that stamp existed is caught here instead of being paid a second time.
+      const alreadyPaid = await tx.treasuryTransaction.findFirst({
+        where: { advanceId, voucherType: "PAYMENT", status: "POSTED", reversedTransactionId: null },
+        select: { id: true, voucherNumber: true },
+      });
+      if (alreadyPaid) {
+        throw new Error(`السلفة مصروفة بالفعل من الخزينة (${alreadyPaid.voucherNumber ?? "إذن صرف"}) — متصرفش تاني`);
       }
 
       await postTreasuryTransaction(tx, {
@@ -381,13 +393,28 @@ export async function disburseAdvance(
         allowNegativeOverride: true,
       });
 
-      return tx.employeeAdvance.findUniqueOrThrow({
+      // Paying is the step that makes the advance a debt with a date on it.
+      // Leaving the status alone kept «تفعيل وصرف» on the row after the cash had
+      // left the box, which offered the same payment again.
+      return tx.employeeAdvance.update({
         where: { id: advanceId },
+        data: {
+          status: advance.status === "PENDING" ? "APPROVED" : advance.status,
+          approvedBy: advance.approvedBy ?? disbursedBy,
+          approvedAt: advance.approvedAt ?? new Date(),
+          disbursedBy,
+          disbursedAt: new Date(),
+          disbursementMethod: disbursementMethod ?? advance.disbursementMethod ?? null,
+          treasuryAccountId: treasuryAccountId ?? advance.treasuryAccountId ?? null,
+        },
         include: { Employee: true },
       });
-    },
-    { timeout: 20000 },
-  );
+  };
+
+  // A preview holds a transaction it will roll back: joining it is what makes
+  // the window show the save's own voucher and balance.
+  if (client) return runOn(client as unknown as AuditTx);
+  return auditTransaction(runOn, { timeout: 20000 });
 }
 
 export async function approveAdvance(advanceId: string, approvedBy: string) {
