@@ -906,14 +906,41 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleLockRun = async (runId: string) => {
-    const ok = await confirmAction({
-      title: t("ui.lockThePayrollRun"),
-      message:
-        t("ui.theRunWillBeLocked"),
-    });
-    if (!ok) return;
+  const [lockPreview, setLockPreview] = useState<ImpactPreview | null>(null);
+  const [lockTargetId, setLockTargetId] = useState("");
+  const [lockBusy, setLockBusy] = useState(false);
 
+  /**
+   * Locking closes the month: the advances it consumes come off the employees'
+   * open balances and the sheet is no longer recalculable. The window says that,
+   * and that no cash moves here, before the button is pressed.
+   */
+  const handleLockRun = async (runId: string) => {
+    setLockBusy(true);
+    try {
+      const res = await fetch("/api/hr/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "preview-lock", runId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(String(data.error || t("ui.failedToLockTheRun")));
+        return;
+      }
+      setLockTargetId(runId);
+      setLockPreview(data as ImpactPreview);
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      setLockBusy(false);
+    }
+  };
+
+  const confirmLockRun = async () => {
+    const runId = lockTargetId;
+    if (!runId) return;
+    setLockBusy(true);
     try {
       const res = await fetch("/api/hr/payroll", {
         method: "POST",
@@ -925,12 +952,16 @@ export default function ComprehensivePayrollPage() {
 
       setLockBlockedMessage(null);
       toastSuccess(t("ui.thePayrollRunWasLocked"));
+      setLockPreview(null);
+      setLockTargetId("");
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
       const message = errorMessage(err, t("ui.anUnexpectedErrorOccurred"));
       setLockBlockedMessage(message);
       toastError(message);
+    } finally {
+      setLockBusy(false);
     }
   };
 
@@ -4480,6 +4511,17 @@ export default function ComprehensivePayrollPage() {
         busy={advDeleteBusy}
         onCancel={() => setAdvDelete(null)}
         onConfirm={(reason) => void handleAdvanceDelete(reason)}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(lockPreview)}
+        preview={lockPreview}
+        busy={lockBusy}
+        onCancel={() => {
+          if (lockBusy) return;
+          setLockPreview(null);
+          setLockTargetId("");
+        }}
+        onConfirm={() => void confirmLockRun()}
       />
       <ImpactPreviewDialog
         open={Boolean(payPreview)}

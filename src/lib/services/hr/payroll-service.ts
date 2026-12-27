@@ -857,8 +857,9 @@ export async function approvePayrollRun(runId: string, actorId?: string, client?
  * behind it — the income statement showed a payroll cost the journal did not.
  */
 
-export async function lockPayrollRun(runId: string, actorId?: string) {
-  const run = await prisma.payrollRun.findUnique({
+export async function lockPayrollRun(runId: string, actorId?: string, client?: PayrollClient) {
+  const db = client ?? prisma;
+  const run = await db.payrollRun.findUnique({
     where: { id: runId },
     include: {
       Period: true,
@@ -882,8 +883,7 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
 
   const { accountIds } = validation;
 
-  return auditTransaction(
-    async (tx) => {
+  const runLock = async (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => {
       // 2. Mark PayrollRun as LOCKED
     const lockedRun = await tx.payrollRun.update({
       where: { id: runId },
@@ -1222,9 +1222,12 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
       run: lockedRun,
       journalEntry,
     };
-  },
-  { timeout: 45000, maxWait: 15000 }
-);
+  };
+
+  // A preview joins the transaction it will roll back; a real save keeps its own
+  // audited one.
+  if (client) return runLock(client as Parameters<Parameters<typeof prisma.$transaction>[0]>[0]);
+  return auditTransaction(runLock, { timeout: 45000, maxWait: 15000 });
 }
 
 export interface DisbursePayrollOptions {

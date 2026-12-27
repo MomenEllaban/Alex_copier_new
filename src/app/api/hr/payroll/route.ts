@@ -15,6 +15,7 @@ import {
 import { errorMessage } from "@/lib/prisma-errors";
 import { previewApprovePayrollRun } from "@/lib/payroll/preview-approve";
 import { previewDisbursePayrollRun } from "@/lib/payroll/preview-disburse";
+import { previewLockPayrollRun } from "@/lib/payroll/preview-lock";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -272,6 +273,19 @@ async function POST__raw(request: Request) {
 
       const result = await lockPayrollRun(runId, actorId);
       return NextResponse.json(result);
+    }
+
+    // ─── PREVIEW LOCK (read-only) ─────────────────
+    if (action === "preview-lock") {
+      if (!runId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+      const scoped = await scopedRecord(actor, "كشف الرواتب", () => prisma.payrollRun.findUnique({ where: { id: runId } }));
+      if ("response" in scoped) return scoped.response;
+
+      try {
+        return NextResponse.json(await previewLockPayrollRun(runId, actorId));
+      } catch (error) {
+        return NextResponse.json({ error: errorMessage(error, "تعذر تجهيز معاينة القفل. أعد المحاولة.") }, { status: 400 });
+      }
     }
 
     // ─── PREVIEW DISBURSE (read-only) ─────────────
