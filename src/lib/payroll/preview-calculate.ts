@@ -119,7 +119,12 @@ export async function previewCalculatePayrollRun(options: {
           before: existing ? `موجود · ${existing._count.Items} بند` : "لا يوجد",
           after: existing ? "إعادة احتساب — بنوده القديمة بتتستبدل" : "كشف جديد (مسودة)",
         },
-        { label: "بنود الكشف", before: existing ? existing._count.Items : 0, after: items.length },
+        {
+          label: "بنود الكشف",
+          before: existing ? existing._count.Items : 0,
+          after: items.length,
+          format: "count",
+        },
         {
           label: "صافي الكشف",
           before: existing ? money(existing.totalNet) : null,

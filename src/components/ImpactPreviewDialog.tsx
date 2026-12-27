@@ -34,6 +34,12 @@ export type ImpactLine = {
   label: string;
   before?: string | number | null;
   after?: string | number | null;
+  /**
+   * A count is not money. «بنود الكشف» printed as «0.00 ← 28.00» because every
+   * figure on this window went through the currency formatter; a line that
+   * counts things says so and prints as a plain number.
+   */
+  format?: "money" | "count";
   /** The line says what kind of change it is when a before/after pair is not enough. */
   note?: string;
 };
@@ -84,6 +90,13 @@ export type ImpactPreviewDialogProps = {
  * (1,234.56 — never ١٢٣). A new window that printed Arabic-Indic digits broke the
  * rule every other screen follows.
  */
+/** A count prints as a count: 28, never 28.00 ج.م. */
+function count(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "string") return value;
+  return formatNumberAr(value);
+}
+
 function figure(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "string") return value;
@@ -202,9 +215,11 @@ export default function ImpactPreviewDialog({
                     <span className="font-medium text-slate-900">
                       {line.before !== undefined || line.after !== undefined ? (
                         <>
-                          <span className="text-slate-500">{figure(line.before)}</span>
+                          <span className="text-slate-500">
+                            {line.format === "count" ? count(line.before) : figure(line.before)}
+                          </span>
                           <span className="mx-1 text-slate-400">←</span>
-                          <span>{figure(line.after)}</span>
+                          <span>{line.format === "count" ? count(line.after) : figure(line.after)}</span>
                         </>
                       ) : (
                         figure(line.note)
