@@ -4756,7 +4756,7 @@
     "employeesHoldingItStayButLoseTheirJobTitle": "مفيش موظف بيتأثر: لو فيه موظفين على المسمى، الحذف بيترفض خالص.",
     "aTitleStillInUseIsRefusedWithItsCount": "لو المسمى لسه مستخدم، الحذف بيترفض ويقولك إن فيه موظفين مرتبطين بيه — انقلهم لمسمى تاني الأول.",
     "aProductWithDocumentsIsArchivedNotDeleted": "الصنف ده عليه مستندات (فواتير أو حركات مخزون)، فمش بيتحذف: بيتأرشف ويختفي من القوائم وبياناته ومستنداته بتفضل، وتقدر ترجّعه في أي وقت.",
-    "reversalOfVoucher": "عكس إذن"
+    "reversalOfVoucher": "عكس"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

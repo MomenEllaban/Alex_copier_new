@@ -13,7 +13,7 @@ const LABELS: CashLedgerLabels = {
   receipt: "إذن استلام نقدية",
   payment: "إذن صرف نقدية",
   transfer: "تحويل بين خزينتين",
-  reversal: "عكس إذن",
+  reversal: "عكس",
   contract: (n) => `عقد ${n}`,
 };
 
@@ -31,7 +31,7 @@ describe("the activity tab lists the movement the cards count", () => {
     const rows = buildCashLedger(movements, LABELS);
     expect(rows).toHaveLength(movements.length);
     expect(rows.map((r) => r.label)).toContain("تحويل بين خزينتين");
-    expect(rows.some((r) => r.label.startsWith("عكس إذن"))).toBe(true);
+    expect(rows.some((r) => r.label === "عكس إذن استلام نقدية")).toBe(true);
   });
 
   it("its totals are the cards' totals, by construction", () => {
