@@ -15,7 +15,6 @@ describe("summary cards follow the filter", () => {
     "src/app/(dashboard)/hr/leaves/page.tsx",
     "src/app/(dashboard)/hr/employees/page.tsx",
     "src/app/(dashboard)/trade-ins/page.tsx",
-    "src/app/(dashboard)/service-requests/page.tsx",
     "src/app/(dashboard)/engineers/page.tsx",
     "src/app/(dashboard)/settlements/page.tsx",
     "src/app/(dashboard)/warehouses/page.tsx",
@@ -32,6 +31,16 @@ describe("summary cards follow the filter", () => {
       expect(statsBlock).toContain("filtered");
     });
   }
+
+  it("the service-request cards come from the server query, not from the rows already loaded", () => {
+    // The page used to filter the loaded rows in the browser, so the table, the
+    // count and the cards described different sets. It now asks the route for
+    // the page and the figures together, which is the stronger form of the same
+    // rule: the cards are counted over the same where clause as the rows.
+    const source = page("src/app/(dashboard)/service-requests/page.tsx");
+    expect(source).toContain("setStats(pageData.stats)");
+    expect(source).toContain("stats?: { total: number; open: number; urgent: number; resolved: number }");
+  });
 
   it("the workshop cards come from the server, not from the rows already loaded", () => {
     const source = page("src/app/(dashboard)/workshop/page.tsx");
