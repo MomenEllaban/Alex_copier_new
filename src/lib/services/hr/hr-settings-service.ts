@@ -7,6 +7,20 @@
  */
 import { prisma } from "@/lib/prisma";
 
+/**
+ * A settings save the screen must refuse, with a message the accountant can act
+ * on. The route turns it into a 400 carrying this code and this Arabic line.
+ */
+export class HrSettingsError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "HrSettingsError";
+  }
+}
+
 export interface HrPolicyConfig {
   id: string;
   companyId: string;
@@ -86,14 +100,15 @@ function readJson<T>(value: unknown, fallback: T): T {
 /**
  * Default tax brackets based on standard progressive tax scale.
  */
-export const DEFAULT_TAX_BRACKETS = [
-  { minAnnual: 0, maxAnnual: 40000, rate: 0.0 },
-  { minAnnual: 40000, maxAnnual: 55000, rate: 0.10 },
-  { minAnnual: 55000, maxAnnual: 70000, rate: 0.15 },
-  { minAnnual: 70000, maxAnnual: 200000, rate: 0.20 },
-  { minAnnual: 200000, maxAnnual: 400000, rate: 0.225 },
-  { minAnnual: 400000, maxAnnual: Infinity, rate: 0.25 },
-];
+/**
+ * No brackets by default, on purpose.
+ *
+ * The owner's rule for this release: the insurance and tax switches stay closed
+ * and their numbers stay zero, so nothing can reach a payslip by default. A
+ * company that does run income tax enters its own brackets on the screen, and
+ * the save refuses to switch tax on while every bracket is empty or zero.
+ */
+export const DEFAULT_TAX_BRACKETS: TaxBracket[] = [];
 
 /**
  * Get HR Settings for a company. If none exists, creates default settings.
@@ -119,16 +134,19 @@ export async function getCompanyHrSettings(companyId: string): Promise<HrPolicyC
         maxAdvancePercentOfSalary: 50.0,
         maxActiveLoansPerEmployee: 1,
         maxLoanSalaryMultiple: 3.0,
-        // Off by default, deliberately. Turning insurance on charges every
-        // marked employee's salary, so it is the owner's decision, not a default:
-        // a company created tonight must not start deducting on its first sheet.
+        // Off by default, deliberately, and zero. Turning insurance on charges
+        // every marked employee's salary, so it is the owner's decision, not a
+        // default: a company created tonight must not start deducting on its
+        // first sheet. The figures are zero too, so that switching it on by
+        // accident deducts nothing and the screen refuses the save instead of
+        // producing a payslip full of zeros that looks correct.
         insuranceEnabled: false,
-        insuranceEmployeeRate: 11.0,
-        insuranceCompanyRate: 18.75,
-        insuranceMinSalary: 2000.0,
-        insuranceMaxSalary: 12600.0,
+        insuranceEmployeeRate: 0,
+        insuranceCompanyRate: 0,
+        insuranceMinSalary: 0,
+        insuranceMaxSalary: 0,
         taxEnabled: false,
-        taxPersonalExemption: 20000.0,
+        taxPersonalExemption: 0,
         taxBrackets: DEFAULT_TAX_BRACKETS,
       },
     });
@@ -149,6 +167,32 @@ export async function updateCompanyHrSettings(
   data: Partial<Omit<HrPolicyConfig, "id" | "companyId">>
 ): Promise<HrPolicyConfig> {
   const existing = await getCompanyHrSettings(companyId);
+
+  // A switch on with nothing to deduct is worse than a switch off: the sheet
+  // comes out with zeros and everyone believes the deduction was applied. The
+  // rule is checked against the merged result, so flipping the switch alone is
+  // refused just as firmly as saving the switch and a zero together.
+  const merged = { ...existing, ...data };
+  if (merged.insuranceEnabled) {
+    const employeeRate = Number(merged.insuranceEmployeeRate) || 0;
+    const companyRate = Number(merged.insuranceCompanyRate) || 0;
+    if (employeeRate <= 0 && companyRate <= 0) {
+      throw new HrSettingsError(
+        "INSURANCE_RATE_MISSING",
+        "مفيش نسبة تأمينات تتخصم: نسبة العامل ونسبة الشركة الاتنين صفر. اكتب النسب الأول، وبعدها افتح مفتاح التأمينات.",
+      );
+    }
+  }
+  if (merged.taxEnabled) {
+    const brackets = Array.isArray(merged.taxBrackets) ? merged.taxBrackets : [];
+    const hasRate = brackets.some((bracket) => Number(bracket?.rate) > 0);
+    if (!hasRate) {
+      throw new HrSettingsError(
+        "TAX_RATE_MISSING",
+        "مفيش شرائح ضريبة تتخصم: كل الشرائح صفر أو فاضية. اكتب شرائح الضريبة الأول، وبعدها افتح مفتاح الضريبة.",
+      );
+    }
+  }
 
   const row = await prisma.hrSetting.update({
     where: { id: existing.id },

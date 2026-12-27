@@ -260,6 +260,8 @@ interface HrSettings {
   insuranceMaxSalary: number;
   taxEnabled: boolean;
   taxPersonalExemption: number;
+  /** The company's own brackets; empty until it enters them (the default is none). */
+  taxBrackets?: { minAnnual: number; maxAnnual: number; rate: number }[];
   payrollExpenseAccountId: string | null;
   salariesPayableAccountId: string | null;
   treasuryAccountId: string | null;
@@ -3008,6 +3010,26 @@ export default function ComprehensivePayrollPage() {
                     </span>
                   </label>
                 </div>
+                {/* A switch on with nothing to deduct produces a payslip full of
+                    zeros that looks correct. Say it here, before the save, and
+                    the server refuses it as well. */}
+                {(() => {
+                  const insuranceEmpty =
+                    Boolean(settings.insuranceEnabled) &&
+                    (Number(settings.insuranceEmployeeRate) || 0) <= 0 &&
+                    (Number(settings.insuranceCompanyRate) || 0) <= 0;
+                  const taxEmpty =
+                    Boolean(settings.taxEnabled) &&
+                    !(settings.taxBrackets ?? []).some((bracket) => Number(bracket?.rate) > 0);
+                  if (!insuranceEmpty && !taxEmpty) return null;
+                  return (
+                    <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                      {insuranceEmpty ? t("ui.insuranceIsOnWithNoRate") : ""}
+                      {insuranceEmpty && taxEmpty ? " " : ""}
+                      {taxEmpty ? t("ui.taxIsOnWithNoBrackets") : ""}
+                    </p>
+                  );
+                })()}
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
                   {t("ui.insuranceReachesMarkedEmployeesOnly")}
                 </p>

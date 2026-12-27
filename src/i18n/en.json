@@ -4689,7 +4689,9 @@
     "whatThisVoucherIsCalled": "This document is called «cash receipt voucher» everywhere: the screens, the statements and the reports use that one name.",
     "whatThePaymentVoucherIsCalled": "This document is called «cash payment voucher» everywhere: the screens, the statements and the reports use that one name.",
     "expectedNumber": "Expected number",
-    "theNumberIsExpectedUntilTheSave": "This number is expected, not reserved: it is fixed when you save. If someone else saves first, the document takes the next number and this figure moves."
+    "theNumberIsExpectedUntilTheSave": "This number is expected, not reserved: it is fixed when you save. If someone else saves first, the document takes the next number and this figure moves.",
+    "insuranceIsOnWithNoRate": "The insurance switch is on and every rate is zero, so nothing would be deducted. Enter the employee and company shares first, or the save will be refused.",
+    "taxIsOnWithNoBrackets": "The tax switch is on and no bracket has a rate, so nothing would be deducted. Enter the tax brackets first, or the save will be refused."
   },
   "guides": {
     "contentsNav": "Guides contents",

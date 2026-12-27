@@ -2620,13 +2620,13 @@ model HrSetting {
   maxAdvancePercentOfSalary  Float    @default(50.0)
   maxActiveLoansPerEmployee  Int      @default(1)
   maxLoanSalaryMultiple      Float    @default(3.0)
-  insuranceEnabled           Boolean  @default(true)
-  insuranceEmployeeRate      Float    @default(11.0)
-  insuranceCompanyRate       Float    @default(18.75)
-  insuranceMinSalary         Float    @default(2000.0)
-  insuranceMaxSalary         Float    @default(12600.0)
+  insuranceEnabled           Boolean  @default(false)
+  insuranceEmployeeRate      Float    @default(0)
+  insuranceCompanyRate       Float    @default(0)
+  insuranceMinSalary         Float    @default(0)
+  insuranceMaxSalary         Float    @default(0)
   taxEnabled                 Boolean  @default(false)
-  taxPersonalExemption       Float    @default(20000.0)
+  taxPersonalExemption       Float    @default(0)
   taxBrackets                Json?
   payrollExpenseAccountId    String?
   salariesPayableAccountId   String?

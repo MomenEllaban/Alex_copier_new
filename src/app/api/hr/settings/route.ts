@@ -5,6 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import {
   getCompanyHrSettings,
   updateCompanyHrSettings,
+  HrSettingsError,
   validatePayrollAccountMapping,
 } from "@/lib/services/hr/hr-settings-service";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -67,6 +68,11 @@ async function PUT__raw(request: Request) {
     const updated = await updateCompanyHrSettings(companyId, body);
     return NextResponse.json(updated);
   } catch (error) {
+    // A refused switch is not a fault: it is the screen being told what to say,
+    // in the accountant's own words, with the code the page can point at.
+    if (error instanceof HrSettingsError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: 400 });
+    }
     console.error("PUT /api/hr/settings error:", error);
     return NextResponse.json({ error: errorMessage(error, "تعذر حفظ الإعدادات. أعد المحاولة.") }, { status: 400 });
   }
