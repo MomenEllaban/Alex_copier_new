@@ -290,6 +290,19 @@ export default function DepartmentsPage() {
     companies.find((c) => c.id === companyId)?.name ?? "";
 
 
+  const exportJobTitles = () => ({
+    headers: [
+      t("hr.departments.jobCodeTh"),
+      t("hr.departments.jobTitleTh"),
+      t("hr.departments.jobDeptTh"),
+    ],
+    rows: jobTitles.map((j) => [
+      j.code,
+      dir === "rtl" ? j.titleAr || j.title : j.title,
+      j.Department?.nameAr || j.Department?.name || t("hr.departments.general"),
+    ]),
+  });
+
   const exportDepartments = () => ({
     headers: [
       t("hr.departments.deptCodeTh"),
