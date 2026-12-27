@@ -198,6 +198,12 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   startDate: { ar: "تاريخ البداية", en: "Start date" },
   endDate: { ar: "تاريخ النهاية", en: "End date" },
   reason: { ar: "السبب", en: "Reason" },
+  // The error-report sweep writes these; unmapped they read «الحذف العدد» and
+  // «المعرّف» repeated once per id, which is not a sentence an accountant reads.
+  deletedCount: { ar: "عدد المحذوف", en: "Deleted" },
+  keptCount: { ar: "عدد الباقي", en: "Kept" },
+  keptIds: { ar: "السجلات الباقية", en: "Kept records" },
+  deletedRows: { ar: "السجلات المحذوفة", en: "Deleted records" },
   isActive: { ar: "نشط", en: "Active" },
   role: { ar: "الدور", en: "Role" },
   fullName: { ar: "الاسم الكامل", en: "Full name" },

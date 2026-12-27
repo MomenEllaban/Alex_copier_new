@@ -657,18 +657,6 @@ async function GET__raw(
     // Exclude reversed pairs, internal transfers, and records already counted
     // under Settlements, Expenses, Advances, or Loans to prevent double-counting.
     // ─────────────────────────────────────────────────────────
-    const reversedTreasuryIds = new Set(
-      treasuryTxs
-        .map((t) => t.reversedTransactionId)
-        .filter((tid): tid is string => Boolean(tid)),
-    );
-    const activeTreasuryTxs = treasuryTxs.filter(
-      (t) =>
-        !t.reversedTransactionId &&
-        !reversedTreasuryIds.has(t.id) &&
-        t.voucherType !== "TRANSFER",
-    );
-
     // ─────────────────────────────────────────────────────────
     // CASH POSITION — one source: the posted vouchers of the company's own
     // boxes, the same rows the treasury statement reads.
@@ -699,6 +687,9 @@ async function GET__raw(
             amount: true,
             voucherType: true,
             partyType: true,
+            voucherNumber: true,
+            transactionDate: true,
+            description: true,
             expenseId: true,
             supplierPaymentId: true,
             settlementId: true,
@@ -706,6 +697,11 @@ async function GET__raw(
             loanId: true,
             employeePaymentKind: true,
             transferGroupId: true,
+            customer: { select: { name: true } },
+            supplier: { select: { name: true } },
+            employee: { select: { fullName: true, fullNameAr: true } },
+            investor: { select: { name: true } },
+            contract: { select: { contractNumber: true } },
           },
         })
       : [];
@@ -944,7 +940,12 @@ async function GET__raw(
         totalOut: treasuryTotalOut,
         netFlow: round2(treasuryTotalIn - treasuryTotalOut),
         treasuries,
-        transactions: activeTreasuryTxs,
+        // The activity tab reads these rows and adds them up. It used to read
+        // `activeTreasuryTxs`, which drops transfers and reversed pairs, so a
+        // month whose movement was transfers and reversals showed «لا توجد
+        // بيانات» under a card counting 512,114. These are the same rows the
+        // cards count, so the tab and the cards cannot disagree.
+        transactions: cashMovements,
       },
       hr: {
         headcount,

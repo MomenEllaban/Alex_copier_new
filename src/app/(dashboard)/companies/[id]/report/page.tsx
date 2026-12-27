@@ -13,6 +13,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { formatNumberAr, signPrefixAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
+import { buildCashLedger } from "@/lib/company-report-ledger";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
@@ -491,93 +492,21 @@ export default function CompanyReportPage() {
   const settlementItems = useMemo(() => report?.settlements?.items ?? [], [report]);
   const returnItems = useMemo(() => report?.returns?.items ?? [], [report]);
 
-  const ledger = useMemo<LedgerEntry[]>(() => {
-    if (!report) return [];
-    const rows: LedgerEntry[] = [];
-
-    for (const o of report.sales.orders ?? []) {
-      rows.push({
-        id: `sale-${o.id}`,
-        kind: "SALE",
-        direction: "IN",
-        date: o.createdAt || o.orderDate,
-        label: t("navigation.sales"),
-        detail: o.customer?.name || o.id.slice(0, 8),
-        amount: o.total || 0,
-      });
-    }
-    for (const o of report.purchases.orders ?? []) {
-      rows.push({
-        id: `purchase-${o.id}`,
-        kind: "PURCHASE",
-        direction: "OUT",
-        date: o.createdAt || o.orderDate,
-        label: t("navigation.purchases"),
-        detail: o.supplier?.name || o.id.slice(0, 8),
-        amount: o.total || 0,
-      });
-    }
-    for (const e of report.expenses.items ?? []) {
-      rows.push({
-        id: `expense-${e.id}`,
-        kind: "EXPENSE",
-        direction: "OUT",
-        date: e.date,
-        label: t("finance.expenses"),
-        detail: [e.category, e.description].filter(Boolean).join(" — "),
-        amount: e.amount || 0,
-      });
-    }
-    for (const s of settlementsForActivityLedger(report.settlements.items)) {
-      const outgoing = s.direction === "SUBTRACTION";
-      rows.push({
-        id: `settlement-${s.id}`,
-        kind: "SETTLEMENT",
-        direction: outgoing ? "OUT" : "IN",
-        date: s.createdAt,
-        label: t("navigation.settlements"),
-        detail: s.status === "VERIFIED"
-          ? `${s.collector?.name || "—"} · ${t("settlements.verified")}`
-          : s.collector?.name || "—",
-        amount: s.amount || 0,
-      });
-    }
-    for (const r of report.returns.items ?? []) {
-      const saleReturn = r.type === "SALE_RETURN";
-      rows.push({
-        id: `return-${r.id}`,
-        kind: saleReturn ? "SALE_RETURN" : "PURCHASE_RETURN",
-        direction: saleReturn ? "OUT" : "IN",
-        date: r.createdAt,
-        label: saleReturn ? t("reports.salesReturn") : t("reports.purchaseReturn"),
-        detail: r.customer?.name || r.supplier?.name || r.reason || "—",
-        amount: r.total || 0,
-      });
-    }
-    for (const tx of report.treasury?.transactions ?? []) {
-      if (tx.expenseId || tx.settlementId) continue;
-      const party =
-        tx.customer?.name ||
-        tx.supplier?.name ||
-        tx.employee?.fullNameAr ||
-        tx.employee?.fullName ||
-        tx.investor?.name ||
-        (tx.contract ? t("ui.contractP1", { p1: tx.contract.contractNumber }) : "");
-      rows.push({
-        id: `treasury-${tx.id}`,
-        kind: "TREASURY",
-        direction: tx.direction,
-        date: tx.transactionDate,
-        label: tx.direction === "IN" ? t("ui.treasuryReceiptVoucher") : t("ui.treasuryPaymentVoucher"),
-        detail: [tx.voucherNumber, party, tx.description].filter(Boolean).join(" — "),
-        amount: tx.amount || 0,
-      });
-    }
-
-    return rows.sort(
-      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-    );
-  }, [report, t]);
+  // The tab lists the rows the cards add up — the same vouchers, one row each —
+  // so a tab reading «لا توجد بيانات» under a card counting half a million is
+  // impossible. The label names a transfer and a reversal, which the old list
+  // dropped entirely.
+  const ledger = useMemo<LedgerEntry[]>(
+    () =>
+      buildCashLedger(report?.treasury?.transactions ?? [], {
+        receipt: t("ui.treasuryReceiptVoucher"),
+        payment: t("ui.treasuryPaymentVoucher"),
+        transfer: t("ui.aTransferBetweenTwoTreasuries"),
+        reversal: t("ui.reversalOfVoucher"),
+        contract: (contractNumber) => t("ui.contractP1", { p1: contractNumber }),
+      }) as LedgerEntry[],
+    [report, t],
+  );
 
   return (
     <>
@@ -1279,7 +1208,12 @@ function LedgerTable({
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
-          <h2 className="text-lg font-bold text-slate-900">{t("reports.activityLedger")}</h2>
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">{t("reports.activityLedger")}</h2>
+            {/* The cards above are cash; this tab lists exactly the rows they add
+                up, so the header says what that is. */}
+            <p className="text-xs text-gray-500">{t("reports.activityLedgerScope")}</p>
+          </div>
           <p className="text-sm text-gray-500">
             {t("pagination.showing")} {formatNumberAr(ledger.length)} {t("pagination.of")}
           </p>
