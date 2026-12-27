@@ -248,6 +248,9 @@ async function POST__raw(request: Request) {
           direction: "OUT",
           voucherType: "PAYMENT",
           amount,
+          // Same rule as the batch and the edit: the voucher is dated with the
+          // expense's own date.
+          transactionDate: created.date,
           description: `مصروف (${category}): ${description}`,
           partyType: "EXPENSE",
           expenseCategoryId: categoryId || null,

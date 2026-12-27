@@ -62,6 +62,10 @@ export async function createExpensesInTx(tx: PrismaTx, input: CreateExpensesInpu
       direction: "OUT",
       voucherType: "PAYMENT",
       amount: item.amount,
+      // The document date is the expense's date on every path: a save and an
+      // edit of the same expense must land on the same day in the treasury
+      // statement, or two reports end up disagreeing about when the money moved.
+      transactionDate: expense.date,
       description: `مصروف (${item.category}): ${item.description}`,
       partyType: input.investorId ? "INVESTOR" : "EXPENSE",
       investorId: input.investorId ?? undefined,
