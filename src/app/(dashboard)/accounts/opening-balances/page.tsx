@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import Link from "next/link";
@@ -111,6 +112,8 @@ const EMPTY_SUGGESTION: Suggestion = {
 export default function OpeningBalancesPage() {
   const { t, locale } = useI18n();
   const confirmAction = useConfirm();
+  /** The window before the posting: the entry, the balancing figure, and what else it writes. */
+  const [preview, setPreview] = useState<ImpactPreview | null>(null);
   const toast = useToast();
 
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
@@ -567,67 +570,62 @@ export default function OpeningBalancesPage() {
     return `${code} ${account.name}`;
   };
 
-  const submit = async () => {
+  /** The exact body the save posts, built once so the window and the save agree. */
+  const openingPayload = () => ({
+    companyId,
+    date,
+    customersTotal: numbers.customers,
+    customerLines: Object.entries(customerLines)
+      .map(([customerId, value]) => ({ customerId, amount: Number(value) || 0 }))
+      .filter((line) => line.amount !== 0),
+    supplierLines: Object.entries(supplierLines)
+      .map(([supplierId, value]) => ({ supplierId, amount: Number(value) || 0 }))
+      .filter((line) => line.amount !== 0),
+    suppliersTotal: numbers.suppliers,
+    stockValue: numbers.stock,
+    cashTotal: numbers.cash,
+    cashLines: (state.suggested?.treasuries ?? []).map((treasury) => ({
+      treasuryId: treasury.id,
+      amount: Number(cashLines[treasury.id]) || 0,
+    })),
+    stockItems,
+  });
+
+  const submit = async (previewShown = false) => {
     if (!companyId) return;
     if (Math.abs(debit + numbers.suppliers) < 0.005) {
       toast.error(t("openingBalances.empty"));
       return;
     }
-    const equitySide = difference >= 0 ? t("openingBalances.credit") : t("openingBalances.debit");
-    const confirmed = await confirmAction({
-      title: t("openingBalances.confirmTitle"),
-      message:
-        `${t("openingBalances.confirmIntro")}\n`
-        + (Math.abs(numbers.customers) > 0.005
-            ? `• ${t("openingBalances.customers")} — ${accountLabel("receivable", "1100")}: ${money(numbers.customers)}\n`
-            : "")
-        + (Math.abs(numbers.stock) > 0.005
-            ? `• ${t("openingBalances.stock")} — ${accountLabel("inventory", "1200")}: ${money(numbers.stock)}\n`
-            : "")
-        + (state.suggested?.treasuries ?? [])
-            .map(
-              (treasury) =>
-                `• ${treasury.name} — ${accountLabel("cash", "1001")}: ${money(Number(cashLines[treasury.id]) || 0)}\n`,
-            )
-            .join("")
-        + (Math.abs(numbers.suppliers) > 0.005
-            ? `• ${t("openingBalances.suppliers")} — ${accountLabel("payable", "2001")}: ${money(numbers.suppliers)}\n`
-            : "")
-        + (Math.abs(difference) > 0.005
-            ? `• ${t("openingBalances.equity")} — ${accountLabel("equity", "3900")}: ${money(Math.abs(difference))} ${equitySide}\n`
-            : "")
-        + `${t("openingBalances.confirmDate")}: ${date}`
-        + (state.existingEntries > 0
-          ? `\n\n⚠️ ${t("openingBalances.existingEntriesWarning").replace("{count}", String(state.existingEntries)).replace("{amount}", money(Math.abs(debit - numbers.suppliers)))}`
-          : ""),
-      confirmLabel: t("openingBalances.post"),
-    });
-    if (!confirmed) return;
+    if (!previewShown) {
+      setBusy(true);
+      try {
+        const res = await fetch("/api/opening-balances", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...openingPayload(), action: "preview" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          toast.error(data?.error || t("openingBalances.postFailed"));
+          return;
+        }
+        setPreview(data);
+      } catch {
+        toast.error(t("openingBalances.postFailed"));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
 
     setBusy(true);
     try {
       const res = await fetch("/api/opening-balances", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId,
-          date,
-          customersTotal: numbers.customers,
-          customerLines: Object.entries(customerLines)
-            .map(([customerId, value]) => ({ customerId, amount: Number(value) || 0 }))
-            .filter((line) => line.amount !== 0),
-          supplierLines: Object.entries(supplierLines)
-            .map(([supplierId, value]) => ({ supplierId, amount: Number(value) || 0 }))
-            .filter((line) => line.amount !== 0),
-          suppliersTotal: numbers.suppliers,
-          stockValue: numbers.stock,
-          cashTotal: numbers.cash,
-          cashLines: (state.suggested?.treasuries ?? []).map((treasury) => ({
-            treasuryId: treasury.id,
-            amount: Number(cashLines[treasury.id]) || 0,
-          })),
-          stockItems,
-        }),
+        body: JSON.stringify(openingPayload()),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -1260,7 +1258,7 @@ export default function OpeningBalancesPage() {
             </table>
             <button
               type="button"
-              onClick={submit}
+              onClick={() => void submit()}
               disabled={busy}
               className="mt-4 rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60"
             >
@@ -1269,6 +1267,20 @@ export default function OpeningBalancesPage() {
           </div>
         </>
       )}
+      <ImpactPreviewDialog
+        open={Boolean(preview)}
+        preview={preview}
+        busy={busy}
+        confirmLabel={t("openingBalances.post")}
+        onCancel={() => {
+          if (busy) return;
+          setPreview(null);
+        }}
+        onConfirm={() => {
+          setPreview(null);
+          void submit(true);
+        }}
+      />
     </div>
   );
 }

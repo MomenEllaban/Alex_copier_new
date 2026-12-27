@@ -4,6 +4,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { authFailure, withApiErrors } from "@/lib/api-errors";
 import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
+import { previewOpeningBalances } from "@/lib/accounting/preview-opening-balances";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 /**
@@ -316,6 +317,11 @@ async function POST__raw(request: Request) {
     if (!companyId) return NextResponse.json({ error: "اختر الشركة أولاً.", code: "COMPANY_REQUIRED" }, { status: 400 });
     if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة.", code: "FORBIDDEN" }, { status: 403 });
+    }
+    // What this posting will do, before it does it: the entry line by line, the
+    // balancing figure, and what else it writes.
+    if (body?.action === "preview") {
+      return NextResponse.json(await previewOpeningBalances({ companyId, body: body as Record<string, unknown> }));
     }
     if (body?.dryRun === true) return NextResponse.json({ dryRun: true, plan: body });
 
