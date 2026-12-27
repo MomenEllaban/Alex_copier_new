@@ -12,6 +12,7 @@ import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction, recordAudit, claimAudit } from "@/lib/audit";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 
@@ -343,6 +344,18 @@ async function DELETE__raw(
           (actor as { id?: string }).id ?? "",
           reason || `حذف دفعة المورد ${payment.amount}`,
         );
+      } else {
+        // A payment with no voucher — one made before vouchers were mandatory —
+        // still posted its own entry, and removing the row on its own left the
+        // books saying the supplier had been paid while the payable had come
+        // back. Closed out here the same way the voucher path closes it out.
+        await closeOutJournalEntries(tx as never, {
+          referenceTypes: ["SUPPLIER_PAYMENT"],
+          referenceId: paymentId,
+          companyId: (payment as { companyId?: string | null }).companyId ?? "",
+          reason: reason || `حذف دفعة المورد ${payment.amount}`,
+          reversalReferenceType: "SUPPLIER_PAYMENT_REVERSAL",
+        });
       }
       // The entry is not deleted: softDeleteTreasuryTransaction above closes it
       // out with a reversal entry that carries the reason, so the ledger keeps

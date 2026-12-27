@@ -11,6 +11,7 @@ import {
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction, recordAudit, claimAudit } from "@/lib/audit";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import {
   applyCustomerPaymentDelta,
@@ -433,6 +434,20 @@ async function DELETE__raw(
         companyId: payment.companyId ?? null,
         before: payment,
         after: { reason, deletedWithVoucher: null },
+      });
+      // A payment made before vouchers were mandatory has no receipt to
+      // reverse, but it still posted its own collection entry. Deleting the row
+      // and restoring the debt without closing that entry out left a credit
+      // standing in the books with nothing behind it: the customer owed the
+      // money again while the ledger still said he had paid it. The entry is
+      // closed out the same way every other delete closes one out — a reversal
+      // that carries the reason, the original left where it is.
+      await closeOutJournalEntries(tx as never, {
+        referenceTypes: ["CUSTOMER_PAYMENT"],
+        referenceId: paymentId,
+        companyId: payment.companyId ?? "",
+        reason,
+        reversalReferenceType: "CUSTOMER_PAYMENT_REVERSAL",
       });
       await tx.customerPayment.delete({ where: { id: paymentId } });
 

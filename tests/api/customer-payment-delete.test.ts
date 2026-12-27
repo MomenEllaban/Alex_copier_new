@@ -7,7 +7,11 @@ const mocks = vi.hoisted(() => {
     customerLedger: { upsert: vi.fn() },
     approvalLog: { create: vi.fn() },
     auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
-    journalEntry: { deleteMany: vi.fn(async () => ({ count: 0 })), findMany: vi.fn(async () => []) },
+    journalEntry: {
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+      findMany: vi.fn(async () => []),
+      create: vi.fn(async () => ({ id: "je-1" })),
+    },
   };
   return {
     prisma: {
@@ -135,5 +139,46 @@ describe("DELETE customer payment", () => {
     expect(update?.[0].data.remainingDebt).toEqual({ increment: 500 });
     const log = mocks.tx.approvalLog.create.mock.calls[0][0].data;
     expect(log.notes).toContain("تسجيل خاطئ");
+  });
+
+  it("closes the entry out when the payment had no voucher to reverse", async () => {
+    // A payment made before vouchers were mandatory has no receipt to delete,
+    // but it did post a collection entry. Removing the row and restoring the
+    // debt left that entry standing: the customer owed the money again while
+    // the books still said he had paid. The entry is reversed with its reason
+    // and the original stays, the same way every other delete closes one out.
+    mocks.prisma.treasuryTransaction.findFirst.mockResolvedValue(null);
+    mocks.tx.journalEntry.findMany.mockImplementation(async (args: { where?: { referenceType?: unknown } }) => {
+      const type = args?.where?.referenceType;
+      const isCollection = type === "CUSTOMER_PAYMENT"
+        || (typeof type === "object" && type !== null && Array.isArray((type as { in?: string[] }).in)
+          && (type as { in: string[] }).in.includes("CUSTOMER_PAYMENT"));
+      if (!isCollection) return [];
+      return [
+        {
+          companyId: "company1",
+          items: [
+            { accountId: "acc-cash", debit: 500, credit: 0 },
+            { accountId: "acc-receivable", debit: 0, credit: 500 },
+          ],
+        },
+      ];
+    });
+
+    const res = await DELETE(req({ reason: "تسجيل خاطئ" }), params);
+    expect(res.status).toBe(200);
+
+    expect(mocks.tx.journalEntry.create).toHaveBeenCalledTimes(1);
+    const data = mocks.tx.journalEntry.create.mock.calls[0][0].data;
+    expect(data.referenceType).toBe("CUSTOMER_PAYMENT_REVERSAL");
+    expect(data.referenceId).toBe("p1");
+    expect(data.description).toBe("تسجيل خاطئ");
+    // The mirror entry puts the cash and the receivable back, the right way round.
+    expect(data.items.create).toEqual([
+      { accountId: "acc-cash", debit: 0, credit: 500 },
+      { accountId: "acc-receivable", debit: 500, credit: 0 },
+    ]);
+    // Nothing is erased from the ledger.
+    expect(mocks.tx.journalEntry.deleteMany).not.toHaveBeenCalled();
   });
 });
