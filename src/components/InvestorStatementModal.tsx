@@ -1,6 +1,6 @@
 "use client";
 
-import { printHtmlPage } from "@/lib/print-document";
+import { openPrintUrl } from "@/lib/print-document";
 import { formatNumberAr } from "@/lib/format-number";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import type { PrintCompany } from "@/lib/print-layout";
@@ -25,7 +25,6 @@ import { exportRowsToXlsx } from "@/lib/xlsx";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import {
-  buildInvestorStatementPrintHtml,
   type InvestorStatement,
   type InvestorStatementEntry,
 } from "@/lib/investor-statement";
@@ -82,13 +81,15 @@ export default function InvestorStatementModal({
   };
 
   const handlePrint = () => {
-    const html = buildInvestorStatementPrintHtml(
-      statement,
-      company ?? null,
-      new Date().toISOString(),
-      locale,
+    // The statement has a page of its own now: /print/statement/investor/<id>.
+    // It is built on the server from the same builder this window draws, so the
+    // paper cannot disagree with the screen — and the window keeps the statement
+    // open behind it instead of replacing it. A link is a navigation, so the
+    // browser does not block it the way it blocked the tab opened after an await.
+    const opened = openPrintUrl(
+      `/print/statement/investor/${encodeURIComponent(statement.investorId)}?lang=${locale === "en" ? "en" : "ar"}`,
     );
-    void printHtmlPage(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
+    if (!opened) toastError(t("common.printFailed"));
   };
 
   const handleExport = () => {
