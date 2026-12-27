@@ -3,6 +3,7 @@
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useMemo, useState } from "react";
+import { ListErrorState } from "@/components/ListSkeleton";
 import Link from "next/link";
 import { ArrowRight, FileText, Wallet, Building2, Receipt } from "lucide-react";
 import { useI18n } from "@/i18n/context";
@@ -62,6 +63,9 @@ export default function SupplierBalancesPage() {
   const [returns, setReturns] = useState<PurchaseReturnLite[]>([]);
   const [payments, setPayments] = useState<SupplierPaymentLite[]>([]);
   const [loading, setLoading] = useState(true);
+  // A refused load is not an empty list. Without this the cards printed a
+  // real-looking zero for a figure the screen never read.
+  const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -74,14 +78,36 @@ export default function SupplierBalancesPage() {
   const fetchAll = async () => {
     try {
       const [supRes, compRes] = await Promise.all([
-        fetch("/api/suppliers"),
-        fetch("/api/companies"),
+        fetch("/api/suppliers", { cache: "no-store" }),
+        fetch("/api/companies", { cache: "no-store" }),
       ]);
+      // A refusal still parses as JSON, and an object is not a list. Read the
+      // status before the body: a refused load used to fall through to the
+      // empty state and the screen printed «0» on every card, which reads as
+      // "no supplier is owed anything" — a money figure invented from a
+      // failure.
+      if (!supRes.ok) {
+        const failure = await supRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t, "common.loadFailed", undefined, supRes.status));
+        setSuppliers([]);
+        setOrders([]);
+        setReturns([]);
+        setPayments([]);
+        return;
+      }
       const [supData, compData] = await Promise.all([
         supRes.json(),
         compRes.json(),
       ]);
-      const supList = Array.isArray(supData) ? supData : [];
+      if (!Array.isArray(supData)) {
+        setLoadError(t("common.loadFailed"));
+        setSuppliers([]);
+        setOrders([]);
+        setReturns([]);
+        setPayments([]);
+        return;
+      }
+      const supList = supData;
       setSuppliers(supList);
 
       const allOrders: PurchaseOrderLite[] = [];
@@ -96,6 +122,13 @@ export default function SupplierBalancesPage() {
       setReturns(allReturns);
       setPayments(allPayments);
       setCompanies(Array.isArray(compData) ? compData : []);
+      setLoadError("");
+    } catch {
+      setLoadError(t("common.loadFailed"));
+      setSuppliers([]);
+      setOrders([]);
+      setReturns([]);
+      setPayments([]);
     } finally {
       setLoading(false);
     }
@@ -270,9 +303,9 @@ export default function SupplierBalancesPage() {
               <Wallet size={18} className="text-amber-600" />
             </div>
             <p className="mt-2 text-2xl font-black text-amber-800">
-              {t("ui.p1Egp_2", { p1: formatNumberAr(stats.totalDue) })}
+              {loadError ? "—" : t("ui.p1Egp_2", { p1: formatNumberAr(stats.totalDue) })}
             </p>
-            <p className="mt-1 text-xs text-amber-600 font-medium">{t("ui.p1SuppliersAreOwed", { p1: stats.count })}</p>
+            <p className="mt-1 text-xs text-amber-600 font-medium">{loadError ? "—" : t("ui.p1SuppliersAreOwed", { p1: stats.count })}</p>
           </div>
 
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
@@ -285,9 +318,9 @@ export default function SupplierBalancesPage() {
               <Receipt size={18} className="text-blue-500" />
             </div>
             <p className="mt-2 text-2xl font-black text-blue-800">
-              {t("ui.p1Egp_2", { p1: formatNumberAr(stats.totalPurchases) })}
+              {loadError ? "—" : t("ui.p1Egp_2", { p1: formatNumberAr(stats.totalPurchases) })}
             </p>
-            <p className="mt-1 text-xs text-blue-600 font-medium">{t("ui.p1PurchaseInvoices", { p1: stats.ordersCount })}</p>
+            <p className="mt-1 text-xs text-blue-600 font-medium">{loadError ? "—" : t("ui.p1PurchaseInvoices", { p1: stats.ordersCount })}</p>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -296,9 +329,9 @@ export default function SupplierBalancesPage() {
               <Building2 size={18} className="text-slate-500" />
             </div>
             <p className="mt-2 text-2xl font-black text-slate-800">
-              {stats.ordersCount} <span className="text-sm font-normal text-slate-500">{t("ui.invoice")}</span>
+              {loadError ? "—" : stats.ordersCount} <span className="text-sm font-normal text-slate-500">{t("ui.invoice")}</span>
             </p>
-            <p className="mt-1 text-xs text-slate-500 font-medium">{t("ui.throughP1ApprovedSuppliers", { p1: stats.count })}</p>
+            <p className="mt-1 text-xs text-slate-500 font-medium">{loadError ? "—" : t("ui.throughP1ApprovedSuppliers", { p1: stats.count })}</p>
           </div>
         </div>
 
@@ -329,6 +362,12 @@ export default function SupplierBalancesPage() {
             <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
               <PrinterLoader size="md" label={t("common.loading")} />
             </div>
+          ) : loadError ? (
+            <ListErrorState
+              message={loadError}
+              retryLabel={t("common.retry")}
+              onRetry={() => { setLoading(true); void refresh(); }}
+            />
           ) : filtered.length === 0 ? (
             <div className="flex min-h-[200px] items-center justify-center">
               <p className="text-sm text-gray-400">{t("common.noData")}</p>
