@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { ACTION_LABELS, type ActionKey } from "@/lib/rbac-catalog";
-import { printLabels, printText, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
+import { printText, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
 
 /**
  * The roles-and-permissions matrix as its own printable page.
@@ -32,7 +32,6 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const lang: "ar" | "en" = url.searchParams.get("lang") === "en" ? "en" : "ar";
-    const labels = printLabels(lang);
     const cookie = request.headers.get("cookie");
     const auth = cookie ? { cookie } : {};
     const getJson = async (path: string) => {
