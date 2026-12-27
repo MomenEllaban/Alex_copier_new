@@ -752,17 +752,29 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
  * that chose its own accounts keeps them. Returns the labels it created, so the
  * screen can say what happened.
  */
-export async function ensurePayrollAccounts(companyId: string): Promise<string[]> {
-  const before = await prisma.account.count({
+export async function ensurePayrollAccounts(
+  companyId: string,
+  client?: typeof prisma,
+): Promise<string[]> {
+  const db = client ?? prisma;
+  const before = await db.account.count({
     where: { companyId, code: { in: ["5101", "2002", "1201", "2005"] } },
   });
   if (before >= 4) return [];
-  const result = await ensureStandardAccounts(companyId);
+  const result = await ensureStandardAccounts(companyId, db);
   return result.created.map((account) => `${account.code} ${account.name}`);
 }
 
-export async function approvePayrollRun(runId: string, actorId?: string) {
-  const run = await prisma.payrollRun.findUnique({
+/**
+ * The client a payroll step runs on. A real save passes nothing and gets the
+ * shared client with its own transaction; a preview passes the transaction it
+ * will roll back, so the numbers it shows come from the same code that writes.
+ */
+export type PayrollClient = typeof prisma;
+
+export async function approvePayrollRun(runId: string, actorId?: string, client?: PayrollClient) {
+  const db = client ?? prisma;
+  const run = await db.payrollRun.findUnique({
     where: { id: runId },
     include: { Period: true },
   });
@@ -778,7 +790,7 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
   // settings, so payroll is ready to run from the first month of the new year
   // instead of stopping on a chart the company never finished. Anything already
   // there is left exactly as it is.
-  await ensurePayrollAccounts(run.companyId);
+  await ensurePayrollAccounts(run.companyId, client);
 
   // The mapping is checked before the entry, not after it. Approving posts the
   // accrual, and locking validates the same accounts: with a missing treasury or
@@ -799,7 +811,8 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
   // accrual is posted. Calculating only computes: a draft sheet used to post an
   // entry the moment it was calculated, so the ledger claimed payables for a
   // payroll nobody had approved yet.
-  return prisma.$transaction(async (tx) => {
+  const runOn = (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) =>
+    (async () => {
     await postPayrollRunJournal(tx, {
       id: run.id,
       companyId: run.companyId,
@@ -829,7 +842,12 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
       },
       include: { Period: true },
     });
-  });
+  })();
+
+  // A preview already holds a transaction it will roll back: joining it is what
+  // makes the preview show the save's own result instead of a second guess.
+  if (client) return runOn(client as Parameters<Parameters<typeof prisma.$transaction>[0]>[0]);
+  return prisma.$transaction(runOn);
 }
 
 /**
