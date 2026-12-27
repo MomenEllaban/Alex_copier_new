@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { requireAuth, requireAction, type ActionKey } from "@/lib/auth-helpers";
 
 const FINANCE_ROLES = ["ACCOUNTANT", "GENERAL_MANAGER", "COMPANY_MANAGER"] as const;
@@ -189,10 +190,15 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
+    // The dialog asks why before it sends; the reason rides on the change-log row.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
     const auth = await authorize("delete");
     if (auth instanceof NextResponse) return auth;
     const { id } = await params;

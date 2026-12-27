@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import type { CompanyScopedActor } from "@/lib/company-scope";
@@ -294,6 +295,9 @@ async function DELETE__raw(request: Request) {
     const body = await request.json().catch(() => ({}));
     const { id } = body;
     const cancelReason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    // A plain delete of a rejected or cancelled request asks why too; the answer
+    // goes on the change-log row the delete writes.
+    setAuditReason(cancelReason);
     if (typeof id !== "string" || !id) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
