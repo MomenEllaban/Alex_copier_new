@@ -66,8 +66,8 @@ enum NotificationType {
 }
 
 model User {
-  id              String   @id @default(cuid())
-  name            String
+  id           String   @id @default(cuid())
+  name         String
   phone           String   @unique
   passwordHash    String
   /// The password in a form that can be read back, so the users screen can
@@ -76,15 +76,15 @@ model User {
   /// account at a time by GET /api/users/[id]/password.
   displayPassword String?
   role            UserRole
-  companyId       String?
-  isActive        Boolean  @default(true)
+  companyId    String?
+  isActive     Boolean  @default(true)
   /// Bumped on sign-out and on a password change: a copied session cookie
   /// carries the version it was issued with, and every guard refuses a token
   /// whose version is behind the row. Signing out therefore ends the session
   /// instead of leaving a working cookie behind.
-  tokenVersion    Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   settlements         Settlement[]   @relation("SettlementCollectedBy")
   verifiedSettlements Settlement[]   @relation("SettlementVerifiedBy")
@@ -109,13 +109,13 @@ model User {
   // General Manager keeps full access regardless of these rows.
   companyAccess UserCompanyAccess[]
 
-  machineReplacements              MachineReplacement[]
+  machineReplacements MachineReplacement[]
   workshopPartMovementsPerformedBy WorkshopPartMovement[] @relation("WorkshopMovementPerformedBy")
-  workshopPartMovementsReceivedBy  WorkshopPartMovement[] @relation("WorkshopMovementReceivedBy")
-  workshopPartMovementsCreatedBy   WorkshopPartMovement[] @relation("WorkshopMovementCreatedBy")
-  workshopPartMovementsUpdatedBy   WorkshopPartMovement[] @relation("WorkshopMovementUpdatedBy")
-  treasuryTransactionsCreated      TreasuryTransaction[]  @relation("TreasuryTxCreatedBy")
-  treasuryTransactionsPosted       TreasuryTransaction[]  @relation("TreasuryTxPostedBy")
+  workshopPartMovementsReceivedBy   WorkshopPartMovement[] @relation("WorkshopMovementReceivedBy")
+  workshopPartMovementsCreatedBy    WorkshopPartMovement[] @relation("WorkshopMovementCreatedBy")
+  workshopPartMovementsUpdatedBy    WorkshopPartMovement[] @relation("WorkshopMovementUpdatedBy")
+  treasuryTransactionsCreated       TreasuryTransaction[]  @relation("TreasuryTxCreatedBy")
+  treasuryTransactionsPosted        TreasuryTransaction[]  @relation("TreasuryTxPostedBy")
 }
 
 model UserCompanyAccess {
@@ -266,13 +266,13 @@ model Notification {
 /// A user-reported failure. Lets support fix a problem from a real request ID
 /// instead of guessing from "something went wrong".
 model ErrorReport {
-  id         String    @id @default(cuid())
+  id         String   @id @default(cuid())
   code       String
   // FAULT = an error that escaped a route; REFUSAL = a business answer the
   // route handled on purpose. Kept apart so a guard saying "no" never reads as
   // a broken server.
-  kind       String    @default("FAULT")
-  status     String    @default("NEW")
+  kind       String   @default("FAULT")
+  status     String   @default("NEW")
   messageAr  String
   messageEn  String
   hintAr     String?
@@ -283,7 +283,7 @@ model ErrorReport {
   details    String?
   userId     String?
   userPhone  String?
-  createdAt  DateTime  @default(now())
+  createdAt  DateTime @default(now())
   resolvedAt DateTime?
 
   @@index([status, createdAt])
@@ -301,8 +301,8 @@ enum CustomerType {
 }
 
 model Company {
-  id            String    @id @default(cuid())
-  name          String    @unique
+  id            String   @id @default(cuid())
+  name          String   @unique
   nameAr        String?
   taxNumber     String?
   tradeRegister String?
@@ -312,63 +312,63 @@ model Company {
   /// The logo printed on every document the company issues. Empty means no
   /// logo block is printed at all — never a placeholder.
   logoUrl       String?
-  isActive      Boolean   @default(true)
+  isActive      Boolean  @default(true)
   /// A company that has traded is archived rather than deleted: out of the
   /// lists and the daily work, its books left exactly as they are.
   archivedAt    DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  users                      User[]
-  userAccess                 UserCompanyAccess[]
-  investors                  Investor[]
-  customers                  Customer[]
-  ledgers                    CustomerLedger[]
-  supplierLedgers            SupplierLedger[]
-  openingBalanceLines        OpeningBalanceLine[]
-  suppliers                  Supplier[]
-  products                   Product[]
-  machines                   Machine[]
-  returnTransactions         ReturnTransaction[]
-  warehouses                 Warehouse[]
-  purchaseOrders             PurchaseOrder[]
-  salesOrders                SalesOrder[]
-  contractInstallments       ContractInstallment[]
-  interCompanySales          InterCompanyInvoice[]       @relation("InterCompanySales")
-  interCompanyPurchases      InterCompanyInvoice[]       @relation("InterCompanyPurchases")
-  expenses                   Expense[]
-  expenseCategories          ExpenseCategory[]
-  salesCategories            SalesCategory[]
-  settlements                Settlement[]
-  accounts                   Account[]
-  journalEntries             JournalEntry[]
-  payments                   CustomerPayment[]
-  supplierPayments           SupplierPayment[]
-  workshopBooks              WorkshopDailyBook[]
-  workshopTransactions       WorkshopTransaction[]
-  departments                Department[]
-  jobTitles                  JobTitle[]
-  shifts                     Shift[]
-  holidays                   Holiday[]
-  employees                  Employee[]
-  payrollPeriods             PayrollPeriod[]
-  payrollRuns                PayrollRun[]
-  salaryComponents           SalaryComponent[]
-  employeeAdvances           EmployeeAdvance[]
-  employeeAdvanceSchedules   EmployeeAdvanceSchedule[]
-  employeeLoans              EmployeeLoan[]
-  employeeBonuses            EmployeeBonus[]
-  employeePenalties          EmployeePenalty[]
-  machineReplacements        MachineReplacement[]
-  hrSetting                  HrSetting?
-  inventorySetting           InventorySetting?
-  workshopPartMovements      WorkshopPartMovement[]
-  treasuries                 Treasury[]
-  treasuryTransactions       TreasuryTransaction[]
-  contracts                  Contract[]
-  investorDistributionCycles InvestorDistributionCycle[]
 
   @@index([archivedAt])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users                 User[]
+  userAccess            UserCompanyAccess[]
+  investors             Investor[]
+  customers             Customer[]
+  ledgers               CustomerLedger[]
+  supplierLedgers       SupplierLedger[]
+  openingBalanceLines   OpeningBalanceLine[]
+  suppliers             Supplier[]
+  products              Product[]
+  machines              Machine[]
+  returnTransactions    ReturnTransaction[]
+  warehouses            Warehouse[]
+  purchaseOrders        PurchaseOrder[]
+  salesOrders           SalesOrder[]
+  contractInstallments  ContractInstallment[]
+  interCompanySales     InterCompanyInvoice[] @relation("InterCompanySales")
+  interCompanyPurchases InterCompanyInvoice[] @relation("InterCompanyPurchases")
+  expenses              Expense[]
+  expenseCategories     ExpenseCategory[]
+  salesCategories       SalesCategory[]
+  settlements           Settlement[]
+  accounts              Account[]
+  journalEntries        JournalEntry[]
+  payments              CustomerPayment[]
+  supplierPayments      SupplierPayment[]
+  workshopBooks         WorkshopDailyBook[]
+  workshopTransactions  WorkshopTransaction[]
+  departments           Department[]
+  jobTitles             JobTitle[]
+  shifts                Shift[]
+  holidays              Holiday[]
+  employees             Employee[]
+  payrollPeriods        PayrollPeriod[]
+  payrollRuns           PayrollRun[]
+  salaryComponents      SalaryComponent[]
+  employeeAdvances        EmployeeAdvance[]
+  employeeAdvanceSchedules EmployeeAdvanceSchedule[]
+  employeeLoans         EmployeeLoan[]
+  employeeBonuses       EmployeeBonus[]
+  employeePenalties     EmployeePenalty[]
+  machineReplacements   MachineReplacement[]
+  hrSetting             HrSetting?
+  inventorySetting      InventorySetting?
+  workshopPartMovements WorkshopPartMovement[]
+  treasuries            Treasury[]
+  treasuryTransactions  TreasuryTransaction[]
+  contracts             Contract[]
+  investorDistributionCycles InvestorDistributionCycle[]
 }
 
 model Customer {
@@ -405,50 +405,49 @@ model Customer {
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
-  company               Company?               @relation(fields: [companyId], references: [id])
-  engineer              Engineer?              @relation(fields: [engineerId], references: [id])
-  locations             CustomerLocation[]
-  ledgers               CustomerLedger[]
-  orders                SalesOrder[]
-  serviceRequests       ServiceRequest[]
-  contracts             Contract[]
-  machineOwnerships     MachineOwnerHistory[]
-  machines              Machine[]
-  settlements           Settlement[]
-  returns               ReturnTransaction[]
-  payments              CustomerPayment[]
-  copierTests           CopierTest[]
-  workshopTransactions  WorkshopTransaction[]
+  company              Company?              @relation(fields: [companyId], references: [id])
+  engineer             Engineer?             @relation(fields: [engineerId], references: [id])
+  locations            CustomerLocation[]
+  ledgers              CustomerLedger[]
+  orders               SalesOrder[]
+  serviceRequests      ServiceRequest[]
+  contracts            Contract[]
+  machineOwnerships    MachineOwnerHistory[]
+  machines             Machine[]
+  settlements          Settlement[]
+  returns              ReturnTransaction[]
+  payments             CustomerPayment[]
+  copierTests          CopierTest[]
+  workshopTransactions WorkshopTransaction[]
   workshopPartMovements WorkshopPartMovement[]
   treasuryTransactions  TreasuryTransaction[]
-
   @@index([name])
   // The list filters by company and orders by createdAt on every page.
   @@index([companyId, createdAt])
 }
 
 model CustomerPayment {
-  id              String   @id @default(cuid())
-  customerId      String
-  companyId       String?
-  treasuryId      String?
+  id          String   @id @default(cuid())
+  customerId  String
+  companyId   String?
+  treasuryId  String?
   /// The save attempt this payment belongs to. A retried request carries the
   /// same id, so a double click or a network retry is recognised and answered
   /// with the payment it already made instead of taking the money twice.
   clientRequestId String?
-  amount          Float
-  paymentDate     DateTime @default(now())
-  notes           String?
-  createdAt       DateTime @default(now())
+  amount      Float
+  paymentDate DateTime @default(now())
+  notes       String?
+  createdAt   DateTime @default(now())
 
   customer            Customer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
   company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
   treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
   treasuryTransaction TreasuryTransaction?
 
-  @@unique([companyId, clientRequestId])
   // «آخر دفعة» reads the newest payment of a customer on every list row.
   @@index([customerId, paymentDate])
+  @@unique([companyId, clientRequestId])
 }
 
 model CustomerLocation {
@@ -489,17 +488,17 @@ model SupplierLedger {
 /// carries totals per account, so without this a reversal could not put each
 /// customer, supplier, treasury and shelf back where it found them.
 model OpeningBalanceLine {
-  id              String  @id @default(cuid())
-  companyId       String
-  entryId         String
+  id          String  @id @default(cuid())
+  companyId   String
+  entryId     String
   /// CUSTOMER | SUPPLIER | TREASURY | STOCK
-  kind            String
+  kind        String
   /// customerId, supplierId, treasuryId, or productId for stock
-  refId           String
+  refId       String
   /// warehouseId, for a stock line
-  secondRefId     String?
-  amount          Float   @default(0)
-  quantity        Float   @default(0)
+  secondRefId String?
+  amount      Float   @default(0)
+  quantity    Float   @default(0)
   /// The id one correction attempt carries, so a double click or a retried
   /// request returns the entry it already made instead of posting a second one.
   clientRequestId String?
@@ -550,20 +549,20 @@ model Supplier {
 }
 
 model SupplierPayment {
-  id              String   @id @default(cuid())
+  id              String         @id @default(cuid())
   supplierId      String
   companyId       String?
   treasuryId      String?
-  purchaseOrderId String?  @unique
+  purchaseOrderId String?        @unique
   /// The save attempt this payment belongs to, so a retried request is answered
   /// with the payment it already made instead of paying the supplier twice.
   clientRequestId String?
   amount          Float
-  paymentDate     DateTime @default(now())
-  paymentMethod   String   @default("CASH")
+  paymentDate     DateTime       @default(now())
+  paymentMethod   String         @default("CASH")
   docNumber       String?
   notes           String?
-  createdAt       DateTime @default(now())
+  createdAt       DateTime       @default(now())
 
   supplier            Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
@@ -571,29 +570,29 @@ model SupplierPayment {
   purchaseOrder       PurchaseOrder?       @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
   treasuryTransaction TreasuryTransaction?
 
-  @@unique([companyId, clientRequestId])
   @@index([supplierId, paymentDate])
   @@index([purchaseOrderId])
+  @@unique([companyId, clientRequestId])
 }
 
 model TreasuryTransactionAudit {
-  id              String   @id @default(cuid())
-  transactionId   String
-  companyId       String
-  action          String
+  id            String   @id @default(cuid())
+  transactionId String
+  companyId     String
+  action        String
   /// The client's id for the request that wrote this row. A retried edit sends
   /// the same one, which is how a repeated request is recognised and ignored
   /// instead of being applied twice.
   clientRequestId String?
-  actorId         String
-  reason          String?
-  oldValues       Json?
-  newValues       Json?
-  createdAt       DateTime @default(now())
+  actorId       String
+  reason        String?
+  oldValues     Json?
+  newValues     Json?
+  createdAt     DateTime @default(now())
 
-  @@unique([transactionId, clientRequestId])
   @@index([transactionId, createdAt])
   @@index([companyId, createdAt])
+  @@unique([transactionId, clientRequestId])
 }
 
 model Engineer {
@@ -613,19 +612,19 @@ model Engineer {
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
-  areas                 EngineerArea[]
-  skills                EngineerSkill[]
-  serviceRequests       ServiceRequest[]
-  visits                Visit[]
-  custodyItems          SparePartCustody[]
-  salaryRecords         EngineerSalary[]
-  user                  User?                  @relation(fields: [userId], references: [id])
-  settlements           Settlement[]
-  warranties            Warranty[]
-  salesOrders           SalesOrder[]
-  copierTests           CopierTest[]
-  customers             Customer[]
-  employee              Employee?
+  areas           EngineerArea[]
+  skills          EngineerSkill[]
+  serviceRequests ServiceRequest[]
+  visits          Visit[]
+  custodyItems    SparePartCustody[]
+  salaryRecords   EngineerSalary[]
+  user            User?              @relation(fields: [userId], references: [id])
+  settlements     Settlement[]
+  warranties      Warranty[]
+  salesOrders     SalesOrder[]
+  copierTests     CopierTest[]
+  customers       Customer[]
+  employee        Employee?
   workshopPartMovements WorkshopPartMovement[]
 }
 
@@ -671,8 +670,8 @@ model Investor {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  company              Company?               @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  distributions        InvestorDistribution[]
+  company       Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  distributions InvestorDistribution[]
   treasuryTransactions TreasuryTransaction[]
 
   @@index([companyId])
@@ -689,7 +688,7 @@ model InvestorDistributionCycle {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  company       Company?               @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  company       Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
   distributions InvestorDistribution[]
 
   @@index([companyId])
@@ -824,7 +823,7 @@ model Product {
   sparePartCompatibilities SparePartCompatibility[] @relation("SparePartCompat")
   compatibleMachines       SparePartCompatibility[] @relation("CompatibleMachine")
   machineReplacement       MachineReplacement[]
-  tradeInReturns           TradeInItem[]            @relation("TradeInReturns")
+  tradeInReturns           TradeInItem[]        @relation("TradeInReturns")
 
   // SKU is unique per company, not globally: two companies may legitimately
   // both stock "A4 toner". The import already rejects a duplicate name within a
@@ -872,9 +871,8 @@ model Machine {
   copierTests      CopierTest[]
   // A machine can be taken back as a replacement more than once over its life,
   // and can be the machine handed to the customer in a later swap.
-  replacedOut      MachineReplacement[]  @relation("ReplacementOldMachine")
-  replacedIn       MachineReplacement[]  @relation("ReplacementNewMachine")
-
+  replacedOut     MachineReplacement[] @relation("ReplacementOldMachine")
+  replacedIn      MachineReplacement[] @relation("ReplacementNewMachine")
   @@index([productId])
   @@index([companyId])
   @@index([createdAt])
@@ -951,12 +949,12 @@ model Warehouse {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  inventory           WarehouseInventory[]
-  stockMovements      StockMovement[]
-  salesOrderItems     SalesOrderItem[]     @relation("SalesItemWarehouse")
-  purchaseOrderItems  PurchaseOrderItem[]  @relation("PurchaseItemWarehouse")
-  returnTransactions  ReturnTransaction[]
+  company            Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  inventory          WarehouseInventory[]
+  stockMovements     StockMovement[]
+  salesOrderItems    SalesOrderItem[]     @relation("SalesItemWarehouse")
+  purchaseOrderItems PurchaseOrderItem[]  @relation("PurchaseItemWarehouse")
+  returnTransactions ReturnTransaction[]
   machineReplacements MachineReplacement[]
 }
 
@@ -973,25 +971,25 @@ model WarehouseInventory {
 }
 
 model StockMovement {
-  id                 String            @id @default(cuid())
-  warehouseId        String
-  productId          String
-  quantity           Int
-  movementType       StockMovementType
-  referenceId        String?
-  purchaseOrderId    String?
+  id              String            @id @default(cuid())
+  warehouseId     String
+  productId       String
+  quantity        Int
+  movementType    StockMovementType
+  referenceId     String?
+  purchaseOrderId String?
   /// Set on the movement that cancels another one: the cancelled row stays in
   /// the ledger, and this points at it so a receipt is never reversed twice.
   reversesMovementId String?
-  notes              String?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([reversesMovementId])
 
   warehouse     Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
   product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
   purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
-
-  @@index([reversesMovementId])
 }
 
 model ReturnTransaction {
@@ -1026,16 +1024,16 @@ model ReturnTransaction {
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 
-  company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  salesOrder           SalesOrder?           @relation(fields: [salesOrderId], references: [id])
-  salesOrderItem       SalesOrderItem?       @relation(fields: [salesOrderItemId], references: [id])
-  purchaseOrder        PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id])
-  purchaseOrderItem    PurchaseOrderItem?    @relation(fields: [purchaseOrderItemId], references: [id])
-  warehouse            Warehouse?            @relation(fields: [warehouseId], references: [id])
-  customer             Customer?             @relation(fields: [customerId], references: [id])
-  supplier             Supplier?             @relation(fields: [supplierId], references: [id])
-  product              Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
-  settlement           Settlement?
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  salesOrder        SalesOrder?        @relation(fields: [salesOrderId], references: [id])
+  salesOrderItem    SalesOrderItem?    @relation(fields: [salesOrderItemId], references: [id])
+  purchaseOrder     PurchaseOrder?     @relation(fields: [purchaseOrderId], references: [id])
+  purchaseOrderItem PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id])
+  warehouse         Warehouse?         @relation(fields: [warehouseId], references: [id])
+  customer          Customer?          @relation(fields: [customerId], references: [id])
+  supplier          Supplier?          @relation(fields: [supplierId], references: [id])
+  product           Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  settlement        Settlement?
   treasuryTransactions TreasuryTransaction[]
 
   @@unique([companyId, clientRequestId])
@@ -1070,41 +1068,42 @@ enum PurchaseOrderStatus {
 }
 
 model PurchaseOrder {
-  id                   String                @id @default(cuid())
-  companyId            String
-  supplierId           String
-  invoiceNumber        String?
+  id              String              @id @default(cuid())
+  companyId       String
+  supplierId      String
+  invoiceNumber   String?
   /// Sequential PO-YYYY-NNNNNN per company and year. Null on orders created before it existed (never renumbered).
-  orderNumber          String?
-  clientRequestId      String?
-  status               PurchaseOrderStatus   @default(DRAFT)
-  total                Float                 @default(0)
-  notes                String?
-  orderDate            DateTime
-  paymentMethod        PaymentMethod         @default(CREDIT)
-  paymentStatus        PaymentStatus         @default(PENDING)
-  paidAmount           Float                 @default(0)
+  orderNumber     String?
+  clientRequestId String?
+  status          PurchaseOrderStatus @default(DRAFT)
+  total           Float               @default(0)
+  notes           String?
+  orderDate       DateTime
+  paymentMethod   PaymentMethod       @default(CREDIT)
+  paymentStatus   PaymentStatus       @default(PENDING)
+  paidAmount      Float               @default(0)
   // Invoice-level discount from the supplier. `total` is already net of it.
-  discountType         String?
-  discountValue        Float                 @default(0)
-  discountAmount       Float                 @default(0)
+  discountType    String?
+  discountValue   Float               @default(0)
+  discountAmount  Float               @default(0)
   // Company-paid transport cost: not part of `total` (supplier balance), added to the invoice cost.
-  shippingCost         Float                 @default(0)
-  shippingTreasuryId   String?
-  paymentTreasuryId    String?
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
-  company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  supplier             Supplier              @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  items                PurchaseOrderItem[]
-  treasuryTransactions TreasuryTransaction[]
-  invoices             PurchaseInvoice[]
-  returns              ReturnTransaction[]
-  movements            StockMovement[]
-  payments             SupplierPayment[]
+  shippingCost       Float            @default(0)
+  shippingTreasuryId String?
+  paymentTreasuryId  String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
   /// A number is unique inside its company, not across the group.
   @@unique([companyId, orderNumber])
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  supplier  Supplier            @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  items     PurchaseOrderItem[]
+  treasuryTransactions TreasuryTransaction[]
+  invoices  PurchaseInvoice[]
+  returns   ReturnTransaction[]
+  movements StockMovement[]
+  payments  SupplierPayment[]
+
   @@unique([companyId, supplierId, clientRequestId])
   @@index([companyId, supplierId, invoiceNumber])
 }
@@ -1244,35 +1243,35 @@ model SalesCategory {
 }
 
 model SalesOrder {
-  id            String  @id @default(cuid())
+  id            String           @id @default(cuid())
   /// Sequential invoice number (SO-2026-000001). Rows created before numbering
   /// existed leave it null and keep the reference derived from their id.
-  invoiceNumber String? @unique
+  invoiceNumber String?          @unique
 
-  /// The id the invoice form sends with the order, so a repeated submit
-  /// (double click, retried request) returns the invoice it already made
-  /// instead of taking the stock and the debt a second time.
-  clientRequestId String?
-  companyId       String
-  customerId      String
-  engineerId      String?
-  categoryId      String?
-  orderType       OrderType
-  status          SalesOrderStatus @default(CONFIRMED)
-  total           Float            @default(0)
-  discount        Float            @default(0)
-  discountType    DiscountType     @default(FIXED)
-  taxRate         Float            @default(0)
-  isTaxInvoice    Boolean          @default(false)
-  paymentMethod   PaymentMethod
-  paymentStatus   PaymentStatus    @default(PENDING)
-  paidAmount      Float            @default(0)
-  creditUsed      Float            @default(0)
-  tradeInTotal    Float            @default(0)
-  notes           String?
-  orderDate       DateTime
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+    /// The id the invoice form sends with the order, so a repeated submit
+    /// (double click, retried request) returns the invoice it already made
+    /// instead of taking the stock and the debt a second time.
+    clientRequestId String?
+  companyId     String
+  customerId    String
+  engineerId    String?
+  categoryId    String?
+  orderType     OrderType
+  status        SalesOrderStatus @default(CONFIRMED)
+  total         Float            @default(0)
+  discount      Float            @default(0)
+  discountType  DiscountType     @default(FIXED)
+  taxRate       Float            @default(0)
+  isTaxInvoice  Boolean          @default(false)
+  paymentMethod PaymentMethod
+  paymentStatus PaymentStatus    @default(PENDING)
+  paidAmount    Float            @default(0)
+  creditUsed    Float            @default(0)
+  tradeInTotal  Float            @default(0)
+  notes         String?
+  orderDate     DateTime
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
   customer      Customer            @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -1282,8 +1281,7 @@ model SalesOrder {
   tradeInItems  TradeInItem[]
   installments  Installment[]
   returns       ReturnTransaction[]
-
-  @@unique([companyId, clientRequestId])
+    @@unique([companyId, clientRequestId])
   // قائمة الفواتير بتفلتر بالشركة وبمدى التاريخ وبتترتب على التاريخ:
   // الفهرس المركب ده بيخدم التلاتة في نفس الوقت.
   @@index([companyId, orderDate])
@@ -1293,15 +1291,15 @@ model SalesOrder {
 /// Kept on the order (not on a received line) so N returned items can be
 /// exchanged for N received items without an artificial 1:1 pairing.
 model TradeInItem {
-  id           String   @id @default(cuid())
-  salesOrderId String
-  productId    String
-  quantity     Int      @default(1)
-  unitValue    Float
-  condition    String?
-  serialNumber String?
-  notes        String?
-  createdAt    DateTime @default(now())
+  id            String   @id @default(cuid())
+  salesOrderId  String
+  productId     String
+  quantity      Int      @default(1)
+  unitValue     Float
+  condition     String?
+  serialNumber  String?
+  notes         String?
+  createdAt     DateTime @default(now())
 
   salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   product    Product    @relation("TradeInReturns", fields: [productId], references: [id], onDelete: Restrict)
@@ -1369,17 +1367,17 @@ model Contract {
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
-  customer             Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  company              Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  machines             ContractMachine[]
-  visits               Visit[]
+  customer Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  company  Company?          @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  machines ContractMachine[]
+  visits   Visit[]
   /// The rent contract's receivable schedule: one row per billing cycle. Empty
   /// for a cash contract, and for every contract written before the schedule
   /// existed — those keep recognising on collection, exactly as they did.
-  installments         ContractInstallment[]
+  installments ContractInstallment[]
   treasuryTransactions TreasuryTransaction[]
   // Set when the customer swaps the machine out; the contract itself survives.
-  machineReplacements  MachineReplacement[]
+  machineReplacements MachineReplacement[]
 
   @@index([companyId])
   @@index([companyId, status, createdAt])
@@ -1431,22 +1429,22 @@ enum MachineReplacementReason {
 }
 
 model MachineReplacement {
-  id           String                   @id @default(cuid())
+  id          String   @id @default(cuid())
   oldMachineId String
   newMachineId String?
-  contractId   String?
+  contractId  String?
   // The company that takes the returned machine in as replacement stock.
-  companyId    String
+  companyId   String
   // The trade-in Product created for the returned machine, and where it is held.
-  productId    String
-  warehouseId  String
+  productId   String
+  warehouseId String
   tradeInValue Float?
-  condition    String?
-  reason       MachineReplacementReason @default(CUSTOMER_REQUEST)
-  notes        String?
-  createdById  String?
-  createdAt    DateTime                 @default(now())
-  updatedAt    DateTime                 @updatedAt
+  condition   String?
+  reason      MachineReplacementReason @default(CUSTOMER_REQUEST)
+  notes       String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   oldMachine Machine   @relation("ReplacementOldMachine", fields: [oldMachineId], references: [id], onDelete: Restrict)
   newMachine Machine?  @relation("ReplacementNewMachine", fields: [newMachineId], references: [id], onDelete: SetNull)
@@ -1596,10 +1594,10 @@ model Account {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
-  company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  journalItems      JournalEntryItem[]
-  treasuries        Treasury[]         @relation("TreasuryAccount")
-  expenseCategories ExpenseCategory[]  @relation("ExpenseCategoryAccount")
+  company      Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  journalItems JournalEntryItem[]
+  treasuries            Treasury[]        @relation("TreasuryAccount")
+  expenseCategories     ExpenseCategory[] @relation("ExpenseCategoryAccount")
 }
 
 model JournalEntry {
@@ -1614,8 +1612,8 @@ model JournalEntry {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  items               JournalEntryItem[]
+  company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   JournalEntryItem[]
   openingBalanceLines OpeningBalanceLine[]
 
   // رقم القيد ما يتكررش جوه نفس الشركة: التسلسل بيضمنه، والقيد في قاعدة
@@ -1641,24 +1639,24 @@ model JournalEntryItem {
 }
 
 model Settlement {
-  id                  String              @id @default(cuid())
-  settlementNumber    String              @unique
-  companyId           String
+  id               String              @id @default(cuid())
+  settlementNumber String              @unique
+  companyId        String
   /// One id per save attempt, so a repeated submit returns the same settlement.
-  clientRequestId     String?
-  treasuryId          String?
-  returnTransactionId String?             @unique
-  customerId          String?
-  engineerId          String?
-  amount              Float
-  paymentMethod       PaymentMethod
-  reason              String
-  direction           SettlementDirection @default(ADDITION)
-  status              SettlementStatus    @default(INITIAL)
-  collectedBy         String
-  verifiedBy          String?
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  clientRequestId  String?
+  treasuryId       String?
+  returnTransactionId String?            @unique
+  customerId       String?
+  engineerId       String?
+  amount           Float
+  paymentMethod    PaymentMethod
+  reason           String
+  direction        SettlementDirection @default(ADDITION)
+  status           SettlementStatus    @default(INITIAL)
+  collectedBy      String
+  verifiedBy       String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
 
   company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
@@ -1719,22 +1717,22 @@ model ExpenseCategory {
 }
 
 model Expense {
-  id              String   @id @default(cuid())
-  companyId       String
+  id          String   @id @default(cuid())
+  companyId   String
   /// One id per save attempt, so a double submit returns the same expense instead of
   /// paying the money out twice. Unique per company; null for rows made before this.
   clientRequestId String?
-  treasuryId      String?
-  categoryId      String?
-  category        String
-  description     String
-  amount          Float
-  paidBy          String
-  receiptUrl      String?
-  accountCode     String?
-  date            DateTime @default(now())
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  treasuryId  String?
+  categoryId  String?
+  category    String
+  description String
+  amount      Float
+  paidBy      String
+  receiptUrl  String?
+  accountCode String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
@@ -1801,9 +1799,6 @@ model Treasury {
   currency       String       @default("EGP")
   openingBalance Float        @default(0)
   currentBalance Float        @default(0)
-  /// Decides nothing since 27/12/2026: every treasury may go below zero, and what
-  /// allows it is the written reason on the voucher, not this switch. Kept for the
-  /// column's history — do not re-add a guard that reads it.
   allowNegative  Boolean      @default(true)
   isDefault      Boolean      @default(false)
   isActive       Boolean      @default(true)
@@ -1828,22 +1823,22 @@ model Treasury {
 }
 
 model TreasuryTransaction {
-  id                    String                       @id @default(cuid())
+  id                    String              @id @default(cuid())
   voucherNumber         String
   // Nullable: a voucher on the shared treasury belongs to no company. Every
   // existing row keeps its company exactly as it was.
   companyId             String?
-  beneficiaryCompanyId  String?
+  beneficiaryCompanyId String?
   treasuryId            String
   direction             TreasuryTxDirection
   voucherType           TreasuryVoucherType
-  status                TreasuryTxStatus             @default(POSTED)
+  status                TreasuryTxStatus    @default(POSTED)
   amount                Float
-  currency              String                       @default("EGP")
+  currency              String              @default("EGP")
   balanceAfter          Float?
-  transactionDate       DateTime                     @default(now())
+  transactionDate       DateTime            @default(now())
   description           String
-  partyType             TreasuryPartyType            @default(OTHER)
+  partyType             TreasuryPartyType   @default(OTHER)
   customerId            String?
   supplierId            String?
   employeeId            String?
@@ -1853,11 +1848,11 @@ model TreasuryTransaction {
   investorId            String?
   contractId            String?
   expenseCategoryId     String?
-  expenseId             String?                      @unique
-  customerPaymentId     String?                      @unique
-  supplierPaymentId     String?                      @unique
+  expenseId             String?             @unique
+  customerPaymentId     String?             @unique
+  supplierPaymentId     String?             @unique
   purchaseOrderId       String?
-  settlementId          String?                      @unique
+  settlementId          String?             @unique
   // Explicit link from a return refund/reversal voucher back to the return.
   // Text search on the description used to be the only link, which broke as
   // soon as a return had no number and matched another one by prefix.
@@ -1868,40 +1863,40 @@ model TreasuryTransaction {
   /// link back to its run, so the run could not tell whether the cash really
   /// left the box or was returned by a reversal voucher.
   payrollRunId          String?
-  reversedTransactionId String?                      @unique
+  reversedTransactionId String?             @unique
   // Nullable so a user can be deleted once every voucher he created or posted
   // is itself deleted: the dead row keeps its audit trail and loses the link,
   // instead of holding a living user hostage. Live rows always set it.
   createdBy             String?
   postedBy              String?
   postedAt              DateTime?
-  isDeleted             Boolean                      @default(false)
+  isDeleted             Boolean             @default(false)
   deletedAt             DateTime?
   deletedBy             String?
   deleteReason          String?
   editedAt              DateTime?
   editedBy              String?
-  createdAt             DateTime                     @default(now())
-  updatedAt             DateTime                     @updatedAt
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
 
-  company           Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  treasury          Treasury           @relation(fields: [treasuryId], references: [id], onDelete: Cascade)
-  customer          Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  supplier          Supplier?          @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  employee          Employee?          @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  advance           EmployeeAdvance?   @relation(fields: [advanceId], references: [id], onDelete: SetNull)
-  loan              EmployeeLoan?      @relation(fields: [loanId], references: [id], onDelete: SetNull)
-  investor          Investor?          @relation(fields: [investorId], references: [id], onDelete: SetNull)
-  contract          Contract?          @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  expenseCategory   ExpenseCategory?   @relation(fields: [expenseCategoryId], references: [id], onDelete: SetNull)
-  expense           Expense?           @relation(fields: [expenseId], references: [id], onDelete: SetNull)
-  customerPayment   CustomerPayment?   @relation(fields: [customerPaymentId], references: [id], onDelete: SetNull)
-  supplierPayment   SupplierPayment?   @relation(fields: [supplierPaymentId], references: [id], onDelete: SetNull)
-  purchaseOrder     PurchaseOrder?     @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
-  settlement        Settlement?        @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  company         Company?         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  treasury        Treasury         @relation(fields: [treasuryId], references: [id], onDelete: Cascade)
+  customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  employee        Employee?        @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  advance         EmployeeAdvance? @relation(fields: [advanceId], references: [id], onDelete: SetNull)
+  loan            EmployeeLoan?    @relation(fields: [loanId], references: [id], onDelete: SetNull)
+  investor        Investor?        @relation(fields: [investorId], references: [id], onDelete: SetNull)
+  contract        Contract?        @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  expenseCategory ExpenseCategory? @relation(fields: [expenseCategoryId], references: [id], onDelete: SetNull)
+  expense         Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  customerPayment CustomerPayment? @relation(fields: [customerPaymentId], references: [id], onDelete: SetNull)
+  supplierPayment SupplierPayment? @relation(fields: [supplierPaymentId], references: [id], onDelete: SetNull)
+  purchaseOrder   PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  settlement      Settlement?      @relation(fields: [settlementId], references: [id], onDelete: SetNull)
   returnTransaction ReturnTransaction? @relation(fields: [returnTransactionId], references: [id], onDelete: SetNull)
-  createdByUser     User?              @relation("TreasuryTxCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  postedByUser      User?              @relation("TreasuryTxPostedBy", fields: [postedBy], references: [id], onDelete: SetNull)
+  createdByUser   User?            @relation("TreasuryTxCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  postedByUser    User?            @relation("TreasuryTxPostedBy", fields: [postedBy], references: [id], onDelete: SetNull)
 
   @@unique([companyId, voucherNumber])
   @@index([treasuryId, transactionDate])
@@ -2059,25 +2054,26 @@ model WorkshopTransaction {
   revenueType WorkshopRevenueType? // Ù…Ø·Ù„ÙˆØ¨ Ø¹Ù†Ø¯Ù…Ø§ direction = IN
   customerId  String? // Ø±Ø¨Ø· Ø­Ø±ÙƒØ© Ø§Ù„ØªØ­ØµÙŠÙ„ (CASH_COLLECTION) Ø¨Ø­Ø³Ø§Ø¨ Ø§Ù„Ø¹Ù…ÙŠÙ„/Ø§Ù„Ù…Ø¯ÙŠÙˆÙ†ÙŠØ©
 
-  status                WorkshopTxStatus @default(PENDING)
-  createdBy             String
-  confirmedBy           String?
-  confirmedAt           DateTime?
-  rejectReason          String?
-  expenseId             String?
+  status       WorkshopTxStatus @default(PENDING)
+  createdBy    String
+  confirmedBy  String?
+  confirmedAt  DateTime?
+  rejectReason String?
+  expenseId    String?
   /// Set on the row that cancels another one: the cancelled movement stays in
   /// the book and this points at it, so nothing is deleted and no movement is
   /// reversed twice.
   reversesTransactionId String?
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([reversesTransactionId])
 
   book     WorkshopDailyBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
   company  Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   category ExpenseCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   customer Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
-  @@index([reversesTransactionId])
   @@index([bookId, direction])
 }
 
@@ -2241,22 +2237,22 @@ model Department {
 }
 
 model JobTitle {
-  id           String      @id @default(cuid())
+  id        String     @id @default(cuid())
   /// The code the form asks for. It had no column, so the field was required,
   /// accepted, and then dropped — the edit form came back empty and the code
   /// column was always blank.
-  code         String?
-  title        String
-  titleAr      String?
-  companyId    String
+  code      String?
+  title     String
+  titleAr   String?
+  companyId String
   /// The department this title belongs to. The dialog asked for it and the
   /// answer had nowhere to go, so every title read as "general".
   departmentId String?
   Department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  Company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  Employees    Employee[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  Company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  Employees Employee[]
 
   @@unique([companyId, code])
 }
@@ -2323,25 +2319,25 @@ model Employee {
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
-  Company              Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  Department           Department?               @relation(fields: [departmentId], references: [id])
-  managedDepartments   Department[]              @relation("DepartmentManager")
-  JobTitle             JobTitle?                 @relation(fields: [jobTitleId], references: [id])
-  Shift                Shift?                    @relation(fields: [shiftId], references: [id])
-  User                 User?                     @relation(fields: [userId], references: [id])
-  Engineer             Engineer?                 @relation(fields: [engineerId], references: [id])
-  RawPunches           RawAttendancePunch[]
-  DailyAttendance      DailyAttendanceRecord[]
-  LeaveRequests        LeaveRequest[]
-  SalaryHistory        EmployeeSalaryHistory[]
-  SalaryComponents     EmployeeSalaryComponent[]
-  Advances             EmployeeAdvance[]
-  AdvanceSchedules     EmployeeAdvanceSchedule[]
-  Loans                EmployeeLoan[]
-  Bonuses              EmployeeBonus[]
-  Penalties            EmployeePenalty[]
-  PayrollItems         PayrollItem[]
-  TraineeInfo          TraineeInfo?
+  Company          Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  Department       Department?               @relation(fields: [departmentId], references: [id])
+  managedDepartments Department[]            @relation("DepartmentManager")
+  JobTitle         JobTitle?                 @relation(fields: [jobTitleId], references: [id])
+  Shift            Shift?                    @relation(fields: [shiftId], references: [id])
+  User             User?                     @relation(fields: [userId], references: [id])
+  Engineer         Engineer?                 @relation(fields: [engineerId], references: [id])
+  RawPunches       RawAttendancePunch[]
+  DailyAttendance  DailyAttendanceRecord[]
+  LeaveRequests    LeaveRequest[]
+  SalaryHistory    EmployeeSalaryHistory[]
+  SalaryComponents EmployeeSalaryComponent[]
+  Advances         EmployeeAdvance[]
+  AdvanceSchedules EmployeeAdvanceSchedule[]
+  Loans            EmployeeLoan[]
+  Bonuses          EmployeeBonus[]
+  Penalties        EmployeePenalty[]
+  PayrollItems     PayrollItem[]
+  TraineeInfo      TraineeInfo?
   treasuryTransactions TreasuryTransaction[]
 
   @@index([companyId, status])
@@ -2495,7 +2491,7 @@ model EmployeeAdvanceSchedule {
 }
 
 model EmployeeLoan {
-  id                 String        @id @default(cuid())
+  id                 String            @id @default(cuid())
   companyId          String
   employeeId         String
   totalAmount        Float
@@ -2503,19 +2499,19 @@ model EmployeeLoan {
   monthlyAmount      Float
   startDate          DateTime
   reason             String
-  status             AdvanceStatus @default(PENDING)
+  status             AdvanceStatus     @default(PENDING)
   approvedBy         String?
   approvedAt         DateTime?
   disbursedBy        String?
   disbursedAt        DateTime?
   disbursementMethod String?
   treasuryAccountId  String?
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
-  Company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  Employee             Employee              @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  Installments         LoanInstallment[]
+  Company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  Employee     Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  Installments LoanInstallment[]
   treasuryTransactions TreasuryTransaction[]
 
   @@index([companyId, status])
@@ -2676,16 +2672,17 @@ model InventorySetting {
 
 /// Global application settings (singleton row).
 model SystemSetting {
-  id                     String   @id @default("system")
+  id                   String   @id @default("system")
   /// Master switch for in-app notifications. Default false for free/limited servers.
-  notificationsEnabled   Boolean  @default(false)
+  notificationsEnabled Boolean  @default(false)
   /// Master switch for background polling and automatic sweeps. Default false for free/limited servers.
-  backgroundTasksEnabled Boolean  @default(false)
+  backgroundTasksEnabled Boolean @default(false)
   /// Global default VAT rate (%) for tax invoices. Default 14.
-  defaultVatRate         Float    @default(14)
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  defaultVatRate       Float    @default(14)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }
+
 
 model PayrollPeriod {
   id         String       @id @default(cuid())
@@ -2703,33 +2700,33 @@ model PayrollPeriod {
 }
 
 model PayrollRun {
-  id                         String        @id @default(cuid())
-  periodId                   String
-  companyId                  String
-  status                     PayrollStatus @default(DRAFT)
-  totalGross                 Float         @default(0)
-  totalDeductions            Float         @default(0)
-  totalNet                   Float         @default(0)
-  totalBasic                 Float         @default(0)
-  totalAllowances            Float         @default(0)
-  totalBonuses               Float         @default(0)
-  totalOvertime              Float         @default(0)
-  totalAbsenceDeductions     Float         @default(0)
-  totalLateDeductions        Float         @default(0)
-  totalPenalties             Float         @default(0)
-  totalAdvances              Float         @default(0)
-  totalLoanInstallments      Float         @default(0)
-  totalEmployeeInsurance     Float         @default(0)
-  totalCompanyInsurance      Float         @default(0)
-  totalTax                   Float         @default(0)
-  employeeCount              Int           @default(0)
-  calculatedAt               DateTime?
-  calculatedBy               String?
-  approvedBy                 String?
-  approvedAt                 DateTime?
-  lockedBy                   String?
-  lockedAt                   DateTime?
-  journalEntryId             String?
+  id                     String        @id @default(cuid())
+  periodId               String
+  companyId              String
+  status                 PayrollStatus @default(DRAFT)
+  totalGross             Float         @default(0)
+  totalDeductions        Float         @default(0)
+  totalNet               Float         @default(0)
+  totalBasic             Float         @default(0)
+  totalAllowances        Float         @default(0)
+  totalBonuses           Float         @default(0)
+  totalOvertime          Float         @default(0)
+  totalAbsenceDeductions Float         @default(0)
+  totalLateDeductions    Float         @default(0)
+  totalPenalties         Float         @default(0)
+  totalAdvances          Float         @default(0)
+  totalLoanInstallments  Float         @default(0)
+  totalEmployeeInsurance Float         @default(0)
+  totalCompanyInsurance  Float         @default(0)
+  totalTax               Float         @default(0)
+  employeeCount          Int           @default(0)
+  calculatedAt           DateTime?
+  calculatedBy           String?
+  approvedBy             String?
+  approvedAt             DateTime?
+  lockedBy               String?
+  lockedAt               DateTime?
+  journalEntryId         String?
   /// Cash disbursement of a locked run (صرف الرواتب).
   ///
   /// Locking posts the ACCRUAL: it debits the payroll expense and credits
@@ -2737,17 +2734,17 @@ model PayrollRun {
   /// books. Paying them is a second, separate entry that debits that
   /// liability and credits the treasury — without it the company report would
   /// never see the salary money leave the bank.
-  totalPaid                  Float         @default(0)
-  disbursedAt                DateTime?
-  disbursedBy                String?
-  disbursementMethod         String?
-  treasuryAccountId          String?
+  totalPaid              Float        @default(0)
+  disbursedAt            DateTime?
+  disbursedBy            String?
+  disbursementMethod     String?
+  treasuryAccountId      String?
   disbursementJournalEntryId String?
-  notes                      String?
+  notes                  String?
   /// MONTHLY for the normal run; EMP:<id> / DEPT:<id> for an off-cycle run.
-  scopeKey                   String        @default("MONTHLY")
-  createdAt                  DateTime      @default(now())
-  updatedAt                  DateTime      @updatedAt
+  scopeKey               String        @default("MONTHLY")
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 
   Period  PayrollPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
   Company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -2758,42 +2755,42 @@ model PayrollRun {
 }
 
 model PayrollItem {
-  id                      String          @id @default(cuid())
+  id                      String                 @id @default(cuid())
   payrollRunId            String
   employeeId              String
-  basicSalary             Float           @default(0)
-  allowancesAmount        Float           @default(0)
-  bonusesAmount           Float           @default(0)
-  overtimeAmount          Float           @default(0)
-  absenceAmount           Float           @default(0)
-  lateAmount              Float           @default(0)
-  penaltiesAmount         Float           @default(0)
-  advancesAmount          Float           @default(0)
-  loansAmount             Float           @default(0)
-  employeeInsuranceAmount Float           @default(0)
-  companyInsuranceAmount  Float           @default(0)
-  taxAmount               Float           @default(0)
-  totalEarnings           Float           @default(0)
-  totalDeductions         Float           @default(0)
-  grossSalary             Float           @default(0)
-  netSalary               Float           @default(0)
-  workedDays              Int             @default(0)
-  absentDays              Int             @default(0)
-  lateDays                Int             @default(0)
-  overtimeHours           Float           @default(0)
-  flag                    PayrollItemFlag @default(NONE)
+  basicSalary             Float                  @default(0)
+  allowancesAmount        Float                  @default(0)
+  bonusesAmount           Float                  @default(0)
+  overtimeAmount          Float                  @default(0)
+  absenceAmount           Float                  @default(0)
+  lateAmount              Float                  @default(0)
+  penaltiesAmount         Float                  @default(0)
+  advancesAmount          Float                  @default(0)
+  loansAmount             Float                  @default(0)
+  employeeInsuranceAmount Float                  @default(0)
+  companyInsuranceAmount  Float                  @default(0)
+  taxAmount               Float                  @default(0)
+  totalEarnings           Float                  @default(0)
+  totalDeductions         Float                  @default(0)
+  grossSalary             Float                  @default(0)
+  netSalary               Float                  @default(0)
+  workedDays              Int                    @default(0)
+  absentDays              Int                    @default(0)
+  lateDays                Int                    @default(0)
+  overtimeHours           Float                  @default(0)
+  flag                    PayrollItemFlag        @default(NONE)
   notes                   String?
-  createdAt               DateTime        @default(now())
-  updatedAt               DateTime        @updatedAt
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
 
-  PayrollRun       PayrollRun                @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
-  Employee         Employee                  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  Components       PayrollItemComponent[]
+  PayrollRun   PayrollRun             @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  Employee     Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  Components   PayrollItemComponent[]
   Advances         EmployeeAdvance[]
   AdvanceSchedules EmployeeAdvanceSchedule[]
   Installments     LoanInstallment[]
-  Bonuses          EmployeeBonus[]
-  Penalties        EmployeePenalty[]
+  Bonuses      EmployeeBonus[]
+  Penalties    EmployeePenalty[]
 
   @@unique([payrollRunId, employeeId])
 }
@@ -2855,43 +2852,43 @@ enum WorkshopMovementType {
 }
 
 model WorkshopPartMovement {
-  id              String               @id @default(cuid())
+  id          String   @id @default(cuid())
   /// The date of the movement, as written on the paper form.
-  date            DateTime
+  date        DateTime
   /// The engineer who took part in / requested the movement.
-  engineerId      String?
-  engineerName    String?
+  engineerId  String?
+  engineerName String?
   /// The customer the movement relates to.
-  customerId      String?
-  customerName    String?
+  customerId  String?
+  customerName String?
   /// Free-text description: part type, model, quantity, machine serial…
-  description     String
+  description String
   /// The person who requested the part.
-  requestedBy     String?
+  requestedBy String?
   /// The single type of this movement (sale / replacement / return).
-  movementType    WorkshopMovementType
+  movementType WorkshopMovementType
   /// The employee who executed the movement. Defaults to the current user.
   performedById   String?
   performedByName String?
   /// Who confirmed workshop receipt (mainly for returns). Nullable.
-  receivedById    String?
-  receivedByName  String?
-  receivedAt      DateTime?
-  companyId       String?
-  createdById     String?
-  updatedById     String?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  receivedById   String?
+  receivedByName String?
+  receivedAt     DateTime?
+  companyId      String?
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   /// Soft delete: the row is hidden but kept for audit.
-  deletedAt       DateTime?
+  deletedAt      DateTime?
 
-  engineer    Engineer? @relation(fields: [engineerId], references: [id], onDelete: SetNull)
-  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  company     Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  performedBy User?     @relation("WorkshopMovementPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
-  receivedBy  User?     @relation("WorkshopMovementReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
-  createdBy   User?     @relation("WorkshopMovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy   User?     @relation("WorkshopMovementUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  engineer   Engineer? @relation(fields: [engineerId], references: [id], onDelete: SetNull)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  company    Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  performedBy User?    @relation("WorkshopMovementPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
+  receivedBy   User?    @relation("WorkshopMovementReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+  createdBy    User?    @relation("WorkshopMovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy    User?    @relation("WorkshopMovementUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@index([date])
   @@index([movementType])
