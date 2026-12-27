@@ -27,7 +27,10 @@ describe("a bonus or a penalty", () => {
   it("shows the employee's net and the month's total", () => {
     expect(preview).toContain('label: "صافي الموظف قبل"');
     expect(preview).toContain('label: "صافي كشف الشهر كله"');
+    // The sentence is a note with no before/after, so the window actually prints
+    // it instead of two dashes.
     expect(preview).toContain("كشف الشهر لسه ما اتحسبش");
+    expect(preview).toContain("netBefore === null");
   });
 
   it("says the treasury does not move", () => {

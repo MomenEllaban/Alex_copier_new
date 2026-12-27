@@ -112,15 +112,20 @@ export async function previewBonusPenalty(options: {
           : []),
       ],
       effects: [
-        {
-          label: kind === "bonus" ? "صافي الموظف في كشف الشهر" : "خصم الموظف في كشف الشهر",
-          before: netBefore,
-          after: netAfter,
-          note:
-            netBefore === null
-              ? "كشف الشهر لسه ما اتحسبش — المبلغ هيدخل لما يتحسب"
-              : "بيتطبق على الكشف المحسوب فوراً، ولو الكشف اتحسب تاني المبلغ بيدخل معاه",
-        },
+        // When the month has no sheet yet there is no before and no after to
+        // print: the window says the sentence instead of two dashes. The dialog
+        // only renders a line's note when it has no before/after pair.
+        netBefore === null
+          ? {
+              label: kind === "bonus" ? "صافي الموظف في كشف الشهر" : "خصم الموظف في كشف الشهر",
+              note: "كشف الشهر لسه ما اتحسبش — المبلغ هيدخل لما يتحسب",
+            }
+          : {
+              label: kind === "bonus" ? "صافي الموظف في كشف الشهر" : "خصم الموظف في كشف الشهر",
+              before: netBefore,
+              after: netAfter,
+              note: "بيتطبق على الكشف المحسوب فوراً، ولو الكشف اتحسب تاني المبلغ بيدخل معاه",
+            },
         ...(runNetBefore !== null
           ? [
               {
