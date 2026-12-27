@@ -2661,6 +2661,7 @@
     "employeeP1": "الموظف: {p1}",
     "confirmTheEdit": "تأكيد التعديل",
     "confirmTheRecord": "تأكيد التسجيل",
+    "saveSettings": "حفظ السياسات",
     "confirmThePayment": "تأكيد الصرف",
     "failedToEditTheAdvance": "فشل تعديل السلفة",
     "failedToRecordTheAdvance": "فشل تسجيل السلفة",

@@ -1595,6 +1595,7 @@ export default function ComprehensivePayrollPage() {
   };
 
   /** The advance-create window: the same create, shown before it is written. */
+  const [settingsPreview, setSettingsPreview] = useState<ImpactPreview | null>(null);
   const [rulePreview, setRulePreview] = useState<{ kind: "bonus" | "penalty"; force: boolean } | null>(null);
   const [rulePreviewData, setRulePreviewData] = useState<ImpactPreview | null>(null);
   const [advCreatePreview, setAdvCreatePreview] = useState<ImpactPreview | null>(null);
@@ -1897,10 +1898,31 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   // SETTINGS & ACCOUNTS SAVE
   // ─────────────────────────────────────────────
-  const handleSaveSettings = async (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
     e.preventDefault();
     if (!settings) return;
+
+    // Every figure on the next sheet comes out of these settings, so the window
+    // lists what changes and what each change does before it is saved.
+    if (!previewShown) {
+      try {
+        setSavingSettings(true);
+        const previewRes = await fetch("/api/hr/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...settings, action: "preview" }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) throw new Error(previewData.error || t("ui.failedToSaveTheSettings"));
+        setSettingsPreview(previewData as ImpactPreview);
+      } catch (err) {
+        toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+      } finally {
+        setSavingSettings(false);
+      }
+      return;
+    }
 
     try {
       setSavingSettings(true);
@@ -4731,6 +4753,21 @@ export default function ComprehensivePayrollPage() {
           setPayTargetId("");
         }}
         onConfirm={() => void confirmDisburseRun()}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(settingsPreview)}
+        preview={settingsPreview}
+        busy={savingSettings}
+        confirmLabel={t("ui.saveSettings")}
+        onCancel={() => {
+          if (savingSettings) return;
+          setSettingsPreview(null);
+          toastInfo(t("common.cancelledNotice"));
+        }}
+        onConfirm={() => {
+          setSettingsPreview(null);
+          void handleSaveSettings({ preventDefault: () => {} } as React.FormEvent, true);
+        }}
       />
       <ImpactPreviewDialog
         open={Boolean(rulePreviewData)}

@@ -8,6 +8,7 @@ import {
   HrSettingsError,
   validatePayrollAccountMapping,
 } from "@/lib/services/hr/hr-settings-service";
+import { previewHrSettingsSave } from "@/lib/hr/preview-hr-settings";
 import { errorMessage } from "@/lib/prisma-errors";
 import { resolveCompanyId } from "@/lib/company-scope";
 
@@ -63,6 +64,11 @@ async function PUT__raw(request: Request) {
 
     if (!companyId) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+    }
+
+    // What this save changes, before it changes it.
+    if (body.action === "preview") {
+      return NextResponse.json(await previewHrSettingsSave({ companyId, next: body }));
     }
 
     const updated = await updateCompanyHrSettings(companyId, body);
