@@ -17,6 +17,8 @@ import {
 } from "@/lib/services/hr/loan-advance-service";
 import { TreasuryError } from "@/lib/treasury";
 import { previewAdvanceDisburse } from "@/lib/hr/preview-advance-disburse";
+import { previewAdvanceCancel } from "@/lib/hr/preview-advance-cancel";
+import { previewAdvanceRepay } from "@/lib/hr/preview-advance-repay";
 import { errorMessage } from "@/lib/prisma-errors";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
@@ -216,6 +218,21 @@ async function PATCH__raw(request: Request) {
         await previewAdvanceDisburse({
           advanceId: id,
           actorId: actor.id,
+          treasuryId: (treasuryId || treasuryAccountId) ?? null,
+        }),
+      );
+    }
+    if (action === "preview-cancel") {
+      return NextResponse.json(
+        await previewAdvanceCancel({ advanceId: id, actorId: actor.id, reason: typeof reason === "string" ? reason : undefined }),
+      );
+    }
+    if (action === "preview-repay") {
+      return NextResponse.json(
+        await previewAdvanceRepay({
+          advanceId: id,
+          actorId: actor.id,
+          notes: typeof notes === "string" ? notes : undefined,
           treasuryId: (treasuryId || treasuryAccountId) ?? null,
         }),
       );

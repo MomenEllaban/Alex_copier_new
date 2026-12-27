@@ -457,9 +457,8 @@ export async function rejectAdvance(advanceId: string, rejectedBy: string, reaso
   return cancelAdvance(advanceId, rejectedBy, reason);
 }
 
-export async function cancelAdvance(advanceId: string, actorId: string, reason?: string) {
-  return auditTransaction(
-    async (tx) => {
+export async function cancelAdvance(advanceId: string, actorId: string, reason?: string, client?: typeof prisma) {
+  const runOn = async (tx: AuditTx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("السلفة غير موجودة");
       if (advance.status === "COMPLETED" || advance.payrollItemId) {
@@ -503,19 +502,21 @@ export async function cancelAdvance(advanceId: string, actorId: string, reason?:
         },
         include: { Employee: true },
       });
-    },
-    { timeout: 20000 },
-  );
+  };
+
+  // A preview holds a transaction it will roll back: joining it is what makes
+  // the window show the reversal the save will write.
+  if (client) return runOn(client as unknown as AuditTx);
+  return auditTransaction(runOn, { timeout: 20000 });
 }
 
 export async function repayAdvance(
   advanceId: string,
   actorId: string,
   notes?: string,
-  options?: RepaymentTreasuryOptions,
+  options?: RepaymentTreasuryOptions & { client?: typeof prisma },
 ) {
-  return auditTransaction(
-    async (tx) => {
+  const runOn = async (tx: AuditTx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("طلب السلفة غير موجود");
       if (advance.status === "COMPLETED") throw new Error("السلفة مسددة ومغلقة بالفعل مسبقاً");
@@ -559,9 +560,10 @@ export async function repayAdvance(
         },
         include: { Employee: true },
       });
-    },
-    { timeout: 20000 },
-  );
+  };
+
+  if (options?.client) return runOn(options.client as unknown as AuditTx);
+  return auditTransaction(runOn, { timeout: 20000 });
 }
 
 // ───────────────────────────────────────────────
