@@ -417,3 +417,22 @@ export const NAV_GROUP_KEYS = [
 ] as const;
 
 export type NavGroupKey = (typeof NAV_GROUP_KEYS)[number];
+
+/**
+ * The name a page is shown under, screen and paper.
+ *
+ * Two pages were created with their key as their name («hrReports»,
+ * «hrSelfService»), so they appeared in Latin among Arabic rows on the roles
+ * screen and on the printed matrix. The key stays as it is in the database —
+ * permissions and routes depend on it — and only the label changes.
+ */
+const PAGE_NAME_LABELS: Record<string, { ar: string; en: string }> = {
+  hrReports: { ar: "تقارير الموارد البشرية", en: "HR reports" },
+  hrSelfService: { ar: "الخدمة الذاتية للموظف", en: "Employee self service" },
+};
+
+export function displayPageName(name: string, key: string | undefined, lang: "ar" | "en"): string {
+  const fix = (key && PAGE_NAME_LABELS[key]) || PAGE_NAME_LABELS[name];
+  if (fix) return fix[lang];
+  return name;
+}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Printer, Save, Undo2 } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
-import { ACTION_LABELS, type ActionKey } from "@/lib/rbac-catalog";
+import { ACTION_LABELS, displayPageName, type ActionKey } from "@/lib/rbac-catalog";
 import { useI18n } from "@/i18n/context";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -435,7 +435,8 @@ export default function RolesPermissionsPage() {
     for (const page of basePages) {
       const keys = page.actions.length > 0 ? page.actions.map((action) => action.key) : ["view"];
       for (const key of keys) {
-        const label = key === "view" ? page.name : `‹ ${actionLabels[key as ActionKey] ?? key}`;
+        const pageName = displayPageName(page.name, page.key, locale === "en" ? "en" : "ar");
+        const label = key === "view" ? pageName : `    ${pageName} — ${actionLabels[key as ActionKey] ?? key}`;
         rows.push([
           label,
           ...perRole.map((role) => (role.allowed.has(`${page.key}:${key}`) ? "✓" : "—")),
@@ -657,7 +658,10 @@ export default function RolesPermissionsPage() {
             </div>
           )}
           <PermissionsMatrix
-            pages={pages}
+            pages={pages.map((page) => ({
+              ...page,
+              name: displayPageName(page.name, page.key, locale === "en" ? "en" : "ar"),
+            }))}
             state={draft}
             onChange={setDraft}
             readOnly={readOnly}

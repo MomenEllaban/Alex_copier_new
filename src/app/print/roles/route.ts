@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
-import { ACTION_LABELS, type ActionKey } from "@/lib/rbac-catalog";
+import { ACTION_LABELS, displayPageName, type ActionKey } from "@/lib/rbac-catalog";
 import { printText, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
 
 /**
@@ -69,15 +69,28 @@ export async function GET(request: Request) {
       (a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.sortOrder - b.sortOrder,
     );
     const actionLabels = ACTION_LABELS[lang];
+    // A page and its actions read as one block: the page row is shaded, and every
+    // action row carries the page's own name, because a row that printed a bare
+    // «إضافة» said nothing about what was being added — and a grey band is not
+    // something a black-and-white printer is obliged to keep.
     const rows: PrintCell[][] = [];
     for (const page of basePages) {
-      const keys = page.actions.length > 0 ? page.actions.map((action) => action.key) : ["view"];
-      for (const key of keys) {
-        const label = key === "view" ? page.name : `‹ ${actionLabels[key as ActionKey] ?? key}`;
+      const pageName = displayPageName(page.name, page.key, lang);
+      rows.push([
+        { text: pageName, align: "start", strong: true },
+        ...perRole.map<PrintCell>((role) => ({
+          text: role.allowed.has(`${page.key}:view`) ? "✓" : "—",
+          align: "center",
+          strong: true,
+        })),
+      ]);
+      for (const action of page.actions) {
+        if (action.key === "view") continue;
+        const verb = actionLabels[action.key as ActionKey] ?? action.key;
         rows.push([
-          { text: label, align: "start" },
+          { text: `    ${pageName} — ${verb}`, align: "start" },
           ...perRole.map<PrintCell>((role) => ({
-            text: role.allowed.has(`${page.key}:${key}`) ? "✓" : "—",
+            text: role.allowed.has(`${page.key}:${action.key}`) ? "✓" : "—",
             align: "center",
           })),
         ]);
@@ -95,8 +108,8 @@ export async function GET(request: Request) {
         { label: lang === "ar" ? "عدد الصلاحيات" : "Permissions", value: String(rows.length) },
       ],
       columns: [
-        { label: lang === "ar" ? "الصفحة والصلاحية" : "Page and permission" },
-        ...perRole.map((role) => ({ label: role.name, align: "center" as const, width: "24mm", nowrap: true })),
+        { label: lang === "ar" ? "الصفحة والصلاحية" : "Page and permission", width: "62mm" },
+        ...perRole.map((role) => ({ label: role.name, align: "center" as const, width: "21mm", nowrap: true })),
       ],
       rows,
       emptyText: printText(lang, "noData"),
