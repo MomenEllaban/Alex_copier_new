@@ -4756,7 +4756,22 @@
     "employeesHoldingItStayButLoseTheirJobTitle": "مفيش موظف بيتأثر: لو فيه موظفين على المسمى، الحذف بيترفض خالص.",
     "aTitleStillInUseIsRefusedWithItsCount": "لو المسمى لسه مستخدم، الحذف بيترفض ويقولك إن فيه موظفين مرتبطين بيه — انقلهم لمسمى تاني الأول.",
     "aProductWithDocumentsIsArchivedNotDeleted": "الصنف ده عليه مستندات (فواتير أو حركات مخزون)، فمش بيتحذف: بيتأرشف ويختفي من القوائم وبياناته ومستنداته بتفضل، وتقدر ترجّعه في أي وقت.",
-    "reversalOfVoucher": "عكس"
+    "reversalOfVoucher": "عكس",
+    "expenseLines": "سطور المصروف",
+    "expenseLineTotal": "إجمالي السطور",
+    "addExpenseLine": "إضافة سطر",
+    "deleteLine": "حذف السطر",
+    "everyExpenseLineNeedsDescriptionAndAmount": "كل سطر محتاج بيان ومبلغ أكبر من صفر.",
+    "oneSaveMakesOneVoucherPerLine": "الحفظة دي بتعمل سند صرف وقيد لكل سطر، ومربوطة ببعضها كعملية واحدة.",
+    "expenseBatchSaved": "تم حفظ الدفعة — عدد السندات:",
+    "newExpenseCategory": "فئة جديدة",
+    "reverseTheBatch": "عكس الدفعة",
+    "printTheBatch": "طباعة الدفعة",
+    "reverseBatchQuestion": "كل سند في الدفعة هيتعكس والمبلغ يرجع للخزينة، وسطور المصروفات هتتحذف. اكتب سبب العكس عشان يتسجل في سجل الاعتمادات.",
+    "batchReversed": "تم عكس الدفعة — عدد السندات:",
+    "lastBatchSaved": "آخر دفعة محفوظة",
+    "reversalReason": "سبب العكس *",
+    "writeTheReasonHere": "اكتب السبب هنا"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

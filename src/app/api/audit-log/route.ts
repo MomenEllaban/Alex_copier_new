@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { groupBatchRows } from "@/lib/audit-batch-group";
 import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
@@ -325,12 +326,24 @@ async function GET__raw(request: Request) {
     };
   });
 
+  // A batch reversal removes one expense per line, and each removal is its own
+  // logged fact. The reader did one thing, so the log shows one row with its
+  // lines instead of N rows that look unrelated.
+  const withBatch = readable.map((row, index) => {
+    const before = rows[index]?.before as { batchId?: unknown } | null | undefined;
+    return {
+      ...row,
+      batchId: before && typeof before.batchId === "string" ? before.batchId : null,
+    };
+  });
+  const grouped = groupBatchRows(withBatch);
+
   return NextResponse.json({
     total,
     page,
     pageSize,
     pages: Math.max(1, Math.ceil(total / pageSize)),
-    rows: readable,
+    rows: grouped,
     entities: entities.map((row) => ({ entity: row.entity, count: row._count._all })),
     actors: actors
       .filter((row) => row.actorId)

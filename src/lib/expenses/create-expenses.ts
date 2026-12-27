@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ensureDefaultTreasury, postTreasuryTransaction, validateTreasuryForCompany, type PrismaTx } from "@/lib/treasury";
 
 /**
@@ -21,6 +22,8 @@ export type CreateExpensesInput = {
   investorId?: string | null;
   createdBy: string;
   clientRequestId?: string | null;
+  /** One id per save; every row written here carries it. Generated when absent. */
+  batchId?: string | null;
   overdraft?: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string; allowNegativeOverride?: boolean };
 };
 
@@ -29,12 +32,16 @@ export async function createExpensesInTx(tx: PrismaTx, input: CreateExpensesInpu
   let treasuryId = await validateTreasuryForCompany(tx, input.treasuryId ?? null, companyId);
   if (!treasuryId) treasuryId = (await ensureDefaultTreasury(tx, companyId)).id;
 
+  // One save is one operation: the rows stay separate expenses with their own
+  // vouchers, and this id is what print, reversal and the change log work on.
+  const batchId = input.batchId?.trim() || randomUUID();
   const rows: Awaited<ReturnType<PrismaTx["expense"]["create"]>>[] = [];
   for (const [lineIndex, item] of input.items.entries()) {
     const expense = await tx.expense.create({
       data: {
         companyId,
         clientRequestId: lineIndex === 0 ? (input.clientRequestId ?? null) : null,
+        batchId,
         treasuryId,
         categoryId: item.categoryId ?? null,
         category: item.category,
@@ -66,5 +73,5 @@ export async function createExpensesInTx(tx: PrismaTx, input: CreateExpensesInpu
     });
     rows.push(expense);
   }
-  return { treasuryId, rows };
+  return { treasuryId, rows, batchId };
 }

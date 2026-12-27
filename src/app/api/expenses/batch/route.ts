@@ -38,6 +38,40 @@ function badRequest(error: string, code?: string) {
   return NextResponse.json({ error, ...(code ? { code } : {}) }, { status: 400 });
 }
 
+/**
+ * The expenses a repeated submit already made.
+ *
+ * The first row is the only one carrying `clientRequestId` (it is unique per
+ * company), so looking the repeat up by that id alone answered with one line and
+ * the total of one line while the save had written several. The batch id is on
+ * every row, so the answer is the whole operation.
+ */
+async function savedBatch(
+  where: { companyId: string; clientRequestId: string },
+  include: typeof batchIncludeForRepeat,
+) {
+  const first = await prisma.expense.findFirst({ where, select: { batchId: true } });
+  if (!first) return [];
+  const scope = first.batchId ? { companyId: where.companyId, batchId: first.batchId } : where;
+  return prisma.expense.findMany({ where: scope, include, orderBy: { createdAt: "asc" } });
+}
+
+const batchIncludeForRepeat = {
+  company: true,
+  payer: { select: { id: true, name: true } },
+  expenseCategory: { select: { id: true, name: true } },
+  treasury: { select: { id: true, name: true, code: true } },
+} as const;
+
+function batchAnswer<T extends { amount: number }>(rows: T[], batchId: string | null) {
+  return {
+    created: rows,
+    count: rows.length,
+    total: rows.reduce((sum, expense) => sum + expense.amount, 0),
+    batchId,
+  };
+}
+
 async function POST__raw(request: Request) {
   /** Set once the request names a client id, so a race answers like a repeat. */
   let idempotentKey: { companyId: string; clientRequestId: string } | null = null;
@@ -93,15 +127,10 @@ async function POST__raw(request: Request) {
         : "";
     if (clientRequestId) {
       idempotentKey = { companyId, clientRequestId };
-      const already = await prisma.expense.findMany({ where: idempotentKey, include: batchInclude });
+      const already = await savedBatch(idempotentKey, batchInclude);
       if (already.length > 0) {
         return NextResponse.json(
-          {
-            created: already,
-            count: already.length,
-            total: already.reduce((sum, expense) => sum + expense.amount, 0),
-            duplicateRequest: true,
-          },
+          { ...batchAnswer(already, already[0]?.batchId ?? null), duplicateRequest: true },
           { status: 200 },
         );
       }
@@ -159,27 +188,15 @@ async function POST__raw(request: Request) {
     const created = result.rows;
 
 
-    return NextResponse.json(
-      {
-        created,
-        count: created.length,
-        total: created.reduce((sum, expense) => sum + expense.amount, 0),
-      },
-      { status: 201 }
-    );
+    return NextResponse.json({ ...batchAnswer(created, result.batchId) }, { status: 201 });
   } catch (error) {
     // Two identical submits can both pass the check and race; the unique index lets one
     // through and the loser answers with the expenses the winner made.
     if (idempotentKey && (error as { code?: string })?.code === "P2002") {
-      const already = await prisma.expense.findMany({ where: idempotentKey, include: batchInclude });
+      const already = await savedBatch(idempotentKey, batchInclude);
       if (already.length > 0) {
         return NextResponse.json(
-          {
-            created: already,
-            count: already.length,
-            total: already.reduce((sum, expense) => sum + expense.amount, 0),
-            duplicateRequest: true,
-          },
+          { ...batchAnswer(already, already[0]?.batchId ?? null), duplicateRequest: true },
           { status: 200 },
         );
       }

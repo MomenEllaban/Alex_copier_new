@@ -6,6 +6,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { TreasuryError, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+import { deleteExpenseInTx } from "@/lib/expenses/delete-expense";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -311,55 +312,27 @@ async function DELETE__raw(
 
     claimAudit("Expense");
     await auditTransaction(async (tx) => {
-      const voucher = existing.treasuryTransaction;
-      // Logged first: the branches below return early, and a delete that leaves
-      // no trace in the approvals log is a delete nobody can account for.
-      await recordAudit(tx, {
-        entity: "Expense",
-        entityId: id,
-        action: "DELETE",
-        before: {
+      await deleteExpenseInTx(tx, {
+        expense: {
+          id: existing.id,
+          companyId: existing.companyId,
           description: existing.description,
           category: existing.category,
-          amount: existing.amount,
+          amount: Number(existing.amount),
           date: existing.date,
           treasuryId: existing.treasuryId,
-          voucher: voucher
-            ? { id: voucher.id, reversed: Boolean(voucher.reversedTransactionId), softDeleted: voucher.isDeleted }
+          treasuryTransaction: existing.treasuryTransaction
+            ? {
+                id: existing.treasuryTransaction.id,
+                status: existing.treasuryTransaction.status,
+                isDeleted: existing.treasuryTransaction.isDeleted,
+                reversedTransactionId: existing.treasuryTransaction.reversedTransactionId,
+              }
             : null,
-          deleteReason: deleteReason || null,
         },
+        actorId: actor.id,
+        reason: deleteReason,
       });
-      if (voucher && !voucher.isDeleted && !voucher.reversedTransactionId) {
-        if (voucher.status === "POSTED") {
-          // Reversing the voucher also removes the expense it belonged to, so
-          // the cash refund and the row deletion stay atomic.
-          // The reversal entry carries the reason the person wrote, not a
-          // generic one: the journal is where someone reads why the money moved.
-          await reverseTreasuryTransaction(tx, voucher.id, actor.id, deleteReason || "حذف المصروف");
-          return;
-        }
-        // A live voucher that never posted has not moved money yet. It used to
-        // be left behind here, which is how the expense disappeared and the
-        // voucher stayed on the treasury screen. Retire it with the expense.
-        await tx.treasuryTransaction.update({
-          where: { id: voucher.id },
-          data: { isDeleted: true, expenseId: null },
-        });
-        await tx.expense.deleteMany({ where: { id } });
-        return;
-      }
-      if (voucher) {
-        // Already deleted, or already a reversal: the money is back already,
-        // only the link is left to clear.
-        await tx.treasuryTransaction.update({ where: { id: voucher.id }, data: { expenseId: null } });
-      } else {
-        // No voucher at all is legitimate (an expense recorded without cash),
-        // but it has to be visible in the log so a missing voucher is never
-        // mistaken for a reversed one.
-        console.warn("[expenses:DELETE] deleting an expense with no linked treasury voucher", id);
-      }
-      await tx.expense.deleteMany({ where: { id } });
     });
     return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {

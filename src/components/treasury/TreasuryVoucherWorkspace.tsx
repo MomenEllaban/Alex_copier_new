@@ -28,7 +28,8 @@ import VoucherPrintMenu from "@/components/treasury/VoucherPrintMenu";
 import { useI18n, type TFn } from "@/i18n/context";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { useSaveOnce } from "@/lib/use-save-once";
-import { formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
+import { buildExpenseBatchBody, expenseRowsTotal } from "@/lib/expenses/expense-batch-body";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import { notifyDataChanged } from "@/lib/data-events";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -214,6 +215,17 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   const [formAmount, setFormAmount] = useState("");
   const [formDate, setFormDate] = useState(() => formatEgyptDateISO(new Date()));
   const [formDescription, setFormDescription] = useState("");
+  // A «مصروف» payment is usually several expenses paid out in one go, and that is
+  // the rows idea the expenses screen already uses. Each row becomes its own
+  // voucher and its own entry (the same path the expenses batch runs), and the
+  // save stamps them with one batch id so the operation can be printed and
+  // reversed as one thing.
+  // The batch the last save wrote, so the screen can print and reverse the whole
+  // operation instead of hunting its vouchers one by one.
+  const [lastBatch, setLastBatch] = useState<{ batchId: string; count: number } | null>(null);
+  const [expenseRows, setExpenseRows] = useState<
+    { id: string; categoryId: string; description: string; amount: string }[]
+  >([{ id: "exp-1", categoryId: "", description: "", amount: "" }]);
   const [errorMsg, setErrorMsg] = useState("");
 
   const [partyBalanceState, setPartyBalanceState] = useState<{
@@ -480,6 +492,32 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     : 0;
 
   const amountNum = Number(formAmount);
+  const isExpenseParty = formPartyType === "EXPENSE";
+  const expenseTotal = expenseRowsTotal(expenseRows);
+  // One row is today's single-expense voucher, unchanged. More than one is the
+  // expenses batch, which writes a voucher and an entry per line.
+  const expenseBatch = isExpenseParty && expenseRows.length > 1;
+  const voucherAmount = isExpenseParty ? expenseTotal : amountNum;
+  const updateExpenseRow = (
+    id: string,
+    patch: Partial<{ categoryId: string; description: string; amount: string }>,
+  ) => setExpenseRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  const addExpenseRow = () =>
+    setExpenseRows((prev) => [
+      ...prev,
+      { id: `exp-${Date.now()}-${prev.length}`, categoryId: "", description: "", amount: "" },
+    ]);
+  const removeExpenseRow = (id: string) =>
+    setExpenseRows((prev) => (prev.length === 1 ? prev : prev.filter((row) => row.id !== id)));
+
+  const voucherDescription = isExpenseParty
+    ? expenseRows.length === 1
+      ? expenseRows[0].description.trim()
+      : `${expenseRows.length} مصروفات: ${expenseRows
+          .map((row) => row.description.trim())
+          .filter(Boolean)
+          .join(" · ")}`
+    : formDescription.trim();
   const projectedBalance = selectedFormTreasury
     ? Number(selectedFormTreasury.currentBalance) +
       (Number.isFinite(amountNum) && amountNum > 0 ? (isReceipt ? amountNum : -amountNum) : 0)
@@ -584,7 +622,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       failVoucher(t("ui.chooseTheTreasuryFirst"));
       return;
     }
-    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+    if (!Number.isFinite(voucherAmount) || voucherAmount <= 0) {
       failVoucher(t("ui.theAmountMustBeA"));
       return;
     }
@@ -592,9 +630,18 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       failVoucher(t("ui.chooseTheMovementDateFirst"));
       return;
     }
-    if (!formDescription.trim()) {
+    if (!voucherDescription) {
       failVoucher(t("ui.theDescriptionIsRequired"));
       return;
+    }
+    if (isExpenseParty) {
+      const badRow = expenseRows.find(
+        (row) => !row.description.trim() || !(Number(row.amount) > 0),
+      );
+      if (badRow) {
+        failVoucher(t("ui.everyExpenseLineNeedsDescriptionAndAmount"));
+        return;
+      }
     }
     // A payment that takes the box below zero is allowed (Momen, 27/12): the
     // form shows the balance it will land on and the server asks for a reason
@@ -656,10 +703,12 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL"
             ? formContractId || undefined
             : undefined,
-        expenseCategoryId: formPartyType === "EXPENSE" ? formExpenseCategoryId || undefined : undefined,
-        amount: amountNum,
+        expenseCategoryId: isExpenseParty
+          ? expenseRows[0]?.categoryId || undefined
+          : undefined,
+        amount: voucherAmount,
         transactionDate: formDate,
-        description: formDescription.trim(),
+        description: voucherDescription,
         allowNegativeOverride: formPartyType === "EMPLOYEE",
         clientRequestId: voucherRequestIdRef.current,
       };
@@ -686,16 +735,41 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       // Nothing posts until the window has shown what this voucher will move.
       // The preview runs the same save and rolls it back, so the figures on
       // screen are the figures the save will write.
+      if (expenseBatch) {
+        await openExpenseBatchImpact();
+        return;
+      }
       await openImpact(payload);
   };
 
-  const openImpact = async (payload: Record<string, unknown>) => {
+  /**
+   * The preview of a several-line «مصروف» payout.
+   *
+   * Same rows the save will write, sent to the expenses preview, which runs the
+   * expenses batch inside a rolled-back transaction — so the window shows the
+   * vouchers and the entries the save will make, not a second calculation.
+   */
+  const openExpenseBatchImpact = async () => {
+    const body = buildExpenseBatchBody({
+      companyId: formCompanyId,
+      treasuryId: formTreasuryId,
+      clientRequestId: voucherRequestIdRef.current,
+      rows: expenseRows,
+      categories: formExpenseCategories,
+    });
+    await openImpact({ ...body, __kind: "EXPENSE_BATCH" }, "/api/expenses/preview");
+  };
+
+  const openImpact = async (
+    payload: Record<string, unknown>,
+    endpoint = "/api/treasury/transactions/preview",
+  ) => {
     pendingPayloadRef.current = payload;
     setImpactPreview(null);
     setImpactError(null);
     setImpactLoading(true);
     try {
-      const res = await fetch("/api/treasury/transactions/preview", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -713,7 +787,85 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     }
   };
 
+  const submitExpenseBatch = async (payload: Record<string, unknown>) => {
+    if (!voucherSave.begin()) return;
+    setSubmitting(true);
+    const { __kind: _kind, ...body } = payload as { __kind?: string };
+    try {
+      let res = await fetch("/api/expenses/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30_000),
+      });
+      let data = await res.json().catch(() => null);
+      if (res.status === 409 && isInsufficientFunds(data)) {
+        setSubmitting(false);
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          failVoucher(data?.error || t("ui.theOperationWasCancelled"));
+          return;
+        }
+        setSubmitting(true);
+        res = await fetch("/api/expenses/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...body, ...acceptance }),
+        });
+        data = await res.json();
+      }
+      if (!res.ok) {
+        failVoucher(data?.error || t("ui.couldNotSaveTheVoucher"));
+        return;
+      }
+      const count = Number(data?.count) || 0;
+      if (data?.batchId) setLastBatch({ batchId: String(data.batchId), count });
+      resetForNextVoucher();
+      await fetchData();
+      notifyDataChanged(["treasury", "expenses"]);
+      toastSuccess(`${t("ui.expenseBatchSaved")} ${count}`);
+    } catch {
+      failVoucher(t("ui.couldNotReachTheServer"));
+    } finally {
+      setSubmitting(false);
+      voucherSave.end();
+    }
+  };
+
+  const reverseBatch = async (batch: { batchId: string; count: number }) => {
+    const answer = await askReason({
+      title: t("ui.reverseTheBatch"),
+      message: t("ui.reverseBatchQuestion"),
+      confirmLabel: t("ui.confirmTheReversal"),
+      reasonLabel: t("ui.reversalReason"),
+      reasonPlaceholder: t("ui.writeTheReasonHere"),
+    });
+    if (!answer.confirmed || !answer.reason.trim()) return;
+    try {
+      const res = await fetch(`/api/expenses/batch/${encodeURIComponent(batch.batchId)}/reverse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: answer.reason.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(data?.error || t("ui.couldNotReverseTheVoucher_2"));
+        return;
+      }
+      setLastBatch(null);
+      await fetchData();
+      notifyDataChanged(["treasury", "expenses"]);
+      toastSuccess(`${t("ui.batchReversed")} ${Number(data?.reversed) || 0}`);
+    } catch {
+      toastError(t("ui.couldNotReachTheServer"));
+    }
+  };
+
   const submitPayload = async (payload: Record<string, unknown>) => {
+    if ((payload as { __kind?: string }).__kind === "EXPENSE_BATCH") {
+      await submitExpenseBatch(payload);
+      return;
+    }
     // The lock is taken here, at the moment the request goes out: taking it when
     // the form is submitted would hold it while the preview card is open, and a
     // cancelled preview would leave the form locked.
@@ -1431,33 +1583,105 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
             </div>
           )}
 
-          {formPartyType === "EXPENSE" && (
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{t("ui.expenseCategory")}</label>
-              <SelectWithAdd
-                value={formExpenseCategoryId}
-                onChange={setFormExpenseCategoryId}
-                options={formExpenseCategories.map((cat) => ({ value: cat.id, label: cat.name }))}
-                placeholder={t("ui.generalTreasuryExpenses")}
-                disabled={!formCompanyId}
-                quickAddTitle={t("ui.addANewExpenseCategory")}
-                quickAddFields={[
-                  { key: "companyId", label: t("ui.company_3"), type: "hidden" },
-                  { key: "name", label: t("ui.expenseCategoryName"), required: true, colSpan: 2 },
-                ]}
-                quickAddDefaults={{ companyId: formCompanyId }}
-                quickAddEndpoint="/api/expense-categories"
-                notifyEntities={["expenses"]}
-                onQuickAddSuccess={(item) => {
-                  setExpenseCategories((prev) =>
-                    prev.some((c) => c.id === item.id)
-                      ? prev
-                      : [{ id: item.id, name: item.name, companyId: item.companyId || formCompanyId }, ...prev],
-                  );
-                  setFormExpenseCategoryId(item.id);
-                  toastSuccess(t("ui.theExpenseCategoryWasAdded"));
-                }}
-              />
+          {isExpenseParty && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-700">{t("ui.expenseLines")}</p>
+                <p className="text-xs font-bold text-slate-900">
+                  {t("ui.expenseLineTotal")}: {formatNumberAr(expenseTotal)} {t("ui.egp")}
+                </p>
+              </div>
+              <div className="space-y-2">
+                {expenseRows.map((row, index) => (
+                  <div key={row.id} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                    <div className="flex items-center gap-2 sm:col-span-1">
+                      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-white px-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                        {index + 1}
+                      </span>
+                    </div>
+                    <select
+                      value={row.categoryId}
+                      onChange={(e) => updateExpenseRow(row.id, { categoryId: e.target.value })}
+                      disabled={!formCompanyId}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs sm:col-span-4"
+                    >
+                      <option value="">{t("ui.generalTreasuryExpenses")}</option>
+                      {formExpenseCategories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      value={row.description}
+                      onChange={(e) => updateExpenseRow(row.id, { description: e.target.value })}
+                      placeholder={t("ui.description_2")}
+                      className="rounded-lg border border-slate-200 px-2 py-2 text-xs sm:col-span-4"
+                    />
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={row.amount}
+                      onChange={(e) => updateExpenseRow(row.id, { amount: e.target.value })}
+                      placeholder="0.00"
+                      className="rounded-lg border border-slate-200 px-2 py-2 text-xs font-bold sm:col-span-2"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeExpenseRow(row.id)}
+                      disabled={expenseRows.length === 1}
+                      className="rounded-lg border border-red-200 bg-white px-2 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-40 sm:col-span-1"
+                      aria-label={t("ui.deleteLine")}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={addExpenseRow}
+                  className="rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-50"
+                >
+                  + {t("ui.addExpenseLine")}
+                </button>
+                <SelectWithAdd
+                  value=""
+                  onChange={(id) => {
+                    setExpenseCategories((prev) =>
+                      prev.some((cat) => cat.id === id)
+                        ? prev
+                        : [{ id, name: t("ui.newExpenseCategory"), companyId: formCompanyId }, ...prev],
+                    );
+                  }}
+                  options={[]}
+                  placeholder={t("ui.addANewExpenseCategory")}
+                  disabled={!formCompanyId}
+                  quickAddTitle={t("ui.addANewExpenseCategory")}
+                  quickAddFields={[
+                    { key: "companyId", label: t("ui.company_3"), type: "hidden" },
+                    { key: "name", label: t("ui.expenseCategoryName"), required: true, colSpan: 2 },
+                  ]}
+                  quickAddDefaults={{ companyId: formCompanyId }}
+                  quickAddEndpoint="/api/expense-categories"
+                  notifyEntities={["expenses"]}
+                  onQuickAddSuccess={(item) => {
+                    setExpenseCategories((prev) =>
+                      prev.some((cat) => cat.id === item.id)
+                        ? prev
+                        : [{ id: item.id, name: item.name, companyId: item.companyId || formCompanyId }, ...prev],
+                    );
+                    toastSuccess(t("ui.theExpenseCategoryWasAdded"));
+                  }}
+                />
+              </div>
+              {expenseBatch && (
+                <p className="mt-2 rounded-md bg-sky-50 px-2 py-1 text-[11px] font-medium text-sky-800">
+                  {t("ui.oneSaveMakesOneVoucherPerLine")}
+                </p>
+              )}
               {formCompanyId && formExpenseCategories.length === 0 && (
                 <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
                   {t("ui.thisCompanyHasNoExpenseCategories")}
@@ -1527,6 +1751,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
 
           {/* Amount & Date */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {!isExpenseParty && (
             <div>
               <label htmlFor="voucher-amount" className="mb-1 block text-xs font-semibold text-slate-700">
                 {t("ui.amountEgp")}
@@ -1543,6 +1768,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base font-bold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
+            )}
 
             <div>
               <label htmlFor="voucher-date" className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1559,6 +1785,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           </div>
 
           {/* Description + Quick Templates */}
+          {!isExpenseParty && (
           <div>
             <label htmlFor="voucher-desc" className="mb-1 block text-xs font-semibold text-slate-700">
               {t("ui.description_2")}
@@ -1585,6 +1812,39 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
               ))}
             </div>
           </div>
+          )}
+
+          {lastBatch && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-emerald-900">
+                    {t("ui.lastBatchSaved")} — {t("ui.expenseBatchSaved")} {lastBatch.count}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-emerald-800">{lastBatch.batchId}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* A real link in a new tab: a window.open after an await is what
+                      the popup blocker eats, and the sheet then never opens. */}
+                  <a
+                    href={`/print/expense-batch/${encodeURIComponent(lastBatch.batchId)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-50"
+                  >
+                    {t("ui.printTheBatch")}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void reverseBatch(lastBatch)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-50"
+                  >
+                    {t("ui.reverseTheBatch")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Submit */}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
