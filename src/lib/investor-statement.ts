@@ -403,7 +403,9 @@ export function buildInvestorStatementPrintHtml(
     { label: label("print.colDetails"), align: "start" },
     { label: label("print.colDebit"), align: "end", width: "20mm", nowrap: true },
     { label: label("print.colCredit"), align: "end", width: "20mm", nowrap: true },
-    { label: label("print.colRunning"), align: "end", width: "30mm", nowrap: true },
+    // «الرصيد» here and on the treasury statement: the same figure under the same
+    // plain word, not «الرصيد التراكمي» on one sheet and «الرصيد» on the other.
+    { label: lang === "ar" ? "الرصيد" : "Balance", align: "end", width: "30mm", nowrap: true },
   ];
 
   const rows: PrintCell[][] = statement.entries.map((entry, index) => [
@@ -417,8 +419,14 @@ export function buildInvestorStatementPrintHtml(
     { text: printNumber(entry.runningBalance, lang), align: "end", strong: true },
   ]);
 
+  // One cell per column, the label in the details column: a colspan label let the
+  // three figures drift a column off the headers they belong under.
   const totals: PrintCell[] = [
-    { text: labels.total, align: "start", strong: true, span: 5 },
+    { text: "", align: "start" },
+    { text: "", align: "start" },
+    { text: "", align: "start" },
+    { text: "", align: "start" },
+    { text: labels.total, align: "start", strong: true },
     { text: printNumber(statement.totalPaid, lang), align: "end", strong: true },
     { text: printNumber(statement.totalProfits, lang), align: "end", strong: true },
     { text: printNumber(statement.balance, lang), align: "end", strong: true },
