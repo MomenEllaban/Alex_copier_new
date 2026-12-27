@@ -10,6 +10,7 @@ import {
   rejectBonus,
   getBonuses,
 } from "@/lib/services/hr/bonus-penalty-service";
+import { previewBonusPenalty } from "@/lib/hr/preview-bonus-penalty";
 import { errorMessage } from "@/lib/prisma-errors";
 import {
   readDeleteReason,
@@ -84,6 +85,29 @@ async function POST__raw(request: Request) {
       return employeeNotInCompanyResponse();
     }
     const companyId = employee.companyId;
+
+    // What recording it comes to for that month's sheet, before it is saved.
+    if (body.action === "preview") {
+      return NextResponse.json(
+        await previewBonusPenalty({
+          kind: "bonus",
+          companyId,
+          actorId: actor.id,
+          employeeId: body.employeeId,
+          targetMonth: parseInt(body.targetMonth),
+          targetYear: parseInt(body.targetYear),
+          title: body.title,
+          amount: body.amount ? parseFloat(body.amount) : undefined,
+          calcType: body.calcType || "FIXED_AMOUNT",
+          percentage: body.percentage ? parseFloat(body.percentage) : undefined,
+          deductionDays: body.deductionDays ? parseInt(body.deductionDays) : undefined,
+          reason: body.reason,
+          bonusType: body.bonusType,
+          penaltyType: body.penaltyType,
+          force: body.force === true,
+        }),
+      );
+    }
 
     const bonus = await createBonus(
       {

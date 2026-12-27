@@ -1595,6 +1595,8 @@ export default function ComprehensivePayrollPage() {
   };
 
   /** The advance-create window: the same create, shown before it is written. */
+  const [rulePreview, setRulePreview] = useState<{ kind: "bonus" | "penalty"; force: boolean } | null>(null);
+  const [rulePreviewData, setRulePreviewData] = useState<ImpactPreview | null>(null);
   const [advCreatePreview, setAdvCreatePreview] = useState<ImpactPreview | null>(null);
   const [advPreviewIsEdit, setAdvPreviewIsEdit] = useState(false);
 
@@ -1644,11 +1646,44 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   // BONUSES & PENALTIES ACTIONS
   // ─────────────────────────────────────────────
-  const handleCreateBonus = async (e?: React.FormEvent, force = false) => {
+  const handleCreateBonus = async (e?: React.FormEvent, force = false, previewShown = false) => {
     e?.preventDefault();
     if (ruleBusy) return;
     if (!bonusEmployeeId) {
       toastError(t("ui.pleaseChooseTheEmployeeFirst"));
+      return;
+    }
+    // A bonus is not cash today: it raises the employee's gross on the sheet for
+    // its month. The window shows that sheet before it is recorded.
+    if (!previewShown) {
+      setRuleBusy(true);
+      try {
+        const previewRes = await fetch("/api/hr/bonuses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "preview",
+            ...(force ? { force: true } : {}),
+            employeeId: bonusEmployeeId,
+            title: bonusTitle,
+            bonusType,
+            calcType: bonusCalcType,
+            percentage: bonusPercentage ? parseFloat(bonusPercentage) : undefined,
+            amount: bonusAmount ? parseFloat(bonusAmount) : undefined,
+            targetMonth: Number(bonusMonth),
+            targetYear: Number(bonusYear),
+            reason: bonusReason,
+          }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) throw new Error(previewData.error || t("ui.failedToRecordTheBonus"));
+        setRulePreview({ kind: "bonus", force });
+        setRulePreviewData(previewData as ImpactPreview);
+      } catch (err) {
+        toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+      } finally {
+        setRuleBusy(false);
+      }
       return;
     }
     if (!bonusRequestIdRef.current) {
@@ -1718,11 +1753,42 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleCreatePenalty = async (e?: React.FormEvent, force = false) => {
+  const handleCreatePenalty = async (e?: React.FormEvent, force = false, previewShown = false) => {
     e?.preventDefault();
     if (ruleBusy) return;
     if (!penaltyEmployeeId) {
       toastError(t("ui.pleaseChooseTheEmployeeFirst"));
+      return;
+    }
+    if (!previewShown) {
+      setRuleBusy(true);
+      try {
+        const previewRes = await fetch("/api/hr/penalties", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "preview",
+            ...(force ? { force: true } : {}),
+            employeeId: penaltyEmployeeId,
+            title: penaltyTitle,
+            penaltyType,
+            calcType: penaltyCalcType,
+            deductionDays: penaltyDays ? parseFloat(penaltyDays) : undefined,
+            amount: penaltyAmount ? parseFloat(penaltyAmount) : undefined,
+            targetMonth: Number(penaltyMonth),
+            targetYear: Number(penaltyYear),
+            reason: penaltyReason,
+          }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) throw new Error(previewData.error || t("ui.failedToRecordThePenalty"));
+        setRulePreview({ kind: "penalty", force });
+        setRulePreviewData(previewData as ImpactPreview);
+      } catch (err) {
+        toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+      } finally {
+        setRuleBusy(false);
+      }
       return;
     }
     if (!penaltyRequestIdRef.current) {
@@ -4665,6 +4731,26 @@ export default function ComprehensivePayrollPage() {
           setPayTargetId("");
         }}
         onConfirm={() => void confirmDisburseRun()}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(rulePreviewData)}
+        preview={rulePreviewData}
+        busy={ruleBusy}
+        confirmLabel={t("ui.confirmTheRecord")}
+        onCancel={() => {
+          if (ruleBusy) return;
+          setRulePreviewData(null);
+          setRulePreview(null);
+          toastInfo(t("common.cancelledNotice"));
+        }}
+        onConfirm={() => {
+          const pending = rulePreview;
+          setRulePreviewData(null);
+          setRulePreview(null);
+          if (!pending) return;
+          if (pending.kind === "bonus") void handleCreateBonus(undefined, pending.force, true);
+          else void handleCreatePenalty(undefined, pending.force, true);
+        }}
       />
       <ImpactPreviewDialog
         open={Boolean(advCreatePreview)}

@@ -2660,6 +2660,7 @@
     "p1AmountP2EgpPaid": "{p1} المبلغ: {p2} ج.م سيتم الصرف من: {p3}",
     "employeeP1": "الموظف: {p1}",
     "confirmTheEdit": "تأكيد التعديل",
+    "confirmTheRecord": "تأكيد التسجيل",
     "confirmThePayment": "تأكيد الصرف",
     "failedToEditTheAdvance": "فشل تعديل السلفة",
     "failedToRecordTheAdvance": "فشل تسجيل السلفة",

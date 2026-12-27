@@ -2660,6 +2660,7 @@
     "p1AmountP2EgpPaid": "{p1} Amount: {p2} EGP. Paid from: {p3}",
     "employeeP1": "Employee: {p1}",
     "confirmTheEdit": "Confirm the edit",
+    "confirmTheRecord": "Record",
     "confirmThePayment": "Confirm the payment",
     "failedToEditTheAdvance": "Failed to edit the advance",
     "failedToRecordTheAdvance": "Failed to record the advance",

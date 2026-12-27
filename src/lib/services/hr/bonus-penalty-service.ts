@@ -24,6 +24,8 @@ export interface CreateBonusInput {
   actorId?: string;
   clientRequestId?: string | null;
   force?: boolean;
+  /** A preview passes the transaction it will roll back. */
+  client?: typeof prisma;
 }
 
 export interface CreatePenaltyInput {
@@ -40,6 +42,8 @@ export interface CreatePenaltyInput {
   actorId?: string;
   clientRequestId?: string | null;
   force?: boolean;
+  /** A preview passes the transaction it will roll back. */
+  client?: typeof prisma;
 }
 
 // ───────────────────────────────────────────────
@@ -51,17 +55,18 @@ export async function createBonus(input: CreateBonusInput) {
     typeof input.clientRequestId === "string" && input.clientRequestId.trim()
       ? input.clientRequestId.trim().slice(0, 120)
       : null;
+  const db = input.client ?? prisma;
   const bonusId = clientRequestId ? idempotentRecordId("bon", input.companyId, clientRequestId) : undefined;
 
   if (bonusId) {
-    const existing = await prisma.employeeBonus.findUnique({
+    const existing = await db.employeeBonus.findUnique({
       where: { id: bonusId },
       include: { Employee: true },
     });
     if (existing) return existing;
   }
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: input.employeeId },
   });
 
@@ -84,7 +89,7 @@ export async function createBonus(input: CreateBonusInput) {
 
   assertOrOverride(warnings, input.force);
 
-  return prisma.employeeBonus.create({
+  return db.employeeBonus.create({
     data: {
       ...(bonusId ? { id: bonusId } : {}),
       companyId: input.companyId,
@@ -172,17 +177,18 @@ export async function createPenalty(input: CreatePenaltyInput) {
     typeof input.clientRequestId === "string" && input.clientRequestId.trim()
       ? input.clientRequestId.trim().slice(0, 120)
       : null;
+  const db = input.client ?? prisma;
   const penaltyId = clientRequestId ? idempotentRecordId("pen", input.companyId, clientRequestId) : undefined;
 
   if (penaltyId) {
-    const existing = await prisma.employeePenalty.findUnique({
+    const existing = await db.employeePenalty.findUnique({
       where: { id: penaltyId },
       include: { Employee: true },
     });
     if (existing) return existing;
   }
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: input.employeeId },
   });
 
@@ -207,7 +213,7 @@ export async function createPenalty(input: CreatePenaltyInput) {
 
   assertOrOverride(warnings, input.force);
 
-  return prisma.employeePenalty.create({
+  return db.employeePenalty.create({
     data: {
       ...(penaltyId ? { id: penaltyId } : {}),
       companyId: input.companyId,
