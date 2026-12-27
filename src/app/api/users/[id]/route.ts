@@ -119,6 +119,9 @@ async function DELETE__raw(
     }
 
     await auditTransaction(async (tx) => {
+      // Claimed before the deletes below, or the hook logs the user delete as
+      // well and the log carries two rows for one person.
+      claimAudit("User");
       const engineerProfile = await tx.engineer.findUnique({ where: { userId: id } });
 
       if (engineerProfile) {

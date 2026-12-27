@@ -11,7 +11,7 @@ import {
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction, recordAudit } from "@/lib/audit";
+import { auditTransaction, recordAudit, claimAudit } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 
@@ -318,6 +318,7 @@ async function DELETE__raw(
     })());
 
     await auditTransaction(async (tx) => {
+      claimAudit("SupplierPayment");
       // The payment, its voucher and its entry are one movement. Deleting the
       // row alone left the cash out of the treasury and the entry in the books,
       // which is the worst of both: the books say money left and the treasury

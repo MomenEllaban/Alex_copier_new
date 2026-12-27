@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
-import { recordAudit } from "@/lib/audit";
+import { recordAudit, claimAudit } from "@/lib/audit";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canAccessSharedTreasury, canActInTreasuryCompany } from "@/lib/company-scope";
@@ -166,8 +166,12 @@ async function DELETE__raw(
       description: true,
     },
   });
-  if (doomed.length > 0) {
-    await recordAudit(prisma as never, {
+  // The log row and the delete are one unit of work: written with the base client
+  // they were two, so a delete that failed left a row claiming it had happened.
+  await auditTransaction(async (tx) => {
+    claimAudit("Treasury");
+    if (doomed.length > 0) {
+      await recordAudit(tx, {
       entity: "Treasury",
       entityId: id,
       action: "DELETE",
@@ -187,10 +191,11 @@ async function DELETE__raw(
         })),
         deletedCount: doomed.length,
       },
-    });
-  }
+      });
+    }
 
-  await prisma.treasury.delete({ where: { id } });
+    await tx.treasury.delete({ where: { id } });
+  });
   return NextResponse.json({ deleted: true, deletedTransactions: existing._count.transactions });
 }
 

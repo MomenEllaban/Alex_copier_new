@@ -10,7 +10,7 @@ import {
 } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction, recordAudit } from "@/lib/audit";
+import { auditTransaction, recordAudit, claimAudit } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import {
   applyCustomerPaymentDelta,
@@ -386,6 +386,7 @@ async function DELETE__raw(
     });
     if (voucher) {
       await auditTransaction(async (tx) => {
+        claimAudit("CustomerPayment");
         // The receipt and its reversal leave the treasury with the payment
         // (Momen, 26/12). Reversing and keeping both left a deleted payment as a
         // pair of vouchers in the box that nobody could read as «gone»; deleting

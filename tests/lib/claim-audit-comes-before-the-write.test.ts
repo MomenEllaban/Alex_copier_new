@@ -24,6 +24,12 @@ const ROUTES = [
   "hr/attendance/route.ts",
   "workshop-daily/books/[id]/reopen/route.ts",
   "settlements/[id]/route.ts",
+  "machines/[id]/archive/route.ts",
+  "users/[id]/route.ts",
+  "suppliers/[id]/payments/[paymentId]/route.ts",
+  "customers/[id]/payments/[paymentId]/route.ts",
+  "error-reports/route.ts",
+  "treasury/[id]/route.ts",
 ];
 
 describe("a route claims its entity before writing it", () => {

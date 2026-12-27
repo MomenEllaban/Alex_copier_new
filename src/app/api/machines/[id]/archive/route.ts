@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
-import { auditTransaction, recordAudit } from "@/lib/audit";
+import { auditTransaction, recordAudit, claimAudit } from "@/lib/audit";
 import { machineDeletionBlockers, describeMachineBlockers, isMachineDeletable } from "@/lib/machine-replacement";
 import { crossCompanyResponse } from "@/lib/company-guard";
 import type { CompanyScopedActor } from "@/lib/company-scope";
@@ -54,6 +54,9 @@ async function POST__raw(
     const readingCount = await prisma.meterReading.count({ where: { machineId: id } });
 
     const archived = await auditTransaction(async (tx) => {
+      // Claimed before the write: the hook logs a write the moment it runs, so
+      // claiming afterwards left two rows for one archive.
+      claimAudit("Machine");
       const updated = await tx.machine.update({
         where: { id },
         data: {

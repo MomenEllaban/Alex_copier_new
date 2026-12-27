@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { apiError, withApiErrors } from "@/lib/api-errors";
-import { recordAudit } from "@/lib/audit";
+import { recordAudit, claimAudit } from "@/lib/audit";
 
 const reportSchema = z.object({
   code: z.string().min(1).max(80),
@@ -130,6 +130,9 @@ async function DELETE__raw(request: Request) {
       take: 200,
       select: { id: true, code: true, kind: true, status: true, path: true, createdAt: true },
     });
+    // Claimed before the sweep: the hook would log the same deleteMany with its
+    // own snapshot, and the log carried the clear-out twice.
+    claimAudit("ErrorReport");
     const result = await prisma.errorReport.deleteMany({ where });
     if (result.count > 0) {
       await recordAudit(prisma as never, {
