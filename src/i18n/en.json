@@ -4728,7 +4728,10 @@
     "hisOldSalesAndSettlementsStayInTheRecords": "His old sales and settlements stay in the records as they are.",
     "theUserLosesTheSignInAndLeavesTheLists": "The user loses the sign-in and leaves the user and assignment lists.",
     "whatHeRecordedStaysInTheLogWithHisName": "Everything he recorded stays in the change log under his name — the delete removes the account, not the trail.",
-    "theLastGeneralManagerCannotBeDeleted": "You cannot delete your own account, or the last general manager."
+    "theLastGeneralManagerCannotBeDeleted": "You cannot delete your own account, or the last general manager.",
+    "theRoleLeavesTheRolesListAndTheAssignmentForm": "The role leaves the roles list and the user assignment form, and cannot be assigned to anyone else.",
+    "aRoleThatSomeoneStillHoldsIsRefusedWithTheirCount": "If users still hold it the delete is refused and names their count — move them to another role first.",
+    "theSystemRolesCannotBeDeletedAtAll": "The built-in system roles cannot be deleted at all."
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { requireSuperAdmin, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { invalidatePermissionCache } from "@/lib/permissions-server";
 import { isBuiltinRole } from "@/lib/permissions";
@@ -64,8 +65,13 @@ async function PATCH__raw(request: Request, { params }: Params) {
   }
 }
 
-async function DELETE__raw(_request: Request, { params }: Params) {
+async function DELETE__raw(request: Request, { params }: Params) {
   try {
+    // The dialog asks why before it sends; the reason rides on the change-log row.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
     if (!(await requireSuperAdmin()) || !(await requirePageAccess("rolesPermissions"))) return deny();
 
     const { id } = await params;

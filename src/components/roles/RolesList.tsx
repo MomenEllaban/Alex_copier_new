@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus, Shield, Trash2, Users, Pencil } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { roleLabel, roleDescription } from "@/lib/permissions";
 import { apiErrorMessage } from "@/lib/api-client";
 
@@ -44,30 +45,45 @@ export default function RolesList({
   // Same story for the description of the built-in roles.
   const desc = (role: RoleRow) => roleDescription(role.key, locale, role.description);
 
+  // The one delete dialog: the role by name, what removing it does to the people
+  // holding it, and the reason.
+  const [roleDelete, setRoleDelete] = useState<RoleRow | null>(null);
+  const [roleDeleteBusy, setRoleDeleteBusy] = useState(false);
+  const [roleDeleteError, setRoleDeleteError] = useState<string | null>(null);
+
   const remove = async (role: RoleRow) => {
-    const ok = await confirmAction({
-      title: t("roles.deleteRole"),
-      message: t("roles.deleteRoleConfirm").replace("{role}", label(role)),
-      confirmLabel: t("common.delete"),
-    });
-    if (!ok) return;
+    setRoleDeleteError(null);
+    setRoleDelete(role);
+  };
+
+  const removeConfirmed = async (reason: string) => {
+    const role = roleDelete;
+    if (!role) return;
 
     setBusy(role.id);
+    setRoleDeleteBusy(true);
+    setRoleDeleteError(null);
     try {
-      const res = await fetch(`/api/roles/${role.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/roles/${role.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toast.error(
+        setRoleDeleteError(
           apiErrorMessage(data, t, "common.error", {
             count: (data as { userCount?: number } | null)?.userCount ?? 0,
           })
         );
         return;
       }
+      setRoleDelete(null);
       toast.success(t("roles.roleDeleted"));
       onChanged();
     } finally {
       setBusy(null);
+      setRoleDeleteBusy(false);
     }
   };
 
@@ -233,6 +249,21 @@ export default function RolesList({
           </li>
         ))}
       </ul>
+
+      <GuardedDeleteDialog
+        open={Boolean(roleDelete)}
+        title={t("ui.deletePermanently")}
+        subject={roleDelete ? `الدور «${label(roleDelete)}»` : undefined}
+        consequences={[
+          t("ui.theRoleLeavesTheRolesListAndTheAssignmentForm"),
+          t("ui.aRoleThatSomeoneStillHoldsIsRefusedWithTheirCount"),
+          t("ui.theSystemRolesCannotBeDeletedAtAll"),
+        ]}
+        busy={roleDeleteBusy}
+        error={roleDeleteError}
+        onCancel={() => { setRoleDelete(null); setRoleDeleteError(null); }}
+        onConfirm={removeConfirmed}
+      />
     </div>
   );
 }
@@ -385,6 +416,7 @@ function RoleForm({
           {t("common.cancel")}
         </button>
       </div>
+
     </form>
   );
 }

@@ -4728,7 +4728,10 @@
     "hisOldSalesAndSettlementsStayInTheRecords": "مبيعاته وتسوياته القديمة بتفضل في السجلات زي ما هي.",
     "theUserLosesTheSignInAndLeavesTheLists": "المستخدم بيفقد الدخول للنظام وبيتشال من قوائم المستخدمين والإسناد.",
     "whatHeRecordedStaysInTheLogWithHisName": "كل اللي سجله بيفضل في سجل التغييرات باسمه — الحذف بيشيل الحساب، مش أثره.",
-    "theLastGeneralManagerCannotBeDeleted": "مينفعش تحذف حسابك، ولا آخر مدير عام في النظام."
+    "theLastGeneralManagerCannotBeDeleted": "مينفعش تحذف حسابك، ولا آخر مدير عام في النظام.",
+    "theRoleLeavesTheRolesListAndTheAssignmentForm": "الدور بيتشال من قائمة الأدوار ومن نموذج إسناد المستخدمين، ومش هيتسند لحد تاني.",
+    "aRoleThatSomeoneStillHoldsIsRefusedWithTheirCount": "لو فيه مستخدمين على الدور، الحذف بيترفض ويقولك عددهم — انقلهم لدور تاني الأول.",
+    "theSystemRolesCannotBeDeletedAtAll": "أدوار النظام الأساسية مينفعش تتحذف خالص."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",
