@@ -66,7 +66,10 @@ describe("the change log reads as Arabic sentences, not a JSON dump", () => {
 
   it("names the screen the way the menu names it", () => {
     expect(screenLabel("/hr/payroll", "ar")).toBe("كشوف الرواتب");
-    expect(screenLabel("/treasury/receipt", "ar")).toBe("استلام نقدية");
+    // The system calls the document «إذن استلام نقدية» — the guides, the printed
+    // voucher and the menu all say so — and the change log names the screen the
+    // way the menu does.
+    expect(screenLabel("/treasury/receipt", "ar")).toBe("إذن استلام نقدية");
     // QA round: a row with no screen is a system event, and a dash made the
     // reader ask what screen was missing. It says so now.
     expect(screenLabel(null, "ar")).toBe("النظام");

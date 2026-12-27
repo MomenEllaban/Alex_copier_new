@@ -13,9 +13,9 @@ describe("Treasury receipt and payment subpages", () => {
   });
 
   it("provides Arabic and English navigation labels for both subpages", () => {
-    expect(ar.navigation.treasuryReceipt).toBe("استلام نقدية");
-    expect(ar.navigation.treasuryPayment).toBe("صرف نقدية");
-    expect(en.navigation.treasuryReceipt).toBe("Cash Receipt");
-    expect(en.navigation.treasuryPayment).toBe("Cash Payment");
+    expect(ar.navigation.treasuryReceipt).toBe("إذن استلام نقدية");
+    expect(ar.navigation.treasuryPayment).toBe("إذن صرف نقدية");
+    expect(en.navigation.treasuryReceipt).toBe("Cash receipt voucher");
+    expect(en.navigation.treasuryPayment).toBe("Cash payment voucher");
   });
 });

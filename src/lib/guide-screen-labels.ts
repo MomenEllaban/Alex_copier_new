@@ -1813,6 +1813,8 @@ export const NAV_LABEL_ROUTE: Record<string, string> = {
   "الخزينة": "/treasury",
   "استلام نقدية": "/treasury/receipt",
   "صرف نقدية": "/treasury/payment",
+  "إذن استلام نقدية": "/treasury/receipt",
+  "إذن صرف نقدية": "/treasury/payment",
   "المصروفات": "/expenses",
   "التسويات": "/settlements",
   "المستثمرون": "/investors",
