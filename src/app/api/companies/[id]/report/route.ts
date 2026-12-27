@@ -808,12 +808,23 @@ async function GET__raw(
         treasuryPayments +
         transfersOut,
     );
-    const { otherCashIn, otherCashOut } = cashRemainders({
+    const { otherCashIn, otherCashOut, overClassified } = cashRemainders({
       classifiedIn,
       classifiedOut,
       totalIn: treasuryTotalIn,
       totalOut: treasuryTotalOut,
     });
+    /**
+     * A remainder is what the categories did not name, so it is never negative.
+     * When the named categories claim more than the box moved the two figures
+     * are counted on different bases, and the difference belongs in the
+     * classification, not in a line: a negative line here would cancel the
+     * total it sits under and print a report that adds to zero while the
+     * treasury moved half a million. The line is held at nothing instead, and
+     * the report's own totals stay the treasury's.
+     */
+    const remainderIn = overClassified ? 0 : Math.max(0, otherCashIn);
+    const remainderOut = overClassified ? 0 : Math.max(0, otherCashOut);
     const cashIn = treasuryTotalIn;
     const cashOut = treasuryTotalOut;
     const netCash = round2(cashIn - cashOut);
@@ -922,9 +933,10 @@ async function GET__raw(
         loansDisbursed: cashLoansPaid,
         treasuryPayments,
         transfersOut,
-        // The remainder, named instead of dropped.
-        otherCashIn,
-        otherCashOut,
+        // The remainder, named instead of dropped — and never a line that
+        // cancels the total it belongs to.
+        otherCashIn: remainderIn,
+        otherCashOut: remainderOut,
       },
       treasury: {
         ownBalance: treasuryOwnBalance,

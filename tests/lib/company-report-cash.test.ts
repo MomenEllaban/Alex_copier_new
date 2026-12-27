@@ -22,8 +22,20 @@ describe("the cash position lines add up to the treasury's totals", () => {
 
   it("adds nothing when every voucher has a category", () => {
     const classification = { classifiedIn: 1_000, classifiedOut: 400, totalIn: 1_000, totalOut: 400 };
-    expect(cashRemainders(classification)).toEqual({ otherCashIn: 0, otherCashOut: 0 });
+    expect(cashRemainders(classification)).toEqual({ otherCashIn: 0, otherCashOut: 0, overClassified: false });
     expect(cashLinesAddUp(classification)).toBe(true);
+  });
+
+  it("says so when the categories claim more than the box moved", () => {
+    // The shape of the zeroed report: named lines larger than the total, so the
+    // remainder would have been negative and cancelled the total it sits under.
+    const classification = { classifiedIn: 600_000, classifiedOut: 511_609, totalIn: 512_109, totalOut: 512_109 };
+    const { otherCashIn, overClassified } = cashRemainders(classification);
+    expect(overClassified).toBe(true);
+    expect(otherCashIn).toBeLessThan(0);
+    // A remainder is what the categories did not name, so it can only be
+    // positive; the report holds the line at nothing rather than printing this.
+    expect(Math.max(0, otherCashIn)).toBe(0);
   });
 
   it("keeps the remainder on the side it belongs to", () => {
