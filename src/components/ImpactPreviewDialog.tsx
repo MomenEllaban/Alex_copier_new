@@ -110,6 +110,9 @@ export default function ImpactPreviewDialog({
   return (
     <FormModal
       open={open}
+      // While the save runs the window is not dismissible: a stray press must
+      // not close the card the person is waiting on.
+      closeOnBackdrop={!busy}
       onClose={() => {
         if (!busy) onCancel();
       }}

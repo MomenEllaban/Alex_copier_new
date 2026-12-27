@@ -2,12 +2,20 @@
 
 import { useEffect, useId, useRef } from "react";
 import { useI18n } from "@/i18n/context";
+
+/** How long after opening a backdrop press is treated as the same double click. */
+const BACKDROP_GRACE_MS = 400;
 import { useConfirm } from "@/components/UIProvider";
 import { X } from "lucide-react";
 
 interface FormModalProps {
   open: boolean;
   onClose: () => void;
+  /**
+   * Whether a press on the backdrop may close the dialog. A dialog that is
+   * showing what a save is about to do turns this off while the save runs.
+   */
+  closeOnBackdrop?: boolean;
   title: string;
   children: React.ReactNode;
   wide?: boolean;
@@ -42,7 +50,16 @@ function typedValues(root: HTMLElement | null): string {
     .join("|");
 }
 
-export default function FormModal({ open, onClose, title, children, wide, xl, maxWidthClass }: FormModalProps) {
+export default function FormModal({
+  open,
+  onClose,
+  title,
+  children,
+  wide,
+  xl,
+  maxWidthClass,
+  closeOnBackdrop = true,
+}: FormModalProps) {
   const { t } = useI18n();
   const confirmAction = useConfirm();
   // What the dialog held the moment it opened. A backdrop click, the close
@@ -67,6 +84,18 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
     });
     if (discard) onClose();
   };
+  /**
+   * The second press of a double click lands on the backdrop of the dialog the
+   * first press just opened. That is someone asking «did it save?», not asking
+   * to close the thing they just asked for, so a backdrop press is ignored for a
+   * moment after the dialog opens.
+   */
+  const openedAt = useRef(0);
+  const backdropClose = () => {
+    if (!closeOnBackdrop) return;
+    if (Date.now() - openedAt.current < BACKDROP_GRACE_MS) return;
+    void guardedClose();
+  };
   const guardedCloseRef = useRef(guardedClose);
   useEffect(() => {
     guardedCloseRef.current = guardedClose;
@@ -89,6 +118,7 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
     if (!open) return;
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
+    openedAt.current = Date.now();
     const frame = requestAnimationFrame(() => {
       const container = dialogRef.current;
       if (!container) return;
@@ -167,7 +197,7 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs p-2 sm:items-center sm:p-4"
-      onClick={() => { void guardedClose(); }}
+      onClick={backdropClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
