@@ -2798,6 +2798,7 @@
     "repaidInCashToThe": "تم السداد نقداً للخزينة",
     "paidP1": "تم الصرف ({p1})",
     "notPaidYet": "لم تُصرف بعد",
+    "paidThenReversed": "اتصرفت واتعكست — الفلوس رجعت للخزينة",
     "viewTheAdvanceDetailsAnd": "عرض تفاصيل السلفة وسندات الخزينة",
     "edit": "تعديل",
     "editTheAdvance": "تعديل السلفة",

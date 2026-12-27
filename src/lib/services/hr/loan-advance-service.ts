@@ -38,6 +38,8 @@ export interface RequestAdvanceInput {
   clientRequestId?: string | null;
   /** Continue even if business-rule warnings were raised (recorded in reason). */
   force?: boolean;
+  /** A preview passes the transaction it will roll back. */
+  client?: typeof prisma;
 }
 
 export interface CreateLoanInput {
@@ -185,8 +187,7 @@ export async function requestAdvance(input: RequestAdvanceInput) {
 
   await getCompanyHrSettings(input.companyId);
 
-  return auditTransaction(
-    async (tx) => {
+  const runOn = async (tx: AuditTx) => {
       try {
         if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === "function") {
           await (tx as unknown as { $queryRaw: (strings: TemplateStringsArray, ...vals: unknown[]) => Promise<unknown> }).$queryRaw`SELECT "id" FROM public."Employee" WHERE "id" = ${input.employeeId} FOR UPDATE`;
@@ -351,9 +352,12 @@ export async function requestAdvance(input: RequestAdvanceInput) {
         where: { id: created.id },
         include: { Employee: true, Schedules: { orderBy: [{ year: "asc" }, { month: "asc" }] } },
       });
-    },
-    { timeout: 20000 },
-  );
+  };
+
+  // A preview holds a transaction it will roll back: joining it is what makes
+  // the window show the advance and its schedule the save will write.
+  if (input.client) return runOn(input.client as unknown as AuditTx);
+  return auditTransaction(runOn, { timeout: 20000 });
 }
 
 /**

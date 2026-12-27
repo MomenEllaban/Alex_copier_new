@@ -1354,7 +1354,7 @@ export default function ComprehensivePayrollPage() {
     setShowAdvanceModal(true);
   };
 
-  const handleRequestAdvance = async (e?: React.FormEvent, force = false) => {
+  const handleRequestAdvance = async (e?: React.FormEvent, force = false, previewShown = false) => {
     e?.preventDefault();
     // A press while another request is in flight used to return with nothing on
     // the screen at all, which reads as a dead button.
@@ -1371,7 +1371,7 @@ export default function ComprehensivePayrollPage() {
       toastError(t("ui.pleaseEnterAValidAdvance"));
       return;
     }
-    if (!force) {
+    if (!force && !previewShown) {
       const emp = employees.find((e) => e.id === advEmployeeId);
       const empName = emp ? emp.fullNameAr || emp.fullName : "";
       const resolvedTreasuryId = advTreasuryId || pickDefaultTreasuryId(advEmployeeId);
@@ -1379,10 +1379,41 @@ export default function ComprehensivePayrollPage() {
       const treasurySummary = resolvedTreasury
         ? t("ui.p1BalanceP2Egp", { p1: resolvedTreasury.name, p2: formatNumberByLocale(resolvedTreasury.currentBalance, locale) })
         : t("ui.theCompanySDefaultTreasury");
+      void empName;
+      void treasurySummary;
+      if (!editingAdvanceId) {
+        // Recording an advance pays it in the same step. The window shows the
+        // payout, the voucher and the months it will be deducted in, from the
+        // same create running in a transaction it throws away.
+        setRuleBusy(true);
+        try {
+          const previewRes = await fetch("/api/hr/advances", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "preview-create",
+              employeeId: advEmployeeId,
+              amount: parsedAmount,
+              deductMonth: Number(advMonth),
+              deductYear: Number(advYear),
+              reason: advReason,
+              treasuryId: resolvedTreasuryId || undefined,
+            }),
+          });
+          const previewData = await previewRes.json().catch(() => ({}));
+          if (!previewRes.ok) throw new Error(previewData.error || t("ui.failedToRecordTheAdvance"));
+          setAdvCreatePreview(previewData as ImpactPreview);
+        } catch (err) {
+          toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+        } finally {
+          setRuleBusy(false);
+        }
+        return;
+      }
       const ok = await confirmAction({
-        title: editingAdvanceId ? t("ui.confirmTheAdvanceEdit") : t("ui.confirmTheAdvancePayment"),
+        title: t("ui.confirmTheAdvanceEdit"),
         message: t("ui.p1AmountP2EgpPaid", { p1: empName ? t("ui.employeeP1", { p1: empName }) : "", p2: formatNumberByLocale(parsedAmount, locale), p3: treasurySummary }),
-        confirmLabel: editingAdvanceId ? t("ui.confirmTheEdit") : t("ui.confirmThePayment"),
+        confirmLabel: t("ui.confirmTheEdit"),
       });
       if (!ok) {
         toastInfo(t("common.cancelledNotice"));
@@ -1539,6 +1570,9 @@ export default function ComprehensivePayrollPage() {
       setAdvPayBusy(false);
     }
   };
+
+  /** The advance-create window: the same create, shown before it is written. */
+  const [advCreatePreview, setAdvCreatePreview] = useState<ImpactPreview | null>(null);
 
   const [advPayPreview, setAdvPayPreview] = useState<ImpactPreview | null>(null);
   const [advPayTarget, setAdvPayTarget] = useState("");
@@ -2535,6 +2569,12 @@ export default function ComprehensivePayrollPage() {
                                     </span>
                                   )}
                                 </div>
+                              ) : adv.status === "REJECTED" ? (
+                                // A cancelled advance whose payout was reversed is
+                                // not "not paid yet": it was paid, then reversed.
+                                <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                  {t("ui.paidThenReversed")}
+                                </span>
                               ) : (
                                 <span className="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
                                   {t("ui.notPaidYet")}
@@ -4601,6 +4641,22 @@ export default function ComprehensivePayrollPage() {
           setPayTargetId("");
         }}
         onConfirm={() => void confirmDisburseRun()}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(advCreatePreview)}
+        preview={advCreatePreview}
+        busy={ruleBusy}
+        confirmLabel={t("ui.confirmThePayment")}
+        onCancel={() => {
+          if (ruleBusy) return;
+          setAdvCreatePreview(null);
+          toastInfo(t("common.cancelledNotice"));
+        }}
+        onConfirm={() => {
+          setAdvCreatePreview(null);
+          // The window has shown the effect; this runs the save itself.
+          void handleRequestAdvance(undefined, false, true);
+        }}
       />
       <ImpactPreviewDialog
         open={Boolean(advPayPreview)}

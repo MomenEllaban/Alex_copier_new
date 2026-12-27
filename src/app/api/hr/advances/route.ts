@@ -19,6 +19,7 @@ import { TreasuryError } from "@/lib/treasury";
 import { previewAdvanceDisburse } from "@/lib/hr/preview-advance-disburse";
 import { previewAdvanceCancel } from "@/lib/hr/preview-advance-cancel";
 import { previewAdvanceRepay } from "@/lib/hr/preview-advance-repay";
+import { previewAdvanceCreate } from "@/lib/hr/preview-advance-create";
 import { errorMessage } from "@/lib/prisma-errors";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
@@ -152,6 +153,24 @@ async function POST__raw(request: Request) {
       return employeeNotInCompanyResponse();
     }
     const companyId = employee.companyId;
+
+    // What recording this advance comes to, computed by the same create inside a
+    // transaction the window throws away: the payout, the voucher and the
+    // deduction schedule.
+    if (body.action === "preview-create") {
+      return NextResponse.json(
+        await previewAdvanceCreate({
+          companyId,
+          employeeId: body.employeeId,
+          amount,
+          deductMonth,
+          deductYear,
+          reason: typeof body.reason === "string" ? body.reason : "",
+          actorId: actor.id,
+          treasuryId: typeof body.treasuryId === "string" ? body.treasuryId : null,
+        }),
+      );
+    }
 
     // An advance is money out of a treasury like any other payment.
     const funds = await checkOverdraft(prisma, {
