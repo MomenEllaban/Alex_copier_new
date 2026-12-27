@@ -309,17 +309,6 @@ export async function requestAdvance(input: RequestAdvanceInput) {
       }
 
       if (input.actorId) {
-        // Creating an advance from the back office pays it in the same breath, so
-        // the record has to say so. Without the stamp the row came back as
-        // «معتمد» and still offered «صرف من الخزينة» for money already paid.
-        await tx.employeeAdvance.update({
-          where: { id: created.id },
-          data: {
-            disbursedBy: input.actorId,
-            disbursedAt: txDate,
-            treasuryAccountId: input.treasuryId || null,
-          },
-        });
         await postTreasuryTransaction(tx, {
           companyId: input.companyId,
           treasuryId: input.treasuryId || null,
@@ -335,6 +324,20 @@ export async function requestAdvance(input: RequestAdvanceInput) {
           createdBy: input.actorId,
           allowNegativeOverride: true,
           clientRequestId: clientRequestId ? `hr-adv:${clientRequestId}` : null,
+        });
+
+        // Creating an advance from the back office pays it in the same breath, so
+        // the record has to say so — and the stamp goes after the voucher, not
+        // before it: the treasury refuses a payout for an advance that already
+        // reads as paid, so stamping first refused the very payment that creates
+        // it.
+        await tx.employeeAdvance.update({
+          where: { id: created.id },
+          data: {
+            disbursedBy: input.actorId,
+            disbursedAt: txDate,
+            treasuryAccountId: input.treasuryId || null,
+          },
         });
 
         // One entry per advance, not two. The voucher posts Dr سلف وعهد الموظفين

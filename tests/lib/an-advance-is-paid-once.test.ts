@@ -122,11 +122,13 @@ describe("an advance created from the back office is stamped paid", () => {
   // «صرف من الخزينة» for money the creation had already paid.
   const source = readFileSync("src/lib/services/hr/loan-advance-service.ts", "utf8");
 
-  it("stamps disbursedAt in the same block that posts the payout", () => {
+  it("stamps disbursedAt after the payout, never before it", () => {
     const start = source.indexOf("export async function requestAdvance");
     const block = source.slice(start, source.indexOf("Legacy helper", start));
     const payBlock = block.slice(block.indexOf("if (input.actorId) {"));
     expect(payBlock).toContain("disbursedAt: txDate");
-    expect(payBlock.indexOf("disbursedAt: txDate")).toBeLessThan(payBlock.indexOf("postTreasuryTransaction"));
+    // The treasury refuses a payout for an advance that already reads as paid,
+    // so stamping first would refuse the payment that creates the advance.
+    expect(payBlock.indexOf("disbursedAt: txDate")).toBeGreaterThan(payBlock.indexOf("postTreasuryTransaction"));
   });
 });
