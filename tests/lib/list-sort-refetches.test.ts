@@ -22,7 +22,7 @@ const lists: List[] = [
   { name: "audit log", file: "src/app/(dashboard)/audit-log/page.tsx", deps: "pageSize, sort.field, sort.dir, t" },
   { name: "sales", file: "src/app/(dashboard)/sales/page.tsx", deps: "search, sort.field, sort.dir" },
   { name: "purchases", file: "src/app/(dashboard)/purchases/page.tsx", deps: "supplierFilter, sort.field, sort.dir" },
-  { name: "products", file: "src/app/(dashboard)/products/page.tsx", deps: "[sort.field, sort.dir]" },
+  { name: "products", file: "src/app/(dashboard)/products/page.tsx", deps: "sort.field, sort.dir" },
 ];
 
 function source(file: string) {
@@ -33,9 +33,11 @@ describe("a new order is a new request", () => {
   for (const { name, file, deps } of lists) {
     it(`${name}: sends the order in its request`, () => {
       const text = source(file);
-      // The query the list is fetched with carries both halves of the order.
-      expect(/set\("sort"|sort=\$\{/.test(text), `${name} never asks for an order`).toBe(true);
-      expect(/set\("dir"|&dir=\$\{/.test(text), `${name} never asks for a direction`).toBe(true);
+      // The query the list is fetched with carries both halves of the order,
+      // whether it is built into a string or handed to URLSearchParams: what
+      // matters is that the request names the field and the direction.
+      expect(/set\("sort"|sort=\$\{|sort:\s*sort\.field/.test(text), `${name} never asks for an order`).toBe(true);
+      expect(/set\("dir"|&dir=\$\{|dir:\s*sort\.dir/.test(text), `${name} never asks for a direction`).toBe(true);
     });
 
     it(`${name}: refetches when the order changes`, () => {

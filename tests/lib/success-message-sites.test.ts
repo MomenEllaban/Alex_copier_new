@@ -101,10 +101,12 @@ const WORKSPACE = read("src/components/treasury/TreasuryVoucherWorkspace.tsx");
 describe("عيب C — the voucher message names the voucher it just saved", () => {
   it("takes the number from the saved row, not from the previous voucher in state", () => {
     const lines = WORKSPACE.split("\n");
-    const index = lines.findIndex((row) => row.includes('entity: isReceipt ? "إذن استلام" : "إذن صرف"'));
+    // The voucher's name comes from the dictionary now, so the block is found
+    // by the reference it prints rather than by a hardcoded Arabic string.
+    const index = lines.findIndex((row) => row.includes("reference: savedVoucherNumber"));
     expect(index, "no save message for the treasury voucher").toBeGreaterThanOrEqual(0);
     const block = lines.slice(index - 4, index + 4).join("\n");
-    expect(block).toContain("reference: savedVoucherNumber");
+    expect(block).toContain("entity: isReceipt ? t(\"treasury.receiptVoucher\") : t(\"treasury.paymentVoucher\")");
     expect(block).not.toContain("lastCreatedVoucher?.voucherNumber");
   });
 

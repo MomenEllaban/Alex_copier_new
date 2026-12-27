@@ -24,11 +24,17 @@ describe("the product list", () => {
   });
 
   it("the page asks the server for the order and refetches when it changes", () => {
-    expect(page).toContain("sort=${encodeURIComponent(sort.field)}&dir=${sort.dir}");
-    expect(page).toContain("}, [sort.field, sort.dir]);");
+    // The order travels in the request the list is fetched with, and the loader
+    // re-runs when it changes — otherwise the header flips and the rows do not.
+    expect(page).toContain("sort: sort.field");
+    expect(page).toContain("dir: sort.dir");
+    expect(page).toContain("[sort.field, sort.dir");
   });
 
   it("says how many products the filter found", () => {
-    expect(page).toContain('t("ui.p1Results", { p1: filtered.length })');
+    // The count is the route's own, counted over the same where clause as the
+    // rows; counting the loaded page said «25 نتيجة» for every filter.
+    expect(page).toContain('t("ui.p1Results", { p1: meta.total })');
+    expect(route).toContain("total,");
   });
 });
