@@ -222,7 +222,12 @@ export default function ImpactPreviewDialog({
                     <tr className="text-slate-500">
                       <th className="px-3 py-1.5 text-start font-medium">{t("ui.account")}</th>
                       <th className="px-3 py-1.5 text-end font-medium">{t("ui.debit")}</th>
-                      <th className="px-3 py-1.5 text-end font-medium">{t("ui.credit")}</th>
+                      {/* «دائن», not «آجل»: ui.credit is the payment method (a
+                          credit sale), and an accountant reading it over a journal
+                          column reads a sale where the entry says credit. The
+                          journal screen and the customer statement already use
+                          this word for the column. */}
+                      <th className="px-3 py-1.5 text-end font-medium">{t("ui.credit_3")}</th>
                     </tr>
                   </thead>
                   <tbody>
