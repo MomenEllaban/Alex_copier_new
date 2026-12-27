@@ -309,6 +309,17 @@ export async function requestAdvance(input: RequestAdvanceInput) {
       }
 
       if (input.actorId) {
+        // Creating an advance from the back office pays it in the same breath, so
+        // the record has to say so. Without the stamp the row came back as
+        // «معتمد» and still offered «صرف من الخزينة» for money already paid.
+        await tx.employeeAdvance.update({
+          where: { id: created.id },
+          data: {
+            disbursedBy: input.actorId,
+            disbursedAt: txDate,
+            treasuryAccountId: input.treasuryId || null,
+          },
+        });
         await postTreasuryTransaction(tx, {
           companyId: input.companyId,
           treasuryId: input.treasuryId || null,

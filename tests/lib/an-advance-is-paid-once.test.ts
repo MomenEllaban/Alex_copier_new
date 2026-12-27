@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -104,5 +105,20 @@ describe("paying an advance", () => {
     expect(preview.effects.find((e) => e.label === "إذن الصرف")?.after).toBe("PAY-2026-0040");
     expect(preview.effects.find((e) => e.label === "حالة السلفة")?.after).toBe("APPROVED");
     expect(preview.party?.name).toBe("أحمد");
+  });
+});
+
+describe("an advance created from the back office is stamped paid", () => {
+  // Creating one posts the payout in the same transaction, so the record has to
+  // carry the stamp: without it the row came back as «معتمد» and offered
+  // «صرف من الخزينة» for money the creation had already paid.
+  const source = readFileSync("src/lib/services/hr/loan-advance-service.ts", "utf8");
+
+  it("stamps disbursedAt in the same block that posts the payout", () => {
+    const start = source.indexOf("export async function requestAdvance");
+    const block = source.slice(start, source.indexOf("Legacy helper", start));
+    const payBlock = block.slice(block.indexOf("if (input.actorId) {"));
+    expect(payBlock).toContain("disbursedAt: txDate");
+    expect(payBlock.indexOf("disbursedAt: txDate")).toBeLessThan(payBlock.indexOf("postTreasuryTransaction"));
   });
 });
