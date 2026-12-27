@@ -13,6 +13,7 @@ import { AddFormBoundary } from "@/hooks/useAutoAddForm";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { apiErrorMessage } from "@/lib/api-client";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
@@ -141,18 +142,37 @@ export default function ExpenseCategoriesPage() {
     notifyDataChanged(["expenses"]);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("finance.deleteCategoryConfirm") }))) return;
-    const res = await fetch(`/api/expense-categories/${id}`, { method: "DELETE" });
+  const [categoryDelete, setCategoryDelete] = useState<{ id: string; name: string } | null>(null);
+  const [categoryDeleteBusy, setCategoryDeleteBusy] = useState(false);
+  const [categoryDeleteError, setCategoryDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string) => {
+    const row = categories.find((c) => c.id === id);
+    setCategoryDeleteError(null);
+    setCategoryDelete({ id, name: row?.name ?? id });
+  };
+
+  const deleteCategory = async (reason: string) => {
+    const target = categoryDelete;
+    if (!target) return;
+    setCategoryDeleteBusy(true);
+    setCategoryDeleteError(null);
+    const res = await fetch(`/api/expense-categories/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     if (res.status === 401) {
       signOut({ callbackUrl: "/login" });
       return;
     }
     const data = await res.json().catch(() => null);
+    setCategoryDeleteBusy(false);
     if (!res.ok) {
-      toastError(apiErrorMessage(data, t));
+      setCategoryDeleteError(apiErrorMessage(data, t));
       return;
     }
+    setCategoryDelete(null);
     toastSuccess(t("common.deletedSuccessfully"));
     refresh();
     notifyDataChanged(["expenses"]);
@@ -269,6 +289,21 @@ export default function ExpenseCategoriesPage() {
           pageSize={PAGE_SIZE}
         />
       </div>
+
+      <GuardedDeleteDialog
+        open={Boolean(categoryDelete)}
+        title={t("ui.deletePermanently")}
+        subject={categoryDelete ? `فئة المصروفات «${categoryDelete.name}»` : undefined}
+        consequences={[
+          t("ui.theCategoryLeavesTheExpenseFormAndItsReports"),
+          t("ui.aCategoryWithExpensesOnItIsRefusedWithTheirCountAndTotal"),
+          t("ui.moveThoseExpensesToAnotherCategoryFirstOrKeepIt"),
+        ]}
+        busy={categoryDeleteBusy}
+        error={categoryDeleteError}
+        onCancel={() => { setCategoryDelete(null); setCategoryDeleteError(null); }}
+        onConfirm={deleteCategory}
+      />
     </div>
   );
 }

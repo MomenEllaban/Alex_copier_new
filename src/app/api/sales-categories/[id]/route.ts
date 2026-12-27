@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { canViewCompanyReport } from "@/lib/company-scope";
@@ -66,7 +67,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -76,8 +77,28 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const existing = await prisma.salesCategory.findUnique({ where: { id }, select: { id: true } });
+    // The dialog asks why before it sends; the reason rides on the change-log row.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
+    const existing = await prisma.salesCategory.findUnique({ where: { id }, select: { id: true, name: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    // The relation is optional, so a plain delete would silently strip the
+    // category off every invoice that carries it: the sales list would show
+    // «—» where the reader had filed the sale, and no report could put it back.
+    // Refused with the count, the way the expense categories already are.
+    const used = await prisma.salesOrder.count({ where: { categoryId: id } });
+    if (used > 0) {
+      return NextResponse.json(
+        {
+          error: `مش ممكن تحذف الفئة «${existing.name}» — عليها ${used} فاتورة بيع. غيّر فئة الفواتير دي الأول، أو سيبها زي ما هي.`,
+          code: "CATEGORY_IN_USE",
+          used,
+        },
+        { status: 409 },
+      );
+    }
     await prisma.salesCategory.delete({ where: { id } });
     return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {

@@ -9,6 +9,7 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import { apiErrorMessage } from "@/lib/api-client";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useToast, useConfirm } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { FileText, Pencil, Plus, Save, Trash2, Eraser, Building2, TrendingUp, TrendingDown, Wallet, Archive } from "lucide-react";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
@@ -238,21 +239,35 @@ export default function CompaniesPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  // The one delete dialog: the company by name, what deleting it would take with
+  // it, and the reason.
+  const [companyDelete, setCompanyDelete] = useState<{ id: string; name: string } | null>(null);
+  const [companyDeleteBusy, setCompanyDeleteBusy] = useState(false);
+  const [companyDeleteError, setCompanyDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string) => {
     const company = companies.find((c) => c.id === id);
-    if (
-      !(await confirmAction({
-        title: `${t("common.delete")}: ${company?.name || id}`,
-        message: t("companies.deleteConfirm"),
-      }))
-    )
-      return;
-    const res = await fetch(`/api/companies/${id}`, { method: "DELETE" });
+    setCompanyDeleteError(null);
+    setCompanyDelete({ id, name: company?.nameAr || company?.name || id });
+  };
+
+  const deleteCompany = async (reason: string) => {
+    const target = companyDelete;
+    if (!target) return;
+    setCompanyDeleteBusy(true);
+    setCompanyDeleteError(null);
+    const res = await fetch(`/api/companies/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const data = await res.json().catch(() => null);
+    setCompanyDeleteBusy(false);
     if (!res.ok) {
-      toastError(apiErrorMessage(data, t));
+      setCompanyDeleteError(apiErrorMessage(data, t));
       return;
     }
+    setCompanyDelete(null);
     refresh();
     notifyDataChanged(["companies"]);
     toastSuccess(t("common.deletedSuccessfully"));
@@ -783,6 +798,21 @@ export default function CompaniesPage() {
           })}
         </div>
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(companyDelete)}
+        title={t("ui.deletePermanently")}
+        subject={companyDelete ? `الشركة «${companyDelete.name}»` : undefined}
+        consequences={[
+          t("ui.theCompanyLeavesEveryScreenAndEveryPicker"),
+          t("ui.aCompanyWithAnyRecordCannotBeDeleted"),
+          t("ui.toStopWorkingInItWithoutLosingItsRecordsArchiveIt"),
+        ]}
+        busy={companyDeleteBusy}
+        error={companyDeleteError}
+        onCancel={() => { setCompanyDelete(null); setCompanyDeleteError(null); }}
+        onConfirm={deleteCompany}
+      />
     </div>
   );
 }

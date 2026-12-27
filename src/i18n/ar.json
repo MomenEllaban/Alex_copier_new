@@ -4710,7 +4710,16 @@
     "toTakeItOutOfTheWayWithoutDeletingArchiveIt": "لو عايز تخفيه من الشغل من غير ما تحذفه، استخدم «أرشفة» — بيرجع بأرشفة عكسية في أي وقت.",
     "theAccountLeavesTheTreeAndTakesNoNewEntries": "الحساب بيتشال من شجرة الحسابات، ومش هيتقبل عليه قيد جديد — القيود القديمة اللي بتشير له بتفضل زي ما هي.",
     "anAccountWithEntriesOrAMappingIsRefused": "لو عليه قيود أو مربوط بدور محاسبي، الحذف بيترفض ويقولك العدد — افكّ الربط الأول أو اقفله.",
-    "toStopUsingItWithoutDeletingDeactivateIt": "لو مش عايزه يظهر في الاختيارات، خلّيه «غير نشط» بدل ما تحذفه — الحساب اللي عليه حركة مينفعش يتحذف."
+    "toStopUsingItWithoutDeletingDeactivateIt": "لو مش عايزه يظهر في الاختيارات، خلّيه «غير نشط» بدل ما تحذفه — الحساب اللي عليه حركة مينفعش يتحذف.",
+    "theCompanyLeavesEveryScreenAndEveryPicker": "الشركة بتتشال من كل الشاشات وقوائم اختيار الشركة، ومش هيتسجل عليها أي شغل جديد.",
+    "aCompanyWithAnyRecordCannotBeDeleted": "الحذف بيترفض لو عليها أي سجل: مستخدمين أو أصناف أو مستودعات أو ماكينات أو مصروفات أو فواتير أو سندات خزينة أو عقود أو مرتجعات أو تسويات أو مستثمرين — وبيقولك العدد في كل واحد.",
+    "toStopWorkingInItWithoutLosingItsRecordsArchiveIt": "لو عايز توقف الشغل عليها من غير ما تضيّع سجلاتها، استخدم الأرشفة.",
+    "theCategoryLeavesTheExpenseFormAndItsReports": "الفئة بتتشال من نموذج المصروف ومن تقارير المصروفات، ومش هتقدر تسجل عليها مصروف جديد.",
+    "aCategoryWithExpensesOnItIsRefusedWithTheirCountAndTotal": "لو عليها مصروفات، الحذف بيترفض ويقولك عددها وإجماليها.",
+    "moveThoseExpensesToAnotherCategoryFirstOrKeepIt": "غيّر فئة المصروفات دي الأول، أو سيبها زي ما هي.",
+    "theSalesCategoryLeavesTheInvoiceFormAndItsReports": "فئة البيع بتتشال من نموذج الفاتورة ومن تقارير البيع، ومش هتقدر تختارها في فاتورة جديدة.",
+    "aCategoryWithSalesInvoicesIsRefusedWithTheirCount": "لو عليها فواتير بيع، الحذف بيترفض ويقولك عددها — وإلا الفواتير كانت هتفضل بلا فئة.",
+    "moveThoseInvoicesToAnotherCategoryFirstOrKeepIt": "غيّر فئة الفواتير دي الأول، أو سيبها زي ما هي."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

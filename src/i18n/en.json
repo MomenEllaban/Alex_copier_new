@@ -4710,7 +4710,16 @@
     "toTakeItOutOfTheWayWithoutDeletingArchiveIt": "To take it out of the way without deleting it, use Archive — it comes back whenever you restore it.",
     "theAccountLeavesTheTreeAndTakesNoNewEntries": "The account leaves the chart of accounts and takes no new entries; the old entries that name it stay as they are.",
     "anAccountWithEntriesOrAMappingIsRefused": "If it carries entries or is mapped to an accounting role the delete is refused and names the count — unmap it first, or deactivate it.",
-    "toStopUsingItWithoutDeletingDeactivateIt": "To keep it out of the pickers, make it inactive instead of deleting it — an account with movements cannot be deleted."
+    "toStopUsingItWithoutDeletingDeactivateIt": "To keep it out of the pickers, make it inactive instead of deleting it — an account with movements cannot be deleted.",
+    "theCompanyLeavesEveryScreenAndEveryPicker": "The company leaves every screen and every company picker, and nothing new can be recorded against it.",
+    "aCompanyWithAnyRecordCannotBeDeleted": "The delete is refused while it holds any record — users, products, warehouses, machines, expenses, orders, treasury vouchers, contracts, returns, settlements or investors — and names the count in each.",
+    "toStopWorkingInItWithoutLosingItsRecordsArchiveIt": "To stop working in it without losing its records, archive it.",
+    "theCategoryLeavesTheExpenseFormAndItsReports": "The category leaves the expense form and the expense reports, and no new expense can be recorded against it.",
+    "aCategoryWithExpensesOnItIsRefusedWithTheirCountAndTotal": "If expenses are recorded on it the delete is refused, naming their count and total.",
+    "moveThoseExpensesToAnotherCategoryFirstOrKeepIt": "Move those expenses to another category first, or keep it.",
+    "theSalesCategoryLeavesTheInvoiceFormAndItsReports": "The sales category leaves the invoice form and the sales reports, and cannot be picked on a new invoice.",
+    "aCategoryWithSalesInvoicesIsRefusedWithTheirCount": "If invoices carry it the delete is refused and names their count — otherwise those invoices would be left with no category at all.",
+    "moveThoseInvoicesToAnotherCategoryFirstOrKeepIt": "Move those invoices to another category first, or keep it."
   },
   "guides": {
     "contentsNav": "Guides contents",
