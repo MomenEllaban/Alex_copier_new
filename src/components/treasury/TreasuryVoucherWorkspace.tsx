@@ -220,6 +220,9 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   // voucher and its own entry (the same path the expenses batch runs), and the
   // save stamps them with one batch id so the operation can be printed and
   // reversed as one thing.
+  // The batch the last save wrote, so the screen can print and reverse the whole
+  // operation instead of hunting its vouchers one by one.
+  const [lastBatch, setLastBatch] = useState<{ batchId: string; count: number } | null>(null);
   const [expenseRows, setExpenseRows] = useState<
     { id: string; categoryId: string; description: string; amount: string }[]
   >([{ id: "exp-1", categoryId: "", description: "", amount: "" }]);
@@ -816,6 +819,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         return;
       }
       const count = Number(data?.count) || 0;
+      if (data?.batchId) setLastBatch({ batchId: String(data.batchId), count });
       resetForNextVoucher();
       await fetchData();
       notifyDataChanged(["treasury", "expenses"]);
@@ -825,6 +829,35 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     } finally {
       setSubmitting(false);
       voucherSave.end();
+    }
+  };
+
+  const reverseBatch = async (batch: { batchId: string; count: number }) => {
+    const answer = await askReason({
+      title: t("ui.reverseTheBatch"),
+      message: t("ui.reverseBatchQuestion"),
+      confirmLabel: t("ui.confirmTheReversal"),
+      reasonLabel: t("ui.reversalReason"),
+      reasonPlaceholder: t("ui.writeTheReasonHere"),
+    });
+    if (!answer.confirmed || !answer.reason.trim()) return;
+    try {
+      const res = await fetch(`/api/expenses/batch/${encodeURIComponent(batch.batchId)}/reverse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: answer.reason.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(data?.error || t("ui.couldNotReverseTheVoucher_2"));
+        return;
+      }
+      setLastBatch(null);
+      await fetchData();
+      notifyDataChanged(["treasury", "expenses"]);
+      toastSuccess(`${t("ui.batchReversed")} ${Number(data?.reversed) || 0}`);
+    } catch {
+      toastError(t("ui.couldNotReachTheServer"));
     }
   };
 
@@ -1779,6 +1812,38 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
               ))}
             </div>
           </div>
+          )}
+
+          {lastBatch && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-emerald-900">
+                    {t("ui.lastBatchSaved")} — {t("ui.expenseBatchSaved")} {lastBatch.count}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-emerald-800">{lastBatch.batchId}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* A real link in a new tab: a window.open after an await is what
+                      the popup blocker eats, and the sheet then never opens. */}
+                  <a
+                    href={`/print/expense-batch/${encodeURIComponent(lastBatch.batchId)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-50"
+                  >
+                    {t("ui.printTheBatch")}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void reverseBatch(lastBatch)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-50"
+                  >
+                    {t("ui.reverseTheBatch")}
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
 
           {/* Submit */}

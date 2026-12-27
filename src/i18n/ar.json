@@ -4764,7 +4764,14 @@
     "everyExpenseLineNeedsDescriptionAndAmount": "كل سطر محتاج بيان ومبلغ أكبر من صفر.",
     "oneSaveMakesOneVoucherPerLine": "الحفظة دي بتعمل سند صرف وقيد لكل سطر، ومربوطة ببعضها كعملية واحدة.",
     "expenseBatchSaved": "تم حفظ الدفعة — عدد السندات:",
-    "newExpenseCategory": "فئة جديدة"
+    "newExpenseCategory": "فئة جديدة",
+    "reverseTheBatch": "عكس الدفعة",
+    "printTheBatch": "طباعة الدفعة",
+    "reverseBatchQuestion": "كل سند في الدفعة هيتعكس والمبلغ يرجع للخزينة، وسطور المصروفات هتتحذف. اكتب سبب العكس عشان يتسجل في سجل الاعتمادات.",
+    "batchReversed": "تم عكس الدفعة — عدد السندات:",
+    "lastBatchSaved": "آخر دفعة محفوظة",
+    "reversalReason": "سبب العكس *",
+    "writeTheReasonHere": "اكتب السبب هنا"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

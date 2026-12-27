@@ -4764,7 +4764,14 @@
     "everyExpenseLineNeedsDescriptionAndAmount": "Every line needs a description and an amount above zero.",
     "oneSaveMakesOneVoucherPerLine": "This save writes one payment voucher and one entry per line, tied together as one operation.",
     "expenseBatchSaved": "Batch saved — vouchers:",
-    "newExpenseCategory": "New category"
+    "newExpenseCategory": "New category",
+    "reverseTheBatch": "Reverse the batch",
+    "printTheBatch": "Print the batch",
+    "reverseBatchQuestion": "Every voucher in the batch will be reversed, the money will go back to the treasury, and the expense lines will be removed. Write the reason so it is kept in the approvals log.",
+    "batchReversed": "Batch reversed — vouchers:",
+    "lastBatchSaved": "Last saved batch",
+    "reversalReason": "Reversal reason *",
+    "writeTheReasonHere": "Write the reason here"
   },
   "guides": {
     "contentsNav": "Guides contents",
