@@ -392,15 +392,18 @@ export function buildInvestorStatementPrintHtml(
     }
   };
 
+  // The currency is said once, above the table, instead of in three headers:
+  // «الرصيد التراكمي (ج.م)» needed more room than the column had, so the header
+  // stacked onto four lines and the column read as a sliver.
   const columns: PrintColumn[] = [
     { label: label("print.colIndex"), align: "center", width: "8mm", nowrap: true },
-    { label: label("print.colDate"), align: "start", width: "19mm", nowrap: true },
-    { label: label("print.colDocNumber"), align: "start", width: "29mm", nowrap: true },
-    { label: label("print.colDocType"), align: "start", width: "26mm" },
+    { label: label("print.colDate"), align: "start", width: "18mm", nowrap: true },
+    { label: label("print.colDocNumber"), align: "start", width: "26mm", nowrap: true },
+    { label: label("print.colDocType"), align: "start", width: "24mm" },
     { label: label("print.colDetails"), align: "start" },
-    { label: `${label("print.colDebit")} (${labels.egp})`, align: "end", width: "20mm" },
-    { label: `${label("print.colCredit")} (${labels.egp})`, align: "end", width: "20mm" },
-    { label: `${label("print.colRunning")} (${labels.egp})`, align: "end", width: "25mm" },
+    { label: label("print.colDebit"), align: "end", width: "20mm", nowrap: true },
+    { label: label("print.colCredit"), align: "end", width: "20mm", nowrap: true },
+    { label: label("print.colRunning"), align: "end", width: "30mm", nowrap: true },
   ];
 
   const rows: PrintCell[][] = statement.entries.map((entry, index) => [
@@ -423,6 +426,7 @@ export function buildInvestorStatementPrintHtml(
 
   const meta: PrintMetaField[] = [
     { label: label("print.issuedOn"), value: printDate(generatedAt, lang) },
+    { label: labels.currency, value: labels.egp },
     { label: label("print.capitalLabel"), value: printMoney(statement.investedAmount, lang) },
     { label: label("print.monthlyProfitLabel"), value: printMoney(statement.monthlyProfit, lang) },
   ];
