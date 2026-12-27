@@ -711,10 +711,9 @@ async function GET__raw(
       : [];
 
     type CashMovement = (typeof cashMovements)[number];
-    // A voucher and its reversal are one movement that was undone, not two
-    // movements. The category lines and the totals have to agree on that, or one
-    // side counts a pair the other has dropped: the lines said 512,109 while the
-    // totals said 0, and the remainder line cancelled the total it belonged to.
+    // The activity list leaves a reversed pair out — a movement that was undone
+    // is not activity — while the cash figures count it, because the money did
+    // move through the box. Both are stated, so neither is a surprise.
     const reversedCashIds = new Set(
       cashMovements
         .map((movement) => movement.reversedTransactionId)
@@ -726,7 +725,7 @@ async function GET__raw(
 
     const netIn = (predicate: (movement: CashMovement) => boolean) =>
       round2(
-        activeCashMovements
+        cashMovements
           .filter(predicate)
           .reduce(
             (sum, movement) => sum + (movement.direction === "IN" ? movement.amount : -movement.amount),
@@ -735,7 +734,7 @@ async function GET__raw(
       );
     const netOut = (predicate: (movement: CashMovement) => boolean) =>
       round2(
-        activeCashMovements
+        cashMovements
           .filter(predicate)
           .reduce(
             (sum, movement) => sum + (movement.direction === "OUT" ? movement.amount : -movement.amount),
@@ -775,11 +774,18 @@ async function GET__raw(
         !movement.employeePaymentKind,
     );
 
+    // The totals are the box's gross movement for the period, exactly what the
+    // treasury statement shows: a receipt and its reversal are two movements of
+    // cash, not none. Counting the totals over a set that dropped the reversed
+    // pair while the lines counted it is what made the report read 0/0 with a
+    // -512,109 remainder line cancelling it. Measured on company3: 24 posted
+    // vouchers, 512,109 in and 512,109 out, of which the categories name
+    // 511,609 out — a real 500 that now has its own line instead of a hole.
     const treasuryTotalIn = round2(
-      activeCashMovements.filter((m) => m.direction === "IN").reduce((sum, m) => sum + m.amount, 0),
+      cashMovements.filter((m) => m.direction === "IN").reduce((sum, m) => sum + m.amount, 0),
     );
     const treasuryTotalOut = round2(
-      activeCashMovements.filter((m) => m.direction === "OUT").reduce((sum, m) => sum + m.amount, 0),
+      cashMovements.filter((m) => m.direction === "OUT").reduce((sum, m) => sum + m.amount, 0),
     );
 
     // The lines below name a category each. Anything the categories do not name
