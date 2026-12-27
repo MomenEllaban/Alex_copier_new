@@ -6,7 +6,6 @@ import ExportButton from "@/components/ExportButton";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { SectionIcon } from "@/components/design/PageSurface";
 import DateField from "@/components/DateField";
 
@@ -164,22 +163,6 @@ export default function TreasuryStatementPage() {
       line.out ? formatNumberAr(line.out) : "—",
       formatNumberAr(line.balance),
     ]);
-
-  const print = async () => {
-    if (!data) return;
-    await printHtmlPage(
-      buildPrintTable("كشف حساب الخزنة", headers, body(), locale, [
-        { label: "الخزنة", value: data.treasury.name },
-        { label: "الشركة", value: data.treasury.company },
-        { label: "الفترة", value: periodLabel },
-        { label: "رصيد أول المدة", value: money(data.opening) },
-        { label: "إجمالي وارد", value: money(data.totals.in) },
-        { label: "إجمالي منصرف", value: money(data.totals.out) },
-        { label: "رصيد آخر المدة", value: money(data.totals.closing) },
-      ]),
-      "كشف حساب الخزنة",
-    );
-  };
 
   const totalLines = data?.lines.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalLines / PAGE_SIZE));
