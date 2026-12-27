@@ -4,6 +4,7 @@ import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { archivedWhere } from "@/lib/list-archived";
 import { nameTooLong } from "@/lib/name-length";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canPerformAction } from "@/lib/permissions-server";
@@ -206,9 +207,8 @@ async function GET__raw(request?: Request) {
       // list with no way back to it. It belongs to the base scope, not just the
       // list: the tab counters read the base and counted archived rows, so
       // «الكل (8)» sat above a table of 7.
-      const archivedParam = (params.get("archived") ?? "").trim();
-      if (archivedParam === "1") scopeClauses.push({ isActive: false });
-      else if (archivedParam === "0") scopeClauses.push({ isActive: true });
+      const archivedClause = archivedWhere(params.get("archived"));
+      if (archivedClause) scopeClauses.push(archivedClause);
       const baseWhere = scopeClauses.length > 0 ? { AND: scopeClauses } : {};
 
       const clauses = [...scopeClauses];
@@ -465,11 +465,11 @@ async function GET__raw(request?: Request) {
       });
     }
 
-    const archivedOnly = (params.get("archived") ?? "").trim();
+    const plainArchived = archivedWhere(params.get("archived"));
     const plainWhere = {
       AND: [
         ...(where ? [where] : []),
-        ...(archivedOnly === "1" ? [{ isActive: false }] : archivedOnly === "0" ? [{ isActive: true }] : []),
+        ...(plainArchived ? [plainArchived] : []),
         NOT_SYSTEM_CUSTOMER,
       ],
     };

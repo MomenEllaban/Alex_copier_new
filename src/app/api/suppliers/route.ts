@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { resolveSort } from "@/lib/list-sort";
 import { sortSuppliers, SUPPLIER_SORT_FIELDS } from "@/lib/supplier-sort";
 import { prisma } from "@/lib/prisma";
+import { archivedWhere } from "@/lib/list-archived";
 import { nameTooLong } from "@/lib/name-length";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
@@ -44,8 +45,7 @@ async function GET__raw(request?: Request) {
         }
       : {};
     // 0 = living rows, 1 = archived, all = both. Archived rows stay reachable.
-    const archivedParam = (new URL(request?.url ?? "http://localhost/api/suppliers").searchParams.get("archived") ?? "").trim();
-    const archivedClause = archivedParam === "1" ? { isActive: false } : archivedParam === "0" ? { isActive: true } : {};
+    const archivedClause = archivedWhere(new URL(request?.url ?? "http://localhost/api/suppliers").searchParams.get("archived")) ?? {};
     const suppliers = await prisma.supplier.findMany({
       where: {
         ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),

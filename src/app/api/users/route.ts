@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { archivedWhere } from "@/lib/list-archived";
 import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin, requirePageAccess } from "@/lib/auth-helpers";
@@ -42,9 +43,8 @@ async function GET__raw(request?: Request) {
         : {}),
     };
     // 0 = living users, 1 = archived, all = both.
-    const archivedParam = (params.get("archived") ?? "").trim();
-    if (archivedParam === "1") (where as Record<string, unknown>).isActive = false;
-    else if (archivedParam === "0") (where as Record<string, unknown>).isActive = true;
+    const archivedClause = archivedWhere(params.get("archived"));
+    if (archivedClause) (where as Record<string, unknown>).isActive = archivedClause.isActive;
     const users = await prisma.user.findMany({
       // No filter and no company scope means "every user", which the query
       // expresses as an absent where clause, not an empty one.
