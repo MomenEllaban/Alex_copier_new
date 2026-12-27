@@ -254,7 +254,10 @@ describe("RBAC — every mutating endpoint is action-guarded", () => {
         // `replace` is a lifecycle transition on an existing machine (take the
         // old one back, put the new one on the same contract) rather than the
         // creation of a new machine, so it is guarded as "edit".
-        if (/(scrap|close|confirm(-receipt)?|reject|reset-transactions|statement-token|import|replace|archive|readings|opening-balances(\/(reverse|adjust|stock))?)$/.test(handler.route)) {
+        // A batch reversal is the same lifecycle action as reversing one voucher:
+        // the money goes back and the rows go, so it is guarded as "delete" even
+        // though the request is a POST to a sub-resource.
+        if (/(scrap|close|confirm(-receipt)?|reject|reset-transactions|statement-token|import|replace|archive|readings|opening-balances(\/(reverse|adjust|stock))?|batch\/\[batchId\]\/reverse)$/.test(handler.route)) {
           continue;
         }
 
