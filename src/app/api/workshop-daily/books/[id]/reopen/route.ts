@@ -60,12 +60,12 @@ async function POST__raw(
         return NextResponse.json({ error: "اليوم مفتوح بالفعل — مفيش حاجة تتفتح.", code: "BOOK_ALREADY_OPEN" }, { status: 409 });
       }
 
+      claimAudit("WorkshopDailyBook");
       await db.workshopDailyBook.update({
         where: { id },
         data: { status: "OPEN", closedBy: null, closedAt: null },
       });
 
-      claimAudit("WorkshopDailyBook");
       await recordAudit(db, {
         entity: "WorkshopDailyBook",
         entityId: id,

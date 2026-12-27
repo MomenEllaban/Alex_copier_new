@@ -336,6 +336,9 @@ async function DELETE__raw(
     // happen before calling this; nothing is destroyed silently.
     if (existing.status === "VERIFIED") {
       const amount = Number(existing.amount);
+      // The explicit row below records the delete; without the claim the hook
+      // wrote a second one for the same settlement.
+      claimAudit("Settlement");
       await auditTransaction(async (tx) => {
         if (existing.customerId && Number.isFinite(amount) && amount > 0) {
           const effect = existing.direction === "SUBTRACTION" ? amount : -amount;

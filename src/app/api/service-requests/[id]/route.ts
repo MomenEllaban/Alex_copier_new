@@ -290,8 +290,8 @@ async function DELETE__raw(
       const visits = await tx.visit.count({ where: { serviceRequestId: id } });
       await tx.problemDetail.deleteMany({ where: { serviceRequestId: id } });
       await tx.visit.deleteMany({ where: { serviceRequestId: id } });
-      await tx.serviceRequest.delete({ where: { id } });
       claimAudit("ServiceRequest");
+      await tx.serviceRequest.delete({ where: { id } });
       await recordAudit(tx, {
         entity: "ServiceRequest",
         entityId: id,

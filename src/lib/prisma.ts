@@ -187,6 +187,14 @@ async function runOperation(
           : operation === "delete" || operation === "deleteMany" ? "DELETE"
           : "UPDATE";
 
+        // A bulk write that matched nothing changed nothing, so it gets no row.
+        // Without this the log filled with UPDATE/DELETE lines carrying a null
+        // id for rows that never existed — the contract delete wrote a Visit and
+        // a TreasuryTransaction line for a contract that had neither.
+        const bulk = operation === "updateMany" || operation === "deleteMany";
+        const changed = bulk ? Number((result as { count?: unknown } | null)?.count ?? 0) : 1;
+        if (bulk && changed === 0) return result;
+
         try {
           // Written through the extension's own context. Measured, not assumed:
           // this row does NOT join the caller's transaction — a write that rolls

@@ -259,8 +259,8 @@ async function DELETE__raw(request: Request) {
     }
 
     await auditTransaction(async (tx) => {
-      await tx.dailyAttendanceRecord.delete({ where: { id } });
       claimAudit("DailyAttendanceRecord");
+      await tx.dailyAttendanceRecord.delete({ where: { id } });
       await recordAudit(tx, {
         entity: "DailyAttendanceRecord",
         entityId: id,

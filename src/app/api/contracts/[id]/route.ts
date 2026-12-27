@@ -357,8 +357,11 @@ async function DELETE__raw(
       // how the foreign key was created in an older migration.
       await tx.treasuryTransaction.updateMany({ where: { contractId: id }, data: { contractId: null } });
       await tx.visit.updateMany({ where: { contractId: id }, data: { contractId: null } });
-      await tx.contract.delete({ where: { id } });
+      // Claimed before the delete: the hook logs a write the moment it runs, so
+      // claiming afterwards left two DELETE rows for one contract — one from the
+      // hook, one from the line below.
       claimAudit("Contract");
+      await tx.contract.delete({ where: { id } });
       await recordAudit(tx, {
         entity: "Contract",
         entityId: id,
