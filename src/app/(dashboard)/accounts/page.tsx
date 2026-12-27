@@ -10,7 +10,6 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { useI18n, type TFn } from "@/i18n/context";
 import ExportButton from "@/components/ExportButton";
 import Pagination from "@/components/Pagination";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer, Scale } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
 
@@ -243,26 +242,6 @@ export default function AccountsPage() {
   // Momen's rule: every page with a table prints and exports. The chart of
   // accounts had neither — the only way to hand an auditor the accounts was a
   // screenshot.
-  const printAccounts = async () => {
-    const types = TYPE_LABELS(t);
-    const headers = [t("ui.code"), t("ui.accountName"), t("ui.type"), t("ui.balance"), t("ui.status")];
-    const body = filtered.map((account) => [
-      account.code,
-      account.name,
-      types[account.accountType] ?? account.accountType,
-      formatNumberAr(account.balance),
-      account.isActive ? t("ui.active") : t("ui.paused"),
-    ]);
-    const companyName = companies.find((company) => company.id === companyId)?.name ?? "";
-    await printHtmlPage(
-      buildPrintTable(t("ui.chartOfAccounts"), headers, body, locale, [
-        { label: t("ui.company"), value: companyName },
-        { label: t("ui.rowsPrinted"), value: String(filtered.length) },
-      ]),
-      t("ui.chartOfAccounts"),
-    );
-  };
-
   const exportAccounts = () => {
     const types = TYPE_LABELS(t);
     return {
@@ -323,14 +302,18 @@ export default function AccountsPage() {
             )}
             <span className="text-xs text-slate-500">{t("ui.openingBalancesWhereToFindIt")}</span>
             <div className="ms-auto flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void printAccounts()}
-                disabled={filtered.length === 0}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              {/* The chart is a page of its own now: the button is a link, which the
+                  browser opens without a popup blocker in the way. */}
+              <a
+                href={`/print/accounts/${encodeURIComponent(companyId)}?lang=${locale === "en" ? "en" : "ar"}`}
+                target="_blank"
+                rel="noopener"
+                aria-disabled={filtered.length === 0}
+                onClick={(event) => { if (filtered.length === 0) event.preventDefault(); }}
+                className={`inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 ${filtered.length === 0 ? "pointer-events-none opacity-50" : ""}`}
               >
                 <Printer size={15} /> {t("ui.print")}
-              </button>
+              </a>
               <ExportButton filename="chart-of-accounts" getExport={exportAccounts} disabled={filtered.length === 0} />
             </div>
           </div>
