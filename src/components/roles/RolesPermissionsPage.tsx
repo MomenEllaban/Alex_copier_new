@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Printer, Save, Undo2 } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
-import { ACTION_LABELS, type ActionKey } from "@/lib/rbac-catalog";
+import { ACTION_LABELS, displayPageName, type ActionKey } from "@/lib/rbac-catalog";
 import { useI18n } from "@/i18n/context";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -436,7 +435,8 @@ export default function RolesPermissionsPage() {
     for (const page of basePages) {
       const keys = page.actions.length > 0 ? page.actions.map((action) => action.key) : ["view"];
       for (const key of keys) {
-        const label = key === "view" ? page.name : `‹ ${actionLabels[key as ActionKey] ?? key}`;
+        const pageName = displayPageName(page.name, page.key, locale === "en" ? "en" : "ar");
+        const label = key === "view" ? pageName : `    ${pageName} — ${actionLabels[key as ActionKey] ?? key}`;
         rows.push([
           label,
           ...perRole.map((role) => (role.allowed.has(`${page.key}:${key}`) ? "✓" : "—")),
@@ -446,15 +446,6 @@ export default function RolesPermissionsPage() {
     return { headers, rows };
   };
 
-  const printMatrix = async () => {
-    const sheet = await buildMatrixSheet();
-    await printHtmlPage(
-      buildPrintTable(t("roles.title"), sheet.headers, sheet.rows, locale, [
-        { label: t("ui.rowsPrinted"), value: String(sheet.rows.length) },
-      ]),
-      t("roles.title"),
-    );
-  };
 
   return (
     <div className="space-y-4">
@@ -464,14 +455,18 @@ export default function RolesPermissionsPage() {
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t("roles.subtitle")}</p>
         </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void printMatrix()}
-              disabled={roles.length === 0}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+            {/* The matrix is a page of its own: a link the browser opens, not a
+                tab filled after an await (which is what printed blank). */}
+            <a
+              href={`/print/roles?lang=${locale === "en" ? "en" : "ar"}`}
+              target="_blank"
+              rel="noopener"
+              aria-disabled={roles.length === 0}
+              onClick={(event) => { if (roles.length === 0) event.preventDefault(); }}
+              className={`inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 ${roles.length === 0 ? "pointer-events-none opacity-50" : ""}`}
             >
               <Printer size={15} /> {t("common.print")}
-            </button>
+            </a>
             <ExportButton filename="roles-matrix" getExport={buildMatrixSheet} disabled={roles.length === 0} />
           </div>
 
@@ -663,7 +658,10 @@ export default function RolesPermissionsPage() {
             </div>
           )}
           <PermissionsMatrix
-            pages={pages}
+            pages={pages.map((page) => ({
+              ...page,
+              name: displayPageName(page.name, page.key, locale === "en" ? "en" : "ar"),
+            }))}
             state={draft}
             onChange={setDraft}
             readOnly={readOnly}
