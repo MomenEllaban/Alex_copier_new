@@ -577,7 +577,7 @@ export default function TradeInsPage() {
       {/* View Modal */}
       <GuardedDeleteDialog
         open={Boolean(tradeInDelete)}
-        title={t("ui.deletePermanently")}
+        title={t("common.delete")}
         subject={tradeInDelete ? `«${tradeInDelete.name}»` : undefined}
         consequences={[
           t("ui.theReturnedMachineLeavesTheTradeInList"),

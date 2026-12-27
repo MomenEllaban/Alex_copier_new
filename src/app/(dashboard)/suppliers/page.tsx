@@ -1048,7 +1048,7 @@ export default function SuppliersPage() {
           underneath the statement and the button looked dead. */}
       <GuardedDeleteDialog
         open={Boolean(deleteTarget)}
-        title={t("ui.deletePermanently")}
+        title={t("common.delete")}
         subject={deleteTarget ? `المورد «${deleteTarget.name}»` : undefined}
         consequences={[
           t("ui.theSupplierLeavesTheListsAndHisBalanceWithIt"),
