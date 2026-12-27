@@ -63,7 +63,7 @@ const batchIncludeForRepeat = {
   treasury: { select: { id: true, name: true, code: true } },
 } as const;
 
-function batchAnswer(rows: Awaited<ReturnType<typeof savedBatch>>, batchId: string | null) {
+function batchAnswer<T extends { amount: number }>(rows: T[], batchId: string | null) {
   return {
     created: rows,
     count: rows.length,

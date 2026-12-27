@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => {
     product: { findMany: vi.fn() },
     user: { findUnique: vi.fn() },
     investor: { findUnique: vi.fn() },
-    expense: { findMany: vi.fn() },
+    expense: { findMany: vi.fn(), findFirst: vi.fn() },
     expenseCategory: { findMany: vi.fn() },
     returnTransaction: { findMany: vi.fn() },
     settlement: { findFirst: vi.fn() },
@@ -125,9 +125,12 @@ describe("ت25 — المصروف: طلبين متزامنين بيعملوا م
   });
 
   it("answers the second identical submit with the first expense and pays out once", async () => {
-    mocks.db.expense.findMany
-      .mockResolvedValueOnce([]) // first request: nothing with that id yet
-      .mockResolvedValueOnce([{ id: "e1", amount: 100 }]); // second request finds it
+    // The repeat is looked up by the batch id the first save stamped, so the
+    // lookup is a findFirst for the row carrying the request id, then the batch.
+    mocks.db.expense.findFirst
+      .mockResolvedValueOnce(null) // first request: nothing with that id yet
+      .mockResolvedValueOnce({ batchId: "b1" }); // second request finds the batch
+    mocks.db.expense.findMany.mockResolvedValueOnce([{ id: "e1", amount: 100, batchId: "b1" }]);
 
     const first = await post("/api/expenses/batch", expenseBody("exp-1"), postExpenseBatch);
     const second = await post("/api/expenses/batch", expenseBody("exp-1"), postExpenseBatch);

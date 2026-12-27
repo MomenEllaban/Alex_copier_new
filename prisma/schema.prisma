@@ -435,10 +435,6 @@ model CustomerPayment {
   /// same id, so a double click or a network retry is recognised and answered
   /// with the payment it already made instead of taking the money twice.
   clientRequestId String?
-  /// One id per save, on every row it wrote. The rows are still separate expenses
-  /// with their own vouchers, but the batch is what print, reversal and the change
-  /// log work on — one operation, not N unrelated rows.
-  batchId     String?
   amount      Float
   paymentDate DateTime @default(now())
   notes       String?
@@ -452,7 +448,6 @@ model CustomerPayment {
   // «آخر دفعة» reads the newest payment of a customer on every list row.
   @@index([customerId, paymentDate])
   @@unique([companyId, clientRequestId])
-  @@index([batchId])
 }
 
 model CustomerLocation {
@@ -1727,6 +1722,10 @@ model Expense {
   /// One id per save attempt, so a double submit returns the same expense instead of
   /// paying the money out twice. Unique per company; null for rows made before this.
   clientRequestId String?
+  /// One id per save, on every row it wrote. The rows are still separate expenses
+  /// with their own vouchers, but the batch is what print, reversal and the change
+  /// log work on — one operation, not N unrelated rows.
+  batchId     String?
   treasuryId  String?
   categoryId  String?
   category    String
@@ -1746,6 +1745,7 @@ model Expense {
   treasuryTransaction TreasuryTransaction?
 
   @@unique([companyId, clientRequestId])
+  @@index([batchId])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
