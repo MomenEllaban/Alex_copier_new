@@ -328,10 +328,12 @@ tr { break-inside: avoid; page-break-inside: avoid; }
 .meta dt::after { content: ":"; }
 .meta dd { margin: 0; font-weight: 600; }
 .summary { display: grid; grid-template-columns: repeat(var(--sum-cols), 1fr); gap: 3mm; margin: 0 0 5mm; align-items: stretch; }
-.sum { border: 1px solid #000; padding: 3mm 3.5mm; min-height: 18mm; display: flex; flex-direction: column; justify-content: center; gap: 1.6mm; }
+.sum { border: 1px solid #000; padding: 2.5mm 3mm; min-height: 18mm; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.6mm; }
 .sum-strong { border-width: 2px; }
-.sum-label { font-size: 8.5pt; color: #333; line-height: 1.3; }
-.sum-value { font-size: 12.5pt; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+/* The label sits directly on top of its figure and the pair is one block in the
+   middle of the card: spread to the two edges, the card read as a clipped strip. */
+.sum-label { font-size: 8.5pt; color: #333; line-height: 1.15; }
+.sum-value { font-size: 12.5pt; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead { display: table-header-group; }
 th, td { border-bottom: 1px solid #666; padding: 1.1mm 1.6mm; vertical-align: middle; }
