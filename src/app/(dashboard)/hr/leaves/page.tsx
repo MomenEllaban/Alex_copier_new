@@ -16,6 +16,7 @@ import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast, useReasonConfirm } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { Calendar, Plus, CheckCircle2, XCircle, Clock, Trash2 } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -239,28 +240,39 @@ export default function LeavesPage() {
     });
   };
 
+  // A rejected or cancelled request holds no balance, so it is a plain delete —
+  // but it still says which request goes, what it takes with it and why.
+  const [leaveDelete, setLeaveDelete] = useState<LeaveRequest | null>(null);
+  const [leaveDeleteBusy, setLeaveDeleteBusy] = useState(false);
+  const [leaveDeleteError, setLeaveDeleteError] = useState<string | null>(null);
+
+  const deleteLeave = async (reason: string) => {
+    const leave = leaveDelete;
+    if (!leave) return;
+    setLeaveDeleteBusy(true);
+    setLeaveDeleteError(null);
+    const res = await fetch("/api/hr/leaves", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: leave.id, reason }),
+    });
+    const data = await res.json().catch(() => null);
+    setLeaveDeleteBusy(false);
+    if (!res.ok) {
+      setLeaveDeleteError(data?.error || t("common.error"));
+      return;
+    }
+    setLeaveDelete(null);
+    toastSuccess(t("common.deletedSuccessfully"));
+    reload();
+  };
+
   const handleDelete = async (leave: LeaveRequest) => {
     // A rejected or cancelled request holds no balance, so it is a plain
     // delete; a pending or approved one goes through the same guarded dialog.
     if (leave.status !== "PENDING" && leave.status !== "APPROVED") {
-      const ok = await confirmAction({
-        title: t("common.delete"),
-        message: `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
-        confirmLabel: t("common.delete"),
-      });
-      if (!ok) return;
-      const res = await fetch("/api/hr/leaves", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: leave.id }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        toastError(data?.error || t("common.error"));
-        return;
-      }
-      toastSuccess(t("common.deletedSuccessfully"));
-      reload();
+      setLeaveDeleteError(null);
+      setLeaveDelete(leave);
       return;
     }
     const reversing = leave.status === "APPROVED";
@@ -709,6 +721,21 @@ export default function LeavesPage() {
           </form>
         </FormModal>
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(leaveDelete)}
+        title={t("common.delete")}
+        subject={leaveDelete ? `طلب إجازة ${leaveDelete.Employee?.fullNameAr || leaveDelete.Employee?.fullName || ""}`.trim() : undefined}
+        consequences={[
+          t("ui.theRequestLeavesTheLeavesRecord"),
+          t("ui.aRejectedOrCancelledRequestHoldsNoBalanceSoNothingIsReturned"),
+          t("ui.anApprovedRequestIsCancelledNotDeletedAndItsDaysGoBack"),
+        ]}
+        busy={leaveDeleteBusy}
+        error={leaveDeleteError}
+        onCancel={() => { setLeaveDelete(null); setLeaveDeleteError(null); }}
+        onConfirm={deleteLeave}
+      />
     </div>
   );
 }

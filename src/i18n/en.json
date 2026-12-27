@@ -4742,7 +4742,18 @@
     "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "The profit recorded for the cycle itself stays as it is — only the distribution goes.",
     "p1ReportsWillBeDeleted": "{p1} reports will be deleted, matching the filter on the screen now.",
     "whatIsDeletedIsCopiedToTheChangeLogBeforeItGoes": "The reports are copied into the change log before they go, so the reason and what was deleted stay on record.",
-    "reportsOutsideTheCurrentFilterStay": "Any report outside the current filter is left alone."
+    "reportsOutsideTheCurrentFilterStay": "Any report outside the current filter is left alone.",
+    "theMovementLeavesTheWorkshopDayAndItsTotalsRecompute": "The movement leaves the workshop day and the day's totals (in, out and net) are recalculated without it.",
+    "aMovementAlreadyHandledOrADayThatIsClosedIsRefused": "If the movement was already handled or the day is closed the delete is refused with the reason — reopen the day first.",
+    "theVoucherItPostedStaysInTheRecords": "Any entry or voucher it posted stays in the records as it is.",
+    "theCategoryLeavesTheWorkshopDailyForm": "The category leaves the workshop daily form and cannot be picked on a new movement.",
+    "theMovementsAlreadyFiledUnderItStayInTheRecords": "The movements already filed under it stay in the records as they are.",
+    "theRequestLeavesTheLeavesRecord": "The request leaves the leaves record and stops showing in the employee's attendance sheet.",
+    "aRejectedOrCancelledRequestHoldsNoBalanceSoNothingIsReturned": "The request is rejected or cancelled, so no balance is tied to it and no days come back.",
+    "anApprovedRequestIsCancelledNotDeletedAndItsDaysGoBack": "An approved request is cancelled, not deleted: its days go back to the employee's balance and the request stays in the record marked cancelled.",
+    "theJobTitleLeavesTheEmployeeForm": "The job title leaves the employee form and cannot be picked for a new employee.",
+    "employeesHoldingItStayButLoseTheirJobTitle": "No employee is touched: if employees hold the title the delete is refused outright.",
+    "aTitleStillInUseIsRefusedWithItsCount": "If the title is still in use the delete is refused and says employees are linked to it — move them to another title first."
   },
   "guides": {
     "contentsNav": "Guides contents",

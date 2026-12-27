@@ -233,19 +233,40 @@ export default function DepartmentsPage() {
     });
   };
 
-  const handleDeleteJob = async (job: JobTitle) => {
-    if (!(await confirmAction({ message: t("ui.areYouSureYouWant_18", { p1: job.titleAr || job.title }) }))) return;
+  // The one delete dialog: the job title by name, what happens to the employees
+  // filed under it, and the reason.
+  const [jobDelete, setJobDelete] = useState<JobTitle | null>(null);
+  const [jobDeleteBusy, setJobDeleteBusy] = useState(false);
+  const [jobDeleteError, setJobDeleteError] = useState<string | null>(null);
+
+  const handleDeleteJob = (job: JobTitle) => {
+    setJobDeleteError(null);
+    setJobDelete(job);
+  };
+
+  const deleteJob = async (reason: string) => {
+    const job = jobDelete;
+    if (!job) return;
+    setJobDeleteBusy(true);
+    setJobDeleteError(null);
     try {
-      const res = await fetch(`/api/hr/job-titles/${job.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/hr/job-titles/${job.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || t("ui.couldNotDeleteTheJob"));
+        setJobDeleteError(data.error || t("ui.couldNotDeleteTheJob"));
         return;
       }
+      setJobDelete(null);
       toastSuccess(t("common.deletedSuccessfully"));
       reload();
     } catch {
-      toastError(t("ui.couldNotDeleteTheJob"));
+      setJobDeleteError(t("ui.couldNotDeleteTheJob"));
+    } finally {
+      setJobDeleteBusy(false);
     }
   };
 
@@ -757,6 +778,21 @@ export default function DepartmentsPage() {
         busy={deptDeleteBusy}
         onCancel={() => setDeptDelete(null)}
         onConfirm={(reason) => void handleDeptDelete(reason)}
+      />
+
+      <GuardedDeleteDialog
+        open={Boolean(jobDelete)}
+        title={t("common.delete")}
+        subject={jobDelete ? `المسمى الوظيفي «${jobDelete.titleAr || jobDelete.title}»` : undefined}
+        consequences={[
+          t("ui.theJobTitleLeavesTheEmployeeForm"),
+          t("ui.employeesHoldingItStayButLoseTheirJobTitle"),
+          t("ui.aTitleStillInUseIsRefusedWithItsCount"),
+        ]}
+        busy={jobDeleteBusy}
+        error={jobDeleteError}
+        onCancel={() => { setJobDelete(null); setJobDeleteError(null); }}
+        onConfirm={deleteJob}
       />
     </div>
   );

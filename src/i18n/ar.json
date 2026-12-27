@@ -4742,7 +4742,18 @@
     "theProfitAlreadyRecordedForTheCycleStaysAsItIs": "الأرباح المسجلة للدورة نفسها بتفضل زي ما هي — اللي بيتشال هو التوزيع بس.",
     "p1ReportsWillBeDeleted": "هيتمسح {p1} بلاغ بالفلتر اللي على الشاشة دلوقتي.",
     "whatIsDeletedIsCopiedToTheChangeLogBeforeItGoes": "البلاغات بتتنسخ في سجل التغييرات قبل ما تتمسح، فالسبب واللي اتمسح بيتفضلوا موثقين.",
-    "reportsOutsideTheCurrentFilterStay": "أي بلاغ بره الفلتر الحالي مش هيتأثر."
+    "reportsOutsideTheCurrentFilterStay": "أي بلاغ بره الفلتر الحالي مش هيتأثر.",
+    "theMovementLeavesTheWorkshopDayAndItsTotalsRecompute": "الحركة بتتشال من يوم الورشة، وإجماليات اليوم (الداخل والخارج والصافي) بتتحسب من غيرها.",
+    "aMovementAlreadyHandledOrADayThatIsClosedIsRefused": "لو الحركة اتعالجت أو اليوم مقفول، الحذف بيترفض ويقولك السبب — اليوم المقفول بيتفتح الأول.",
+    "theVoucherItPostedStaysInTheRecords": "أي قيد أو سند اترحّل بسببها بيفضل في السجلات زي ما هو.",
+    "theCategoryLeavesTheWorkshopDailyForm": "التصنيف بيتشال من نموذج يومية الورشة، ومش هتقدر تختاره في حركة جديدة.",
+    "theMovementsAlreadyFiledUnderItStayInTheRecords": "الحركات المسجلة عليه قبل كده بيفضلوا في السجلات زي ما هم.",
+    "theRequestLeavesTheLeavesRecord": "الطلب بيتشال من سجل الإجازات، ومش هيبان في كشف حضور الموظف.",
+    "aRejectedOrCancelledRequestHoldsNoBalanceSoNothingIsReturned": "الطلب مرفوض أو ملغي، فمفيش رصيد متعلق بيه وبالتالي مفيش أيام بترجع.",
+    "anApprovedRequestIsCancelledNotDeletedAndItsDaysGoBack": "الطلب المعتمد بيتلغي مش بيتحذف: أيامه بترجع لرصيد الموظف، والطلب بيفضل في السجل بلون «ملغاة».",
+    "theJobTitleLeavesTheEmployeeForm": "المسمى الوظيفي بيتشال من نموذج الموظف، ومش هتقدر تختاره لموظف جديد.",
+    "employeesHoldingItStayButLoseTheirJobTitle": "مفيش موظف بيتأثر: لو فيه موظفين على المسمى، الحذف بيترفض خالص.",
+    "aTitleStillInUseIsRefusedWithItsCount": "لو المسمى لسه مستخدم، الحذف بيترفض ويقولك إن فيه موظفين مرتبطين بيه — انقلهم لمسمى تاني الأول."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

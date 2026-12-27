@@ -395,21 +395,42 @@ export default function WorkshopDailyPage() {
     }
   };
 
-  const handleDelete = async (tx: Tx) => {
-    if (!(await confirmAction({ title: t("common.delete"), message: t("workshopDaily.deletePrompt") }))) return;
+  // The one delete dialog: the movement by its description and amount, what
+  // removing it does to the day's totals, and the reason.
+  const [movementDelete, setMovementDelete] = useState<Tx | null>(null);
+  const [movementDeleteBusy, setMovementDeleteBusy] = useState(false);
+  const [movementDeleteError, setMovementDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (tx: Tx) => {
+    setMovementDeleteError(null);
+    setMovementDelete(tx);
+  };
+
+  const deleteMovement = async (reason: string) => {
+    const tx = movementDelete;
+    if (!tx) return;
+    setMovementDeleteBusy(true);
+    setMovementDeleteError(null);
     try {
-      const res = await fetch(`/api/workshop-daily/${tx.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/workshop-daily/${tx.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        toastError(apiErrorMessage(json, t));
+        setMovementDeleteError(apiErrorMessage(json, t));
         return;
       }
+      setMovementDelete(null);
       refresh();
       reloadDay();
       notifyDataChanged(["workshop"]);
       toastSuccess(t("common.success"));
     } catch {
-      toastError(t("common.error"));
+      setMovementDeleteError(t("common.error"));
+    } finally {
+      setMovementDeleteBusy(false);
     }
   };
 
@@ -648,20 +669,39 @@ export default function WorkshopDailyPage() {
     }
   };
 
-  const handleCategoryDelete = async (category: Category) => {
-    if (!(await confirmAction({ message: t("workshopDaily.deleteCategoryConfirm") }))) return;
+  const [categoryDeleteTarget, setCategoryDeleteTarget] = useState<Category | null>(null);
+  const [categoryDeleteBusy, setCategoryDeleteBusy] = useState(false);
+  const [categoryDeleteError, setCategoryDeleteError] = useState<string | null>(null);
+
+  const handleCategoryDelete = (category: Category) => {
+    setCategoryDeleteError(null);
+    setCategoryDeleteTarget(category);
+  };
+
+  const deleteCategory = async (reason: string) => {
+    const category = categoryDeleteTarget;
+    if (!category) return;
+    setCategoryDeleteBusy(true);
+    setCategoryDeleteError(null);
     try {
-      const res = await fetch(`/api/workshop-daily/categories/${category.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/workshop-daily/categories/${category.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        toastError(apiErrorMessage(json, t));
+        setCategoryDeleteError(apiErrorMessage(json, t));
         return;
       }
+      setCategoryDeleteTarget(null);
       refresh();
       notifyDataChanged(["expenses"]);
       toastSuccess(t("common.success"));
     } catch {
-      toastError(t("common.error"));
+      setCategoryDeleteError(t("common.error"));
+    } finally {
+      setCategoryDeleteBusy(false);
     }
   };
 
@@ -1471,6 +1511,35 @@ export default function WorkshopDailyPage() {
         busy={reopenBusy}
         onCancel={() => setReopenTarget(null)}
         onConfirm={(reason) => void handleReopenDay(reason)}
+      />
+
+      <GuardedDeleteDialog
+        open={Boolean(movementDelete)}
+        title={t("common.delete")}
+        subject={movementDelete ? `${movementDelete.reason || movementDelete.category?.name || ""} · ${String(Number(movementDelete.amount ?? 0))} ج.م`.trim() : undefined}
+        consequences={[
+          t("ui.theMovementLeavesTheWorkshopDayAndItsTotalsRecompute"),
+          t("ui.aMovementAlreadyHandledOrADayThatIsClosedIsRefused"),
+          t("ui.theVoucherItPostedStaysInTheRecords"),
+        ]}
+        busy={movementDeleteBusy}
+        error={movementDeleteError}
+        onCancel={() => { setMovementDelete(null); setMovementDeleteError(null); }}
+        onConfirm={deleteMovement}
+      />
+
+      <GuardedDeleteDialog
+        open={Boolean(categoryDeleteTarget)}
+        title={t("common.delete")}
+        subject={categoryDeleteTarget ? `التصنيف «${categoryDeleteTarget.name ?? ""}»` : undefined}
+        consequences={[
+          t("ui.theCategoryLeavesTheWorkshopDailyForm"),
+          t("ui.theMovementsAlreadyFiledUnderItStayInTheRecords"),
+        ]}
+        busy={categoryDeleteBusy}
+        error={categoryDeleteError}
+        onCancel={() => { setCategoryDeleteTarget(null); setCategoryDeleteError(null); }}
+        onConfirm={deleteCategory}
       />
     </div>
   );

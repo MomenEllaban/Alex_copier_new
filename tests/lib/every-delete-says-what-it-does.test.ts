@@ -40,10 +40,6 @@ const STILL_ON_A_BARE_CONFIRM: Record<string, string> = {
     "keeps its own JournalEntryDeleteDialog, which shows the entry's lines and asks the reason — it is the three things, not a gap",
   "src/app/(dashboard)/products/page.tsx":
     "types the item name and asks a reason when the item has history; the plain branch for an unused item is the gap",
-  "src/app/(dashboard)/hr/leaves/page.tsx": "one of its three deletes is still a bare confirm",
-  "src/app/(dashboard)/hr/departments/page.tsx": "one of its two deletes is still a bare confirm",
-  "src/app/(dashboard)/sales/page.tsx": "the second delete on the screen is still a bare confirm",
-  "src/app/(dashboard)/workshop-daily/page.tsx": "one of its two deletes is still a bare confirm",
   "src/components/roles/RolesPermissionsPage.tsx": "the delete inside the permissions editor",
 };
 

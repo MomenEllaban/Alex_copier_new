@@ -7,6 +7,7 @@ import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { ACTION_LABELS, type ActionKey } from "@/lib/rbac-catalog";
 import { useI18n } from "@/i18n/context";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RolesList, { type RoleRow } from "@/components/roles/RolesList";
 import PermissionsMatrix, {
   emptyMatrix,
@@ -343,16 +344,28 @@ export default function RolesPermissionsPage() {
     }
   };
 
-  const handleDeleteRole = async () => {
+  // The one delete dialog: the role by name, what removing it does to the people
+  // holding it, and the reason.
+  const [roleDeleteOpen, setRoleDeleteOpen] = useState(false);
+  const [roleDeleteBusy, setRoleDeleteBusy] = useState(false);
+  const [roleDeleteError, setRoleDeleteError] = useState<string | null>(null);
+
+  const handleDeleteRole = () => {
     if (!selectedRole || selectedRole.protected) return;
-    const ok = await confirmAction({
-      title: t("ui.deleteTheRole"),
-      message: t("ui.areYouSureYouWant_16", { p1: selectedRole.name }),
-      confirmLabel: t("ui.deleteTheRole"),
-    });
-    if (!ok) return;
+    setRoleDeleteError(null);
+    setRoleDeleteOpen(true);
+  };
+
+  const deleteRole = async (reason: string) => {
+    if (!selectedRole) return;
+    setRoleDeleteBusy(true);
+    setRoleDeleteError(null);
     try {
-      const res = await fetch(`/api/roles/${selectedRole.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/roles/${selectedRole.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         // A role someone still holds is refused with the count, so the message
@@ -361,13 +374,16 @@ export default function RolesPermissionsPage() {
           data?.code === "ROLE_IN_USE" && typeof data.userCount === "number"
             ? t("ui.theRoleIsAssignedTo", { p1: data.userCount })
             : (data && typeof data.error === "string" && data.error) || t("ui.couldNotDeleteTheRole");
-        toast.error(message);
+        setRoleDeleteError(message);
         return;
       }
+      setRoleDeleteOpen(false);
       toast.success(t("ui.theRoleWasDeleted"));
       await loadRoles();
     } catch {
-      toast.error(t("ui.couldNotReachTheServer_5"));
+      setRoleDeleteError(t("ui.couldNotReachTheServer_5"));
+    } finally {
+      setRoleDeleteBusy(false);
     }
   };
 
@@ -723,6 +739,22 @@ export default function RolesPermissionsPage() {
           <RolesList roles={roles} onOpen={(role) => setSelectedId(role.id)} onChanged={loadRoles} />
         </div>
       </details>
+
+      <GuardedDeleteDialog
+        open={roleDeleteOpen}
+        title={t("ui.deleteTheRole")}
+        subject={selectedRole ? `الدور «${selectedRole.name}»` : undefined}
+        consequences={[
+          t("ui.theRoleLeavesTheRolesListAndTheAssignmentForm"),
+          t("ui.aRoleThatSomeoneStillHoldsIsRefusedWithTheirCount"),
+          t("ui.theSystemRolesCannotBeDeletedAtAll"),
+        ]}
+        confirmLabel={t("ui.deleteTheRole")}
+        busy={roleDeleteBusy}
+        error={roleDeleteError}
+        onCancel={() => { setRoleDeleteOpen(false); setRoleDeleteError(null); }}
+        onConfirm={deleteRole}
+      />
     </div>
   );
 }
