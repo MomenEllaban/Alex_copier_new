@@ -7,6 +7,7 @@ import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { TreasuryError, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
 import { deleteExpenseInTx } from "@/lib/expenses/delete-expense";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -124,6 +125,11 @@ async function PUT__raw(
     const requestedInvestorId =
       typeof body.investorId === "string" && body.investorId.trim() ? body.investorId.trim() : null;
     const confirmCreateVoucher = body.confirmCreateVoucher === true;
+    // An amount edit reverses the old voucher and posts a new one. If the box is
+    // already below zero that new posting needs the reader's written reason —
+    // without it the posting refused, the whole edit rolled back, and the screen
+    // asked for the reason again and again while nothing ever saved.
+    const overdraft = readOverdraftConfirmation(body);
 
     if (requestedInvestorId) {
       const investor = await prisma.investor.findUnique({
@@ -200,6 +206,7 @@ async function PUT__raw(
             expenseId: id,
             createdBy: actor.id,
             skipSideEffects: true,
+            ...overdraft,
           });
           return tx.expense.findUniqueOrThrow({ where: { id }, include: expenseInclude });
         }
@@ -248,6 +255,7 @@ async function PUT__raw(
           expenseId: id,
           createdBy: actor.id,
           skipSideEffects: true,
+          ...overdraft,
         });
         return tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
       }, { timeout: 30000 });
