@@ -17,6 +17,19 @@ import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RuleWarningBanner from "@/components/RuleWarningBanner";
 import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
+
+/**
+ * The calculation waiting on the window's confirmation: everything the save
+ * needs, kept so the button in the window posts exactly what was shown.
+ */
+type CalcPending = {
+  from: "monthly" | "off-cycle";
+  month: number;
+  year: number;
+  scope?: string;
+  companyId?: string;
+  warning?: string | null;
+};
 import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
@@ -701,33 +714,37 @@ export default function ComprehensivePayrollPage() {
     const companyText = chosenCompany
       ? t("ui.inP1", { p1: chosenCompany.nameAr || chosenCompany.name })
       : "";
-    const ok = await confirmAction({
-      title: unfinished ? t("ui.warningTheMonthIsNot") : t("ui.confirmThePayrollCalculation"),
-      message: unfinished
-        ? t("ui.monthP1P2IsNot", { p1: calcMonth, p2: calcYear })
-        : t("ui.payrollForMonthP1P2", { p1: calcMonth, p2: calcYear, p3: scopeText, p4: companyText }),
-      confirmLabel: t("ui.startTheCalculation"),
+    // Calculating writes the whole sheet — a run, an item per employee, every
+    // component behind them — and recalculating throws the old items away. The
+    // window shows what that comes to before it happens: the same calculation,
+    // run on the server in a transaction it throws away.
+    void scopeText;
+    void companyText;
+    await openCalcPreview({
+      from: "monthly",
+      month: Number(calcMonth),
+      year: Number(calcYear),
+      scope,
+      companyId: calcCompanyId || undefined,
+      warning: unfinished ? t("ui.monthP1P2IsNot", { p1: calcMonth, p2: calcYear }) : null,
     });
-    if (!ok) {
-      // A dismissed confirmation is an answer: say so, so the button never looks
-      // dead.
-      toastInfo(t("common.cancelledNotice"));
-      return;
-    }
+  };
+
+  /** Ask the server what this calculation comes to, then show it. */
+  const openCalcPreview = async (pending: CalcPending) => {
     setCalculating(true);
     try {
       const res = await fetch("/api/hr/payroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "calculate",
-          month: Number(calcMonth),
-          year: Number(calcYear),
-          ...(scope ? { scope } : {}),
-          ...(calcCompanyId ? { companyId: calcCompanyId } : {}),
+          action: "preview-calculate",
+          month: pending.month,
+          year: pending.year,
+          ...(pending.scope ? { scope: pending.scope } : {}),
+          ...(pending.companyId ? { companyId: pending.companyId } : {}),
         }),
       });
-
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         // The server names the reason (a closed month, no employees, missing
@@ -735,9 +752,50 @@ export default function ComprehensivePayrollPage() {
         toastError(data.error || t("ui.failedToCalculateThePayroll"));
         return;
       }
+      const preview = data as ImpactPreview;
+      setCalcPending(pending);
+      setCalcPreview({
+        ...preview,
+        warnings: [...(pending.warning ? [pending.warning] : []), ...(preview.warnings || [])],
+      });
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      setCalculating(false);
+    }
+  };
 
-      toastSuccess(t("ui.thePayrollRunWasCalculated"));
-      setShowCalcModal(false);
+  /** The button in the window: now write the sheet the window just described. */
+  const confirmCalculatePayroll = async () => {
+    const pending = calcPending;
+    if (!pending) return;
+    setCalculating(true);
+    try {
+      const res = await fetch("/api/hr/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "calculate",
+          month: pending.month,
+          year: pending.year,
+          ...(pending.scope ? { scope: pending.scope } : {}),
+          ...(pending.companyId ? { companyId: pending.companyId } : {}),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(data.error || t("ui.failedToCalculateThePayroll"));
+        return;
+      }
+
+      toastSuccess(
+        pending.from === "off-cycle" ? t("ui.theExceptionalRunWasCalculated") : t("ui.thePayrollRunWasCalculated"),
+      );
+      setCalcPreview(null);
+      setCalcPending(null);
+      if (pending.from === "off-cycle") setShowOffCycle(false);
+      else setShowCalcModal(false);
       notifyDataChanged(["hr", "treasury"]);
       await fetchRuns();
     } catch (err) {
@@ -822,26 +880,20 @@ export default function ComprehensivePayrollPage() {
 
   const handleOffCycleConfirm = async () => {
     if (!ocPreview || ocPreview.included.length === 0) return;
-    setOcBusy(true);
-    try {
-      const companyId = offCycleCompanyId();
-      await ocPost({
-        action: "calculate",
-        month: ocMonth,
-        year: ocYear,
-        scope: { type: ocType, id: ocTargetId },
-        ...(companyId ? { companyId } : {}),
-      });
-      toastSuccess(t("ui.theExceptionalRunWasCalculated"));
-      setShowOffCycle(false);
-      notifyDataChanged(["hr", "treasury"]);
-      fetchRuns();
-    } catch (err) {
-      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
-    } finally {
-      setOcBusy(false);
-    }
+    // The exceptional sheet is a money document like any other: the same
+    // impact window, with the figures the save will write.
+    await openCalcPreview({
+      from: "off-cycle",
+      month: Number(ocMonth),
+      year: Number(ocYear),
+      scope: `${ocType}:${ocTargetId}`,
+      companyId: offCycleCompanyId(),
+    });
   };
+
+  /** The calculate window: the same calculation, shown before it is written. */
+  const [calcPreview, setCalcPreview] = useState<ImpactPreview | null>(null);
+  const [calcPending, setCalcPending] = useState<CalcPending | null>(null);
 
   /** Approve a calculated run: the step that makes it lockable. */
   const [approvePreview, setApprovePreview] = useState<ImpactPreview | null>(null);
@@ -4532,6 +4584,19 @@ export default function ComprehensivePayrollPage() {
           setPayTargetId("");
         }}
         onConfirm={() => void confirmDisburseRun()}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(calcPreview)}
+        preview={calcPreview}
+        busy={calculating}
+        confirmLabel={t("ui.startTheCalculation")}
+        onCancel={() => {
+          if (calculating) return;
+          setCalcPreview(null);
+          setCalcPending(null);
+          toastInfo(t("common.cancelledNotice"));
+        }}
+        onConfirm={() => void confirmCalculatePayroll()}
       />
       <ImpactPreviewDialog
         open={Boolean(approvePreview)}

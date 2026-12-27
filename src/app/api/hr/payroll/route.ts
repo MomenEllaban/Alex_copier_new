@@ -17,6 +17,7 @@ import { previewApprovePayrollRun } from "@/lib/payroll/preview-approve";
 import { previewDisbursePayrollRun } from "@/lib/payroll/preview-disburse";
 import { previewLockPayrollRun } from "@/lib/payroll/preview-lock";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
+import { previewCalculatePayrollRun } from "@/lib/payroll/preview-calculate";
 import { Prisma } from "@/generated/prisma/client";
 import {
   scopedRecord,
@@ -201,6 +202,24 @@ async function POST__raw(request: Request) {
       const missingCompany = requireCompany();
       if (missingCompany) return missingCompany;
       return NextResponse.json(await listPayrollScopeDepartments(companyId!));
+    }
+
+    // ─── CALCULATE PREVIEW (rolled back) ──────────
+    if (action === "preview-calculate") {
+      const missingCompany = requireCompany();
+      if (missingCompany) return missingCompany;
+      if (!month || !year) {
+        return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+      }
+      return NextResponse.json(
+        await previewCalculatePayrollRun({
+          companyId: companyId!,
+          month: Number(month),
+          year: Number(year),
+          actorId,
+          scope: body.scope ?? undefined,
+        }),
+      );
     }
 
     // ─── CALCULATE ────────────────────────────────

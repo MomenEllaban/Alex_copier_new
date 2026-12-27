@@ -39,7 +39,7 @@ export function auditChangedFields(before: unknown, after: unknown): string[] | 
   return changed;
 }
 
-type AuditTx = Prisma.TransactionClient;
+export type AuditTx = Prisma.TransactionClient;
 
 export interface AuditEntry {
   entity: string;

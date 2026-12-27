@@ -15,7 +15,7 @@ import { postPayrollRunJournal, PAYROLL_JE_REF } from "@/lib/hr-payroll-journal"
 import { ensureStandardAccounts } from "@/lib/chart-of-accounts";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction, auditEntryDeletion } from "@/lib/audit";
+import { auditTransaction, auditEntryDeletion, type AuditTx } from "@/lib/audit";
 import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
@@ -47,6 +47,12 @@ export interface CalculatePayrollOptions {
   actorId?: string;
   /** Off-cycle run: { type: "EMP" | "DEPT", id } or "EMP:<id>". Omit for the monthly run. */
   scope?: unknown;
+  /**
+   * A preview passes the transaction it will roll back. Without it the
+   * calculation would open its own transaction on the global client, and the
+   * numbers a preview read back would not be the ones it just computed.
+   */
+  client?: PayrollClient;
 }
 
 /** The label an accountant reads on the payroll journal, not a cuid. */
@@ -170,7 +176,8 @@ export async function listPayrollScopeDepartments(companyId: string) {
 }
 
 export async function calculatePayrollRun(options: CalculatePayrollOptions) {
-  const { companyId, month, year, actorId } = options;
+  const { companyId, month, year, actorId, client } = options;
+  const db = client ?? prisma;
   const scope = parseOffCycleScope(options.scope);
   const scopeKey = scope ? `${scope.type}:${scope.id}` : "MONTHLY";
 
@@ -181,12 +188,12 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   const periodEnd = new Date(year, month, 0, 23, 59, 59, 999);
 
   // 1. Find or create PayrollPeriod
-  let period = await prisma.payrollPeriod.findUnique({
+  let period = await db.payrollPeriod.findUnique({
     where: { companyId_month_year: { companyId, month, year } },
   });
 
   if (!period) {
-    period = await prisma.payrollPeriod.create({
+    period = await db.payrollPeriod.create({
       data: {
         companyId,
         month,
@@ -198,7 +205,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   }
 
   // 2. Check if a PayrollRun already exists for this period
-  const existingRun = await prisma.payrollRun.findUnique({
+  const existingRun = await db.payrollRun.findUnique({
     where: { companyId_periodId_scopeKey: { companyId, periodId: period.id, scopeKey } },
   });
 
@@ -213,7 +220,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   // 4. Load Active Employees with recurring salary components
   // Off-cycle runs cover one employee or department and skip anyone already in
   // the monthly run. The monthly run in turn skips anyone paid off-cycle.
-  const otherRuns = await prisma.payrollRun.findMany({
+  const otherRuns = await db.payrollRun.findMany({
     where: { companyId, periodId: period.id, scopeKey: scope ? "MONTHLY" : { not: "MONTHLY" } },
     select: { Items: { select: { employeeId: true } } },
   });
@@ -229,7 +236,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     );
   }
 
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     where: {
       companyId,
       status: "ACTIVE",
@@ -249,7 +256,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   });
 
   // 5. Load Attendance records in period
-  const attendanceRecords = await prisma.dailyAttendanceRecord.findMany({
+  const attendanceRecords = await db.dailyAttendanceRecord.findMany({
     where: {
       date: { gte: periodStart, lte: periodEnd },
       Employee: { companyId },
@@ -257,7 +264,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   });
 
   // 6. Load due Loan Installments for the period (exclude cancelled/rejected loans)
-  const loanInstallments = await prisma.loanInstallment.findMany({
+  const loanInstallments = await db.loanInstallment.findMany({
     where: {
       status: "PENDING_PAY",
       dueDate: { lte: periodEnd },
@@ -281,7 +288,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     orderBy: [{ Advance: { createdAt: "asc" } }, { createdAt: "asc" }],
   }) : []) as unknown as AdvanceScheduleRow[];
   // Legacy fallback: old advances without schedules
-  const legacyAdvances = await prisma.employeeAdvance.findMany({
+  const legacyAdvances = await db.employeeAdvance.findMany({
     where: { companyId, status: "APPROVED", deductMonth: month, deductYear: year, Schedules: { none: {} } },
     select: { id: true, employeeId: true, amount: true, createdAt: true },
   });
@@ -303,7 +310,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   }
 
 // 8. Load approved Bonuses for this month/year
-  const bonuses = await prisma.employeeBonus.findMany({
+  const bonuses = await db.employeeBonus.findMany({
     where: {
       companyId,
       status: "APPROVED",
@@ -313,7 +320,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   });
 
   // 9. Load approved Penalties for this month/year
-  const penalties = await prisma.employeePenalty.findMany({
+  const penalties = await db.employeePenalty.findMany({
     where: {
       companyId,
       status: "APPROVED",
@@ -538,7 +545,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   // tell.
   if (calculatedItems.length === 0) {
     if (scope?.type === "EMP") {
-      const targetEmp = await prisma.employee.findUnique({
+      const targetEmp = await db.employee.findUnique({
         where: { id: scope.id },
         select: { fullNameAr: true, fullName: true, status: true, hireDate: true },
       });
@@ -578,9 +585,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   const totalCompanyInsurance = Math.round(calculatedItems.reduce((sum, i) => sum + i.companyInsuranceAmount, 0) * 100) / 100;
   const totalTax = Math.round(calculatedItems.reduce((sum, i) => sum + i.taxAmount, 0) * 100) / 100;
 
-  // 12. Transactional save: delete old items if existingRun, then create/update PayrollRun
-  return auditTransaction(
-    async (tx) => {
+  // 12. Transactional save: delete old items if existingRun, then create/update PayrollRun.
+  const runOn = async (tx: AuditTx) => {
       let runId: string;
 
     if (existingRun) {
@@ -739,9 +745,12 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         },
       },
     });
-  },
-  { timeout: 45000, maxWait: 15000 }
-);
+  };
+
+  // A preview already holds a transaction it will roll back: joining it is what
+  // makes the window show the save's own figures instead of a second guess.
+  if (client) return runOn(client as unknown as AuditTx);
+  return auditTransaction(runOn, { timeout: 45000, maxWait: 15000 });
 }
 
 
