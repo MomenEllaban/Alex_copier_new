@@ -1180,6 +1180,28 @@ export default function ComprehensivePayrollPage() {
     return res.json();
   };
 
+  /**
+   * The print sheet is a real page, so the button is a link: a window opened after
+   * an await is exactly what a popup blocker stops, and the payroll print used to
+   * open about:blank and print nothing (#9).
+   */
+  const payrollPrintHref = (ids: string[]) =>
+    `/print/payroll/${ids.filter(Boolean).join(",")}?lang=${locale}`;
+
+  const printIdsForScope = (): string[] => {
+    if (!printRunTarget) return [];
+    const scopeKey = (printRunTarget as { scopeKey?: string }).scopeKey ?? "MONTHLY";
+    const samePeriod = runs.filter(
+      (r) =>
+        r.Period?.month === printRunTarget.Period?.month &&
+        r.Period?.year === printRunTarget.Period?.year &&
+        ((r as { scopeKey?: string }).scopeKey ?? "MONTHLY") === scopeKey,
+    );
+    if (printRunScope === "__all__") return samePeriod.map((r) => r.id);
+    if (printRunScope === "__current__") return [printRunTarget.id];
+    return samePeriod.filter((r) => r.companyId === printRunScope).map((r) => r.id);
+  };
+
   // `scopeOverride` lets the row action print with the company the user picked
   // in its dialog; the details modal keeps using the stored choice.
   const handlePrintPayroll = async (run?: PayrollRunDetail | null, scopeOverride?: string) => {
@@ -3628,15 +3650,15 @@ export default function ComprehensivePayrollPage() {
                   };
                 }}
               />
-              <button
-                type="button"
-                onClick={() => handlePrintPayroll(selectedRunDetails)}
-                disabled={printingPayroll}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+              <a
+                href={payrollPrintHref([selectedRunDetails.id])}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold"
               >
                 <Printer size={16} />
-                {printingPayroll ? t("ui.preparingThePrint") : t("ui.printThePayrollRun")}
-              </button>
+                {t("ui.printThePayrollRun")}
+              </a>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-50 p-3 rounded-xl border border-gray-200 text-xs">
@@ -4354,9 +4376,15 @@ export default function ComprehensivePayrollPage() {
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setPrintRunTarget(null)} disabled={printRunBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("ui.back")}</button>
-            <button type="button" onClick={() => void handleRowPrintConfirmed()} disabled={printRunBusy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
-              {printRunBusy ? t("ui.preparingThePrint_2") : t("ui.print")}
-            </button>
+            <a
+              href={payrollPrintHref(printIdsForScope())}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setPrintRunTarget(null)}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              {t("ui.print")}
+            </a>
           </div>
         </div>
       </FormModal>
