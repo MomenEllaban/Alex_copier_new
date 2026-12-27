@@ -1764,10 +1764,10 @@ export default function ComprehensivePayrollPage() {
               open={Boolean(runDelete)}
               title={t("ui.deleteTheRun")}
               subject={runDelete.label}
-              consequences={[
-                t("ui.p1TheRunAndAll", { p1: runDelete.label }),
-                t("ui.theRunIsLoggedWithItsReason"),
-              ]}
+              // The reason line under the field already says the run is logged
+              // with its reason; repeating it here printed it twice in a
+              // three-line dialog.
+              consequences={[t("ui.p1TheRunAndAll", { p1: runDelete.label })]}
               placeholder={t("ui.writeTheReasonForDeletingRun")}
               reasonLabel={t("ui.deleteRunReason")}
               reasonRecordedLine={t("ui.theRunIsLoggedWithItsReason")}

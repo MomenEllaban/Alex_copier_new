@@ -925,8 +925,15 @@ export function describeAuditRow(
     // One row used to print «الشركة» twice: the id field and the object field
     // share a label. The reader needs the sentence once, so the first (the id,
     // which formats to the name when it can) wins.
-    .filter((change, index, all) => all.findIndex((other) => other.label === change.label) === index);
+    .filter((change, index, all) => all.findIndex((other) => other.label === change.label) === index)
+    // The reason a document was deleted is the first thing an auditor reads, and
+    // it sat at the end of a list of twenty fields: the visible part of the
+    // details never showed it.
+    .sort((left, right) => Number(!REASON_FIELDS.has(left.field)) - Number(!REASON_FIELDS.has(right.field)));
 }
+
+/** The fields that answer «why», which the reader needs before «what». */
+export const REASON_FIELDS = new Set(["reason", "deleteReason", "rejectionReason", "cancelReason"]);
 
 /**
  * Which side of a change the row shows.

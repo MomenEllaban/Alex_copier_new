@@ -22,10 +22,15 @@ export function formatNumberAr(
   // A negative zero is not an amount: it printed as «-0» on payroll columns
   // where a sum of nothing had already been negated (T14).
   const safe = finite === 0 ? 0 : finite;
-  return new Intl.NumberFormat(AR_LOCALE, {
+  const formatted = new Intl.NumberFormat(AR_LOCALE, {
     maximumFractionDigits: 2,
     ...options,
   }).format(safe);
+  // A value that rounds to nothing is nothing: -0.0001 formatted to two
+  // decimals is «-0», and 173 payroll cells printed exactly that. The check is
+  // on the formatted text so it covers every precision this function is asked
+  // for, not only the default two.
+  return /^-0(\.0+)?$/.test(formatted) ? formatted.replace(/^-/, "") : formatted;
 }
 
 /** An amount with the currency suffix the tables already show. */

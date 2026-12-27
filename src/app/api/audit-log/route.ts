@@ -33,7 +33,7 @@ function idsIn(rows: AuditRowLike[], fields: string[]): string[] {
 /** Turn the internal ids that appear in a row into the names the screens show. */
 async function resolveRowNames(rows: AuditRowLike[]): Promise<Record<string, string>> {
   const names: Record<string, string> = {};
-  const [treasuryIds, customerIds, supplierIds, productIds, employeeIds, userLabels, orderIds, voucherIds] = [
+  const [treasuryIds, customerIds, supplierIds, productIds, employeeIds, userLabels, orderIds, voucherIds, companyIds] = [
     idsIn(rows, ["treasuryId", "paymentTreasuryId", "shippingTreasuryId", "fromTreasuryId", "toTreasuryId"]),
     idsIn(rows, ["customerId"]),
     idsIn(rows, ["supplierId"]),
@@ -42,9 +42,12 @@ async function resolveRowNames(rows: AuditRowLike[]): Promise<Record<string, str
     idsIn(rows, ["userId", "actorId", "createdBy", "approvedBy", "verifiedBy", "deletedBy"]),
     idsIn(rows, ["salesOrderId", "purchaseOrderId"]),
     idsIn(rows, ["journalEntryId", "disbursementJournalEntryId"]),
+    // A company id read as «سجل داخلي» told the reader nothing: the company has
+    // a name and the log should show it.
+    idsIn(rows, ["companyId"]),
   ];
 
-  const [treasuries, customers, suppliers, products, employees, users, salesOrders, purchaseOrders, vouchers] = await Promise.all([
+  const [treasuries, customers, suppliers, products, employees, users, salesOrders, purchaseOrders, vouchers, companies] = await Promise.all([
     treasuryIds.length ? prisma.treasury.findMany({ where: { id: { in: treasuryIds } }, select: { id: true, name: true } }) : [],
     customerIds.length ? prisma.customer.findMany({ where: { id: { in: customerIds } }, select: { id: true, name: true } }) : [],
     supplierIds.length ? prisma.supplier.findMany({ where: { id: { in: supplierIds } }, select: { id: true, name: true } }) : [],
@@ -54,6 +57,7 @@ async function resolveRowNames(rows: AuditRowLike[]): Promise<Record<string, str
     orderIds.length ? prisma.salesOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, invoiceNumber: true } }) : [],
     orderIds.length ? prisma.purchaseOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, orderNumber: true } }) : [],
     voucherIds.length ? prisma.treasuryTransaction.findMany({ where: { id: { in: voucherIds } }, select: { id: true, voucherNumber: true } }) : [],
+    companyIds.length ? prisma.company.findMany({ where: { id: { in: companyIds } }, select: { id: true, name: true } }) : [],
   ]);
 
   for (const row of treasuries) names[row.id] = row.name;
@@ -65,6 +69,7 @@ async function resolveRowNames(rows: AuditRowLike[]): Promise<Record<string, str
   for (const row of salesOrders) if (row.invoiceNumber) names[row.id] = row.invoiceNumber;
   for (const row of purchaseOrders) if (row.orderNumber) names[row.id] = row.orderNumber;
   for (const row of vouchers) if (row.voucherNumber) names[row.id] = row.voucherNumber;
+  for (const row of companies) names[row.id] = row.name;
   return names;
 }
 
