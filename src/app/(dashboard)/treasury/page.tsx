@@ -751,19 +751,8 @@ export default function TreasuryPage() {
       setErrorMsg(t("ui.theDescriptionIsRequired"));
       return;
     }
-    const selectedTr = allTreasuries.find((tr) => tr.id === formTreasuryId);
-    if (
-      voucherModal === "PAYMENT" &&
-      selectedTr &&
-      !selectedTr.allowNegative &&
-      formPartyType !== "EMPLOYEE" &&
-      Number(formAmount) > Number(selectedTr.currentBalance)
-    ) {
-      setErrorMsg(
-        t("ui.theTreasuryBalanceP1Egp", { p1: formatNumberByLocale(Number(selectedTr.currentBalance), locale) }),
-      );
-      return;
-    }
+    // A negative balance is the accountant's call (Momen, 27/12): the box may
+    // go below zero, the numbers are shown, and the reason is asked for on save.
     if (formPartyType === "CUSTOMER" && !formCustomerId) {
       setErrorMsg(t("ui.chooseTheCustomerFirst"));
       return;

@@ -53,15 +53,20 @@ async function POST__raw(request: Request) {
     );
     const shortOfFunds =
       Boolean(fundsTreasury) && requestedTotal > 0 && money(fundsTreasury?.currentBalance) < requestedTotal;
-    if (shortOfFunds && fundsTreasury && !fundsTreasury.allowNegative) {
-      return NextResponse.json(
-        {
-          error: `رصيد «${fundsTreasury.name}» ${formatNumberAr(money(fundsTreasury.currentBalance))} ج.م والمصروف ${formatNumberAr(requestedTotal)} ج.م. الخزينة دي مش مسموح لها بالسحب على المكشوف، فالحفظ هيترفض. اختار خزينة رصيدها يكفي، أو اطلب من المدير العام تفعيل «السماح بالرصيد السالب» من شاشة الخزائن.`,
-          code: "TREASURY_OVERDRAFT_NOT_ALLOWED",
-        },
-        { status: 409 },
-      );
-    }
+    // A treasury going negative is the accountant's decision, not a refusal
+    // (Momen, 27/12): the preview shows the numbers and the save asks for a
+    // reason, the same way every treasury now behaves.
+    // A treasury going negative is the accountant's decision (Momen, 27/12), so
+    // the preview does not refuse it: it shows the balance the box will land on
+    // and the save asks for the written reason the way every posting does.
+    const overdraftWarning =
+      shortOfFunds && fundsTreasury
+        ? {
+            treasuryName: fundsTreasury.name,
+            balanceBefore: money(fundsTreasury.currentBalance),
+            balanceAfter: money(money(fundsTreasury.currentBalance) - requestedTotal),
+          }
+        : null;
 
     const preview = await previewInRollback<ImpactPreview>(async (tx) => {
       const treasuryBefore = requestedTreasuryId
@@ -149,7 +154,7 @@ async function POST__raw(request: Request) {
       } as ImpactPreview;
     });
 
-    return NextResponse.json(preview);
+    return NextResponse.json({ ...preview, overdraftWarning });
   } catch (error) {
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });

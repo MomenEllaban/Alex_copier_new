@@ -27,9 +27,12 @@ describe("the lists can show their archived rows", () => {
     it(`${name}: reads the archived switch`, () => {
       const source = read(file);
       expect(source).toContain('get("archived")');
-      // Both halves: the archived rows are asked for, and the living ones are
-      // the default. The users list writes the clause onto its where object.
-      expect(source).toMatch(/isActive(: |\] = )(false|true)/);
+      // Both halves: the archived rows are asked for, and the clause itself is
+      // built in one place — the shared helper, or the route's own switch where
+      // it also counts the archived rows for a badge.
+      expect(
+        source.includes("archivedWhere(") || /isActive(: |\] = )(false|true)/.test(source),
+      ).toBe(true);
     });
   }
 

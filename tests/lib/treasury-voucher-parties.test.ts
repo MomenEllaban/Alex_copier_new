@@ -325,7 +325,15 @@ describe("treasury voucher party modules", () => {
     });
 
     // Employee payments used to bypass the balance check entirely; they now
-    // need the same acceptance and written reason as any other payment.
+    // need the same acceptance and written reason as any other payment — and
+    // since 27/12 that is true of a treasury that "forbids" an overdraft too:
+    // the balance going negative is the accountant's decision, so it warns
+    // instead of refusing (Momen: «الخزينة تقبل الرصيد السالب كحالة طبيعية»).
+    mocks.tx.treasury.findUnique.mockResolvedValue({
+      ...TREASURY,
+      allowNegative: false,
+      currentBalance: 100,
+    });
     await expect(
       postTreasuryTransaction(
         mocks.tx as never,
@@ -337,10 +345,9 @@ describe("treasury voucher party modules", () => {
           installmentCount: 3,
         }),
       ),
-    ).rejects.toMatchObject({ code: "INSUFFICIENT_TREASURY_BALANCE" });
+    ).rejects.toMatchObject({ code: "INSUFFICIENT_TREASURY_BALANCE_CONFIRM_REQUIRED" });
 
-    // A treasury that allows an overdraft can proceed, but only with the
-    // acceptance and the written reason.
+    // Any treasury proceeds with the acceptance and the written reason.
     mocks.tx.treasury.findUnique.mockResolvedValue({
       ...TREASURY,
       allowNegative: true,

@@ -500,7 +500,11 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         { value: "EMPLOYEE", label: t("ui.advancesAndSalaries"), hint: t("ui.salaryAdvance"), icon: Wallet, tone: "violet" },
         { value: "INVESTOR", label: t("ui.investors"), hint: t("ui.aPaymentToAnInvestor"), icon: TrendingUp, tone: "amber" },
         { value: "EXPENSE", label: t("ui.expenses"), hint: t("ui.recordedInExpenses"), icon: Receipt, tone: "rose" },
-        { value: "OTHER", label: t("ui.other"), hint: t("ui.aGeneralPaymentFromThe"), icon: MoreHorizontal, tone: "slate" },
+        // «أخرى» is gone from the payment voucher (Momen, 27/12): every payment
+        // out of the box names a supplier, a customer, an employee, an investor
+        // or a recorded expense. The OTHER value itself stays in the system —
+        // a treasury transfer posts both of its legs as OTHER, and an existing
+        // voucher with that party still prints and previews with its label.
       ];
 
   const descriptionSuggestions = isReceipt
@@ -592,18 +596,10 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       failVoucher(t("ui.theDescriptionIsRequired"));
       return;
     }
-    if (
-      !isReceipt &&
-      selectedFormTreasury &&
-      !selectedFormTreasury.allowNegative &&
-      formPartyType !== "EMPLOYEE" &&
-      amountNum > Number(selectedFormTreasury.currentBalance)
-    ) {
-      failVoucher(
-        t("ui.theTreasuryBalanceP1Egp", { p1: formatNumberByLocale(Number(selectedFormTreasury.currentBalance), locale) }),
-      );
-      return;
-    }
+    // A payment that takes the box below zero is allowed (Momen, 27/12): the
+    // form shows the balance it will land on and the server asks for a reason
+    // before it posts. Only the numbers themselves — an amount that is not a
+    // positive number — stop the save here.
     if (formPartyType === "CUSTOMER" && !formCustomerId) {
       failVoucher(t("ui.chooseTheCustomerFirst"));
       return;

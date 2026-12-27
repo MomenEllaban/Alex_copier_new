@@ -498,12 +498,13 @@ export async function postTreasuryTransaction(
 
   if (status === "POSTED") {
     const delta = input.direction === "IN" ? amount : -amount;
-    // The rule is about the result, not about the treasury's setting: if this
-    // payment would leave the treasury below zero, the user hears the numbers
-    // and writes a reason. `allowNegative` only decides what happens next —
-    // a treasury that forbids an overdraft refuses outright, one that allows it
-    // proceeds after the warning. `allowNegativeOverride` is reserved for
-    // internal postings that must never be blocked (reversing a voucher).
+    // A negative balance is normal in this business (Momen, 27/12): every
+    // treasury accepts it, and what the reader gets is the numbers and a written
+    // reason, never a refusal. The old per-treasury `allowNegative` switch no
+    // longer decides anything — a rule that is the accountant's own decision
+    // warns; only a rule that protects the numbers themselves refuses.
+    // `allowNegativeOverride` stays for internal postings that must never be
+    // interrupted (reversing a voucher).
     const skipFundsCheck = Boolean(input.allowNegativeOverride);
     if (!skipFundsCheck && input.direction === "OUT" && treasury.currentBalance < amount) {
       const numbers = insufficientFundsMessage({
@@ -511,13 +512,6 @@ export async function postTreasuryTransaction(
         balance: treasury.currentBalance,
         amount,
       });
-      if (!treasury.allowNegative) {
-        throw new TreasuryError(
-          `${numbers}\nهذه الخزينة لا تسمح بالسحب على المكشوف، فالمبلغ مرفوض. حوّل من خزينة أخرى أو عدّل إعداد الخزينة.`,
-          "INSUFFICIENT_TREASURY_BALANCE",
-          400,
-        );
-      }
       const reason = typeof input.insufficientBalanceReason === "string" ? input.insufficientBalanceReason.trim() : "";
       if (!input.confirmInsufficientBalance || !reason) {
         throw new TreasuryError(numbers, INSUFFICIENT_FUNDS_CONFIRM_CODE, 409);
@@ -2476,21 +2470,15 @@ export async function editTreasuryTransaction(
     const oldSigned = original.direction === "IN" ? Number(original.amount) : -Number(original.amount);
     const newSigned = original.direction === "IN" ? nextAmount : -nextAmount;
 
+    // Editing a voucher may leave a box negative too, and it is the same
+    // business decision the payment itself was: the money already moved, so the
+    // edit is not refused for it (Momen, 27/12).
     if (nextTreasuryId === original.treasuryId) {
       balanceAfter = Math.round((Number(oldTreasury.currentBalance) - oldSigned + newSigned) * 100) / 100;
-      if (!oldTreasury.allowNegative && balanceAfter < 0) {
-        throw new TreasuryError("رصيد الخزينة لا يكفي لتعديل هذا السند", "INSUFFICIENT_BALANCE", 400);
-      }
       await tx.treasury.update({ where: { id: oldTreasury.id }, data: { currentBalance: balanceAfter } });
     } else {
       const oldBalance = Math.round((Number(oldTreasury.currentBalance) - oldSigned) * 100) / 100;
-      if (!oldTreasury.allowNegative && oldBalance < 0) {
-        throw new TreasuryError("رصيد الخزينة لا يكفي لتعديل هذا السند", "INSUFFICIENT_BALANCE", 400);
-      }
       balanceAfter = Math.round((Number(nextTreasury.currentBalance) + newSigned) * 100) / 100;
-      if (!nextTreasury.allowNegative && balanceAfter < 0) {
-        throw new TreasuryError("رصيد الخزينة لا يكفي لتعديل هذا السند", "INSUFFICIENT_BALANCE", 400);
-      }
       await tx.treasury.update({ where: { id: oldTreasury.id }, data: { currentBalance: oldBalance } });
       await tx.treasury.update({ where: { id: nextTreasury.id }, data: { currentBalance: balanceAfter } });
     }
