@@ -282,7 +282,11 @@ function totalsRow(columns: PrintColumn[], totals: PrintCell[] | undefined): str
   for (const cell of totals) {
     const span = cell.span && cell.span > 1 ? cell.span : 1;
     const column = columns[index];
-    const align = ALIGN[cell.align ?? column?.align ?? "start"];
+    // A totals row is read leftwards into its figures, so a label sits against
+    // them: start-aligned in a wide details column, «الإجمالي» floated a hand's
+    // width away from the numbers it totals and read as a different row.
+    const numeric = /^[-\d.,\s\u066B\u066C]*\d[-\d.,\s\u066B\u066C]*$/.test(cell.text.trim());
+    const align = numeric ? ALIGN[cell.align ?? column?.align ?? "end"] : "end";
     cells.push(
       `<td${span > 1 ? ` colspan="${span}"` : ""} class="${align === "end" ? "num" : ""}" dir="${cellDir(cell.text)}" style="text-align:${align}">${esc(cell.text)}</td>`,
     );
@@ -328,12 +332,12 @@ tr { break-inside: avoid; page-break-inside: avoid; }
 .meta dt::after { content: ":"; }
 .meta dd { margin: 0; font-weight: 600; }
 .summary { display: grid; grid-template-columns: repeat(var(--sum-cols), 1fr); gap: 3mm; margin: 0 0 5mm; align-items: stretch; }
-.sum { border: 1px solid #000; padding: 2.5mm 3mm; min-height: 18mm; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.6mm; }
+.sum { border: 1px solid #000; padding: 2.5mm 3mm; min-height: 18mm; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 0.6mm; }
 .sum-strong { border-width: 2px; }
 /* The label sits directly on top of its figure and the pair is one block in the
    middle of the card: spread to the two edges, the card read as a clipped strip. */
-.sum-label { font-size: 8.5pt; color: #333; line-height: 1.15; }
-.sum-value { font-size: 12.5pt; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.sum-label { font-size: 8.5pt; color: #333; line-height: 1.15; text-align: start; }
+.sum-value { font-size: 12.5pt; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; text-align: start; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead { display: table-header-group; }
 th, td { border-bottom: 1px solid #666; padding: 1.1mm 1.6mm; vertical-align: middle; }
