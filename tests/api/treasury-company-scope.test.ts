@@ -235,7 +235,7 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
         description: "تحويل ملغي",
       },
     ]);
-    mocks.prisma.treasury.delete.mockResolvedValue({ id: "tr-test-2" });
+    mocks.tx.treasury.delete.mockResolvedValue({ id: "tr-test-2" });
 
     const res = await deleteTreasury(
       new Request("http://localhost/api/treasury/tr-test-2", { method: "DELETE" }),
@@ -243,15 +243,18 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mocks.prisma.auditLog.create).toHaveBeenCalledTimes(1);
-    const row = mocks.prisma.auditLog.create.mock.calls[0][0].data;
+    // The delete and its change-log row are one transaction, so both land on
+    // the transaction client: a row that survives a failed delete, or a delete
+    // with no row, is the same defect.
+    expect(mocks.tx.auditLog.create).toHaveBeenCalledTimes(1);
+    const row = mocks.tx.auditLog.create.mock.calls[0][0].data;
     expect(row).toMatchObject({ entity: "Treasury", action: "DELETE", entityId: "tr-test-2" });
     const before = row.before as { deletedRecords: Array<{ voucherNumber: string; amount: number; status: string }>; deletedCount: number };
     expect(before.deletedCount).toBe(1);
     expect(before.deletedRecords[0]).toMatchObject({ voucherNumber: "TRF-2026-0002", amount: 500, status: "CANCELLED" });
     // The log is written before the treasury goes, not after.
-    expect(mocks.prisma.auditLog.create.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.prisma.treasury.delete.mock.invocationCallOrder[0],
+    expect(mocks.tx.auditLog.create.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.tx.treasury.delete.mock.invocationCallOrder[0],
     );
   });
 
@@ -290,7 +293,7 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
       companyId: "company1",
       _count: { transactions: 0 },
     });
-    mocks.prisma.treasury.delete.mockResolvedValue({ id: "tr-test-2" });
+    mocks.tx.treasury.delete.mockResolvedValue({ id: "tr-test-2" });
 
     const res = await deleteTreasury(
       new Request("http://localhost/api/treasury/tr-test-2?force=true", { method: "DELETE" }),
@@ -299,7 +302,7 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ deleted: true });
-    expect(mocks.prisma.treasury.delete).toHaveBeenCalledWith({ where: { id: "tr-test-2" } });
+    expect(mocks.tx.treasury.delete).toHaveBeenCalledWith({ where: { id: "tr-test-2" } });
     // The count the guard reads excludes cancelled and soft-deleted vouchers.
     const countWhere = mocks.prisma.treasury.findUnique.mock.calls.at(-1)?.[0]?.include?._count?.select?.transactions?.where;
     expect(countWhere).toMatchObject({ isDeleted: false, status: { not: "CANCELLED" } });
