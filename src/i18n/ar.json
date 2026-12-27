@@ -4704,7 +4704,13 @@
     "theProductAndItsOldMovementsStayInTheRecords": "المنتج نفسه وحركاته القديمة بيفضلوا في السجلات زي ما هم.",
     "theReturnedMachineLeavesTheTradeInList": "الماكينة الراجعة بتتشال من قائمة منتجات الاستبدال، ومش هتظهر تاني في اختيارات الاستبدال.",
     "aReturnedMachineWithStockIsArchivedNotDeleted": "لو عليها رصيد أو حركة مخزون، بتتأرشف بدل ما تتحذف: تختفي من القوائم وبياناتها بتفضل.",
-    "itsStockAndItsOldMovementsStayInTheRecords": "حركة المخزون اللي الورشة كتبتها والاختبارات المرتبطة بيها بتفضل في السجلات."
+    "itsStockAndItsOldMovementsStayInTheRecords": "حركة المخزون اللي الورشة كتبتها والاختبارات المرتبطة بيها بتفضل في السجلات.",
+    "theWarehouseLeavesTheListsAndEveryPicker": "المستودع بيتشال من القوائم ومن كل اختيار مستودع، ومش هيظهر في الجرد ولا في التحويلات.",
+    "aWarehouseThatStillHoldsStockOrMovementsIsRefused": "لو فيه رصيد مخزون أو حركات، الحذف بيترفض ويقولك اللي جواه — لازم تنقل الرصيد أو تصفّيه الأول.",
+    "toTakeItOutOfTheWayWithoutDeletingArchiveIt": "لو عايز تخفيه من الشغل من غير ما تحذفه، استخدم «أرشفة» — بيرجع بأرشفة عكسية في أي وقت.",
+    "theAccountLeavesTheTreeAndTakesNoNewEntries": "الحساب بيتشال من شجرة الحسابات، ومش هيتقبل عليه قيد جديد — القيود القديمة اللي بتشير له بتفضل زي ما هي.",
+    "anAccountWithEntriesOrAMappingIsRefused": "لو عليه قيود أو مربوط بدور محاسبي، الحذف بيترفض ويقولك العدد — افكّ الربط الأول أو اقفله.",
+    "toStopUsingItWithoutDeletingDeactivateIt": "لو مش عايزه يظهر في الاختيارات، خلّيه «غير نشط» بدل ما تحذفه — الحساب اللي عليه حركة مينفعش يتحذف."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

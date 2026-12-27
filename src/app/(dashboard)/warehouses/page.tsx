@@ -13,6 +13,7 @@ import { Archive, ArchiveRestore, Pencil, Plus, Save, Trash2, Box, ArrowDownToLi
 import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { apiErrorMessage } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
@@ -227,18 +228,34 @@ export default function WarehousesPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    const target = warehouses.find((w) => w.id === id);
-    if (!(await confirmAction({
-      title: target ? `${t("common.delete")}: ${target.name}` : t("common.delete"),
-      message: target ? `${t("warehouses.deleteConfirm")} (${target.name})` : t("warehouses.deleteConfirm"),
-    }))) return;
-    const res = await fetch(`/api/warehouses/${id}`, { method: "DELETE" });
+  // The one delete dialog: the warehouse by name, what happens to the stock it
+  // holds, and the reason.
+  const [warehouseDelete, setWarehouseDelete] = useState<Warehouse | null>(null);
+  const [warehouseDeleteBusy, setWarehouseDeleteBusy] = useState(false);
+  const [warehouseDeleteError, setWarehouseDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string) => {
+    setWarehouseDeleteError(null);
+    setWarehouseDelete(warehouses.find((w) => w.id === id) ?? null);
+  };
+
+  const deleteWarehouse = async (reason: string) => {
+    const target = warehouseDelete;
+    if (!target) return;
+    setWarehouseDeleteBusy(true);
+    setWarehouseDeleteError(null);
+    const res = await fetch(`/api/warehouses/${target.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
     const data = await res.json().catch(() => null);
+    setWarehouseDeleteBusy(false);
     if (!res.ok) {
-      toastError(apiErrorMessage(data, t));
+      setWarehouseDeleteError(apiErrorMessage(data, t));
       return;
     }
+    setWarehouseDelete(null);
     refresh();
     notifyDataChanged(["warehouses", "inventory"]);
     toastSuccess(t("common.deletedSuccessfully"));
@@ -611,6 +628,21 @@ export default function WarehousesPage() {
           pageSize={PAGE_SIZE}
         />
       </div>
+
+      <GuardedDeleteDialog
+        open={Boolean(warehouseDelete)}
+        title={t("ui.deletePermanently")}
+        subject={warehouseDelete ? `المستودع «${warehouseDelete.name}»` : undefined}
+        consequences={[
+          t("ui.theWarehouseLeavesTheListsAndEveryPicker"),
+          t("ui.aWarehouseThatStillHoldsStockOrMovementsIsRefused"),
+          t("ui.toTakeItOutOfTheWayWithoutDeletingArchiveIt"),
+        ]}
+        busy={warehouseDeleteBusy}
+        error={warehouseDeleteError}
+        onCancel={() => { setWarehouseDelete(null); setWarehouseDeleteError(null); }}
+        onConfirm={deleteWarehouse}
+      />
     </div>
   );
 }

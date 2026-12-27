@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -54,6 +55,11 @@ async function DELETE__raw(request: Request, { params }: { params: Promise<{ id:
   }
 
   const { id } = await params;
+  // The dialog asks why before it sends; the reason rides on the change-log row.
+  const reasonBody = await request.clone().json().catch(() => null);
+  setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+    ? (reasonBody as { reason: string }).reason
+    : "");
   const existing = await prisma.account.findUnique({
     where: { id },
     select: { id: true, code: true, name: true, companyId: true },

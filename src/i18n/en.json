@@ -4704,7 +4704,13 @@
     "theProductAndItsOldMovementsStayInTheRecords": "The product itself and its old movements stay in the records as they are.",
     "theReturnedMachineLeavesTheTradeInList": "The returned machine leaves the trade-in list and stops appearing in the trade-in pickers.",
     "aReturnedMachineWithStockIsArchivedNotDeleted": "If it carries stock or a stock movement it is archived instead of deleted: it leaves the lists and its data stays.",
-    "itsStockAndItsOldMovementsStayInTheRecords": "The stock movement the workshop wrote and the tests attached to it stay in the records."
+    "itsStockAndItsOldMovementsStayInTheRecords": "The stock movement the workshop wrote and the tests attached to it stay in the records.",
+    "theWarehouseLeavesTheListsAndEveryPicker": "The warehouse leaves the lists and every warehouse picker, and stops appearing in stock takes and transfers.",
+    "aWarehouseThatStillHoldsStockOrMovementsIsRefused": "If it holds stock or movements the delete is refused and names what is inside — move or clear the balance first.",
+    "toTakeItOutOfTheWayWithoutDeletingArchiveIt": "To take it out of the way without deleting it, use Archive — it comes back whenever you restore it.",
+    "theAccountLeavesTheTreeAndTakesNoNewEntries": "The account leaves the chart of accounts and takes no new entries; the old entries that name it stay as they are.",
+    "anAccountWithEntriesOrAMappingIsRefused": "If it carries entries or is mapped to an accounting role the delete is refused and names the count — unmap it first, or deactivate it.",
+    "toStopUsingItWithoutDeletingDeactivateIt": "To keep it out of the pickers, make it inactive instead of deleting it — an account with movements cannot be deleted."
   },
   "guides": {
     "contentsNav": "Guides contents",

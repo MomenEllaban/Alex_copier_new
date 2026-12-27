@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useI18n, type TFn } from "@/i18n/context";
@@ -186,29 +187,44 @@ export default function AccountsPage() {
     await patchAccount(account.id, { isActive: !account.isActive });
   };
 
-  const deleteAccount = async (id: string, code: string, name: string) => {
-    // Nothing deletes without naming the record and what happens to it.
-    const ok = await confirmAction({
-      title: t("ui.confirmDeletingAccountP1P2", { p1: code, p2: name }),
-      message:
-        t("ui.theAccountWillBeRemoved"),
-    });
-    if (!ok) return;
+  // The one delete dialog: the account by code and name, what removing it does
+  // to the tree and to the entries that name it, and the reason.
+  const [accountDelete, setAccountDelete] = useState<{ id: string; code: string; name: string } | null>(null);
+  const [accountDeleteBusy, setAccountDeleteBusy] = useState(false);
+  const [accountDeleteError, setAccountDeleteError] = useState<string | null>(null);
+
+  const deleteAccount = (id: string, code: string, name: string) => {
+    setDeleteBlock(null);
+    setAccountDeleteError(null);
+    setAccountDelete({ id, code, name });
+  };
+
+  const deleteAccountConfirmed = async (reason: string) => {
+    const target = accountDelete;
+    if (!target) return;
+    const { id, code, name } = target;
     setBusy(true);
+    setAccountDeleteBusy(true);
     setDeleteBlock(null);
     try {
-      const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/accounts/${id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setDeleteBlock({ code, name, message: data?.error || t("ui.couldNotDeleteTheAccount") });
+        setAccountDeleteError(data?.error || t("ui.couldNotDeleteTheAccount"));
         return;
       }
+      setAccountDelete(null);
       toast.success(data?.message || t("ui.accountP1WasDeleted", { p1: code }));
       await load();
     } catch {
-      setDeleteBlock({ code, name, message: t("ui.theConnectionDroppedDuringThe") });
+      setAccountDeleteError(t("ui.theConnectionDroppedDuringThe"));
     } finally {
       setBusy(false);
+      setAccountDeleteBusy(false);
     }
   };
 
@@ -476,6 +492,21 @@ export default function AccountsPage() {
           />
         </>
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(accountDelete)}
+        title={t("ui.deletePermanently")}
+        subject={accountDelete ? `الحساب ${accountDelete.code} — ${accountDelete.name}` : undefined}
+        consequences={[
+          t("ui.theAccountLeavesTheTreeAndTakesNoNewEntries"),
+          t("ui.anAccountWithEntriesOrAMappingIsRefused"),
+          t("ui.toStopUsingItWithoutDeletingDeactivateIt"),
+        ]}
+        busy={accountDeleteBusy}
+        error={accountDeleteError}
+        onCancel={() => { setAccountDelete(null); setAccountDeleteError(null); }}
+        onConfirm={deleteAccountConfirmed}
+      />
     </div>
   );
 }
