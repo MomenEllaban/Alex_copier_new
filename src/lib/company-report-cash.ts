@@ -29,6 +29,13 @@ export function cashRemainders({ classifiedIn, classifiedOut, totalIn, totalOut 
   return {
     otherCashIn: round2(totalIn - classifiedIn),
     otherCashOut: round2(totalOut - classifiedOut),
+    /**
+     * True when the named categories claim more than the box moved. That is not a
+     * remainder, it is two figures counted on different bases — the report that
+     * read 0 in, 0 out and a -512,109 line beside a +511,609 one was exactly
+     * this. A remainder can only ever be what the categories did not name.
+     */
+    overClassified: round2(totalIn - classifiedIn) < 0 || round2(totalOut - classifiedOut) < 0,
   };
 }
 

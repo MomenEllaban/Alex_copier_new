@@ -711,9 +711,22 @@ async function GET__raw(
       : [];
 
     type CashMovement = (typeof cashMovements)[number];
+    // A voucher and its reversal are one movement that was undone, not two
+    // movements. The category lines and the totals have to agree on that, or one
+    // side counts a pair the other has dropped: the lines said 512,109 while the
+    // totals said 0, and the remainder line cancelled the total it belonged to.
+    const reversedCashIds = new Set(
+      cashMovements
+        .map((movement) => movement.reversedTransactionId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    const activeCashMovements = cashMovements.filter(
+      (movement) => !movement.reversedTransactionId && !reversedCashIds.has(movement.id),
+    );
+
     const netIn = (predicate: (movement: CashMovement) => boolean) =>
       round2(
-        cashMovements
+        activeCashMovements
           .filter(predicate)
           .reduce(
             (sum, movement) => sum + (movement.direction === "IN" ? movement.amount : -movement.amount),
@@ -722,7 +735,7 @@ async function GET__raw(
       );
     const netOut = (predicate: (movement: CashMovement) => boolean) =>
       round2(
-        cashMovements
+        activeCashMovements
           .filter(predicate)
           .reduce(
             (sum, movement) => sum + (movement.direction === "OUT" ? movement.amount : -movement.amount),
@@ -762,19 +775,6 @@ async function GET__raw(
         !movement.employeePaymentKind,
     );
 
-    // A voucher and its reversal are one movement that was undone, not two
-    // movements: the summary figures leave the pair out so a month where
-    // everything was reversed reads 0/0 here, on the treasury cards and in the
-    // cash-position report. The statement still lists both rows, because it is
-    // the ledger of what happened.
-    const reversedCashIds = new Set(
-      cashMovements
-        .map((movement) => movement.reversedTransactionId)
-        .filter((id): id is string => Boolean(id)),
-    );
-    const activeCashMovements = cashMovements.filter(
-      (movement) => !movement.reversedTransactionId && !reversedCashIds.has(movement.id),
-    );
     const treasuryTotalIn = round2(
       activeCashMovements.filter((m) => m.direction === "IN").reduce((sum, m) => sum + m.amount, 0),
     );

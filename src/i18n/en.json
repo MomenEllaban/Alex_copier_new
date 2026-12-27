@@ -44,8 +44,8 @@
     "workshopDaily": "Workshop daily book",
     "finance": "Finance",
     "treasury": "Treasury",
-    "treasuryReceipt": "Cash Receipt",
-    "treasuryPayment": "Cash Payment",
+    "treasuryReceipt": "Cash receipt voucher",
+    "treasuryPayment": "Cash payment voucher",
     "settlements": "Settlements",
     "reports": "Reports",
     "allReports": "All reports",
@@ -4691,7 +4691,8 @@
     "expectedNumber": "Expected number",
     "theNumberIsExpectedUntilTheSave": "This number is expected, not reserved: it is fixed when you save. If someone else saves first, the document takes the next number and this figure moves.",
     "insuranceIsOnWithNoRate": "The insurance switch is on and every rate is zero, so nothing would be deducted. Enter the employee and company shares first, or the save will be refused.",
-    "taxIsOnWithNoBrackets": "The tax switch is on and no bracket has a rate, so nothing would be deducted. Enter the tax brackets first, or the save will be refused."
+    "taxIsOnWithNoBrackets": "The tax switch is on and no bracket has a rate, so nothing would be deducted. Enter the tax brackets first, or the save will be refused.",
+    "coverageHint": "The rates live in the payroll policy (insurance and income tax). These two boxes say whether this employee is covered by them — with both off, the salary is calculated exactly as it is today, with no deduction."
   },
   "guides": {
     "contentsNav": "Guides contents",
