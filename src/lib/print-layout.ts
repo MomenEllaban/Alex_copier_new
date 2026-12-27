@@ -288,7 +288,9 @@ function totalsRow(columns: PrintColumn[], totals: PrintCell[] | undefined): str
     );
     index += span;
   }
-  return `<tfoot><tr class="totals">${cells.join("")}</tr></tfoot>`;
+  // A row of the same table, not a second table: the figures land under their own
+  // columns by construction instead of depending on two colgroups agreeing.
+  return `<tr class="totals">${cells.join("")}</tr>`;
 }
 
 const STYLE = `
@@ -325,16 +327,16 @@ tr { break-inside: avoid; page-break-inside: avoid; }
 .meta dt { color: #444; }
 .meta dt::after { content: ":"; }
 .meta dd { margin: 0; font-weight: 600; }
-.summary { display: grid; grid-template-columns: repeat(var(--sum-cols), 1fr); gap: 2.5mm; margin: 0 0 4mm; }
-.sum { border: 1px solid #000; padding: 2mm 2.5mm; display: flex; flex-direction: column; gap: 0.8mm; }
+.summary { display: grid; grid-template-columns: repeat(var(--sum-cols), 1fr); gap: 3mm; margin: 0 0 5mm; align-items: stretch; }
+.sum { border: 1px solid #000; padding: 3mm 3.5mm; min-height: 18mm; display: flex; flex-direction: column; justify-content: center; gap: 1.6mm; }
 .sum-strong { border-width: 2px; }
-.sum-label { font-size: 8pt; color: #333; }
-.sum-value { font-size: 11pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sum-label { font-size: 8.5pt; color: #333; line-height: 1.3; }
+.sum-value { font-size: 12.5pt; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead { display: table-header-group; }
 th, td { border-bottom: 1px solid #666; padding: 1.1mm 1.6mm; vertical-align: middle; }
 td { overflow-wrap: anywhere; }
-th { background: #e8e8e8; font-size: 7.6pt; font-weight: 700; border-bottom: 1.5px solid #000; line-height: 1.2; hyphens: manual; overflow-wrap: normal; }
+th { background: #e8e8e8; font-size: 7.6pt; font-weight: 700; border-bottom: 1.5px solid #000; line-height: 1.2; hyphens: manual; overflow-wrap: normal; white-space: nowrap; }
 td { font-size: 9pt; }
 td.num { font-variant-numeric: tabular-nums; }
 td.nowrap { white-space: nowrap; }
@@ -342,8 +344,8 @@ td.strong { font-weight: 700; }
 td.muted { color: #555; }
 tr.totals td { border-top: 2px solid #000; border-bottom: 2px solid #000; background: #e8e8e8; font-weight: 700; font-variant-numeric: tabular-nums; }
 .empty { border: 1px solid #666; border-top: 0; padding: 6mm; text-align: center; color: #444; }
-.signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; margin-top: 8mm; }
-.sign { border-top: 1px solid #000; padding-top: 1.5mm; font-size: 8.5pt; }
+.signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12mm; margin-top: 10mm; align-items: end; }
+.sign { border-top: 1px solid #000; padding-top: 2mm; font-size: 8.5pt; text-align: center; }
 @media print { html, body { margin: 0; } }
 `;
 
@@ -358,15 +360,16 @@ function documentHtml(input: PrintDocumentInput, labels: PrintLabels, first: boo
       </div>
     </header>`;
 
+  // The totals are the last row of the table itself: one row, once, after the
+  // last line — and lined up under the columns it totals, which a second table
+  // with its own colgroup kept getting wrong.
+  const totals = input.totals && input.totals.length > 0 && input.rows.length > 0
+    ? totalsRow(input.columns, input.totals)
+    : "";
+
   const body = input.rows.length === 0
     ? `<div class="empty">${esc(input.emptyText)}</div>`
-    : `<table class="grid">${colgroup}${tableHead(input.columns)}<tbody>${input.rows.map((row) => tableRow(input.columns, row)).join("")}</tbody></table>`;
-
-  // The totals are their own table so they land once, after the last row, and
-  // never repeat as a running footer on every page.
-  const totals = input.totals && input.totals.length > 0 && input.rows.length > 0
-    ? `<table class="grid totals-table">${colgroup}<tbody>${totalsRow(input.columns, input.totals)}</tbody></table>`
-    : "";
+    : `<table class="grid">${colgroup}${tableHead(input.columns)}<tbody>${input.rows.map((row) => tableRow(input.columns, row)).join("")}${totals}</tbody></table>`;
 
   const signatures = input.signatures && input.signatures.length > 0
     ? `<div class="signatures">${input.signatures.map((s) => `<div class="sign">${esc(s)}</div>`).join("")}</div>`
@@ -375,7 +378,7 @@ function documentHtml(input: PrintDocumentInput, labels: PrintLabels, first: boo
   // The totals and the signatures are one closing block: if they do not fit
   // under the last rows they move together, so a page never ends up carrying a
   // bare signature line with no figures above it.
-  const closing = totals || signatures ? `<div class="end-block">${totals}${signatures}</div>` : "";
+  const closing = signatures ? `<div class="end-block">${signatures}</div>` : "";
 
   return `<section class="doc${first ? " first" : ""}">${head}${summaryBlock(input.summary)}${body}${closing}</section>`;
 }
