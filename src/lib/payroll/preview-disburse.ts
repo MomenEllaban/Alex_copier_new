@@ -40,11 +40,22 @@ export async function previewDisbursePayrollRun(
           select: { id: true, name: true, currentBalance: true },
         });
 
+    // A preview cannot refuse on the balance: the whole point of showing it is
+    // that the reader decides. It posts with its own marker acceptance — the
+    // transaction is thrown away, so no approval row survives — and reports the
+    // shortfall as a warning line the reader answers when they confirm.
+    const previewOverdraft = options.overdraft?.confirmInsufficientBalance
+      ? options.overdraft
+      : {
+          confirmInsufficientBalance: true,
+          insufficientBalanceReason: options.overdraft?.insufficientBalanceReason ?? "معاينة — السبب بيتكتب عند التأكيد",
+        };
+
     const result = await disbursePayrollRun({
       runId,
       actorId,
       treasuryId: treasuryId ?? undefined,
-      overdraft: options.overdraft,
+      overdraft: previewOverdraft,
       client: tx as never,
     });
 
