@@ -74,7 +74,11 @@ export async function previewApprovePayrollRun(runId: string, actorId: string): 
         {
           label: "قيد الاستحقاق",
           before: "لا يوجد",
-          after: entry?.entryNumber ?? "قيد جديد",
+          // The entry number is allocated inside the save's own transaction, so
+          // the preview shows what it will be, not a number that a rolled-back
+          // transaction happened to take (it read JE-2026-I65VV3D7 and the save
+          // wrote JE-2026-HG0FUR1I).
+          after: entry ? "قيد جديد (رقمه بيتحدد عند الحفظ)" : "قيد جديد",
         },
       ],
       journal: entry
