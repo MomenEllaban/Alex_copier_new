@@ -38,7 +38,10 @@ describe("the list reports what the treasury says", () => {
 
 describe("the screen cannot offer a second payment", () => {
   it("the pay button needs an unpaid sheet by both measures", () => {
-    expect(page).toContain('{effectivePayrollStatus(r) === "LOCKED" && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (');
+    // The gate asks whether the accrual is in the books, not whether the sheet
+    // is locked: since the status column is read as it is (Momen, 28/12), an
+    // approved-but-unlocked sheet must still offer the payout step.
+    expect(page).toContain("{isPayrollRunPosted(r) && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (");
   });
 
   it("the paid pill carries the voucher, its amount and its date", () => {

@@ -66,6 +66,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import {
   canApprovePayrollRun, canLockPayrollRun,
   effectivePayrollStatus,
+  isPayrollRunPosted,
   isPayrollMonthUnfinished,
   latestPeriodEmployeeCount,
   payrollStatusLabel,
@@ -2362,7 +2363,12 @@ export default function ComprehensivePayrollPage() {
                                 flag: a sheet that was paid can never show the
                                 pay button again, and the voucher is one click
                                 away instead. */}
-                            {effectivePayrollStatus(r) === "LOCKED" && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (
+                            {/* Pay is reachable as soon as the accrual is in the
+                                books, whether the sheet is locked yet or still
+                                only approved: the accountant takes the steps in
+                                the order he wants, and the button says what it
+                                does. */}
+                            {isPayrollRunPosted(r) && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (
                               <button
                                 onClick={() => handleDisburseRun(r.id)}
                                 className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"

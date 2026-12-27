@@ -68,21 +68,23 @@ export function sumDisbursedPayrollNet(runs: { totalNet: number; disbursedAt?: u
 }
 
 /**
- * Approving a run posts its accrual, so a run can be in the journal while its
- * status column still says APPROVED. The screen showed that run as «معتمد» with
- * «قفل وترحيل» still on it, and the payout step never opened: the run was
- * posted in fact and stuck in appearance. The sheet's state is read from the
- * entry it actually has.
+ * The state of a sheet is the state in its status column.
+ *
+ * This used to read «has a journal entry» as LOCKED. Approving posts the accrual,
+ * so every approved run displayed as «مقفل · مرحّل» the moment it was approved:
+ * the lock step became unreachable, the payout button disappeared, and the
+ * accountant was told a sheet was closed when it was not. Momen chose the flow
+ * calculate → approve → lock → pay with every step reachable (28/12), and the
+ * rule behind it: the easiest, most flexible path for the accountant, with
+ * nothing hidden. So the column is read as it is, and the question «is the
+ * accrual in the journal?» is asked separately by isPayrollRunPosted — the
+ * payout step uses that answer, the status column does not.
  */
 export function effectivePayrollStatus(run: { status: string; journalEntryId?: string | null }): string {
-  if (run.status === "LOCKED") return "LOCKED";
-  if (run.journalEntryId && (run.status === "APPROVED" || run.status === "CALCULATED" || run.status === "DRAFT")) {
-    return "LOCKED";
-  }
   return run.status;
 }
 
 /** True when the accrual is in the journal, whatever the status column says. */
 export function isPayrollRunPosted(run: { status: string; journalEntryId?: string | null }): boolean {
-  return effectivePayrollStatus(run) === "LOCKED";
+  return Boolean(run.journalEntryId) || run.status === "LOCKED";
 }

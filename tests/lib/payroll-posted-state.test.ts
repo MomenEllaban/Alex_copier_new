@@ -2,27 +2,35 @@ import { describe, expect, it } from "vitest";
 import { effectivePayrollStatus, isPayrollRunPosted, canLockPayrollRun, canApprovePayrollRun } from "@/lib/payroll-status";
 
 /**
- * A real sheet was posted in fact and stuck in appearance: approving posts the
- * accrual, so the run had a journal entry while its status still said APPROVED.
- * The screen showed «معتمد» with «قفل وترحيل» still on it, and the payout step
- * never opened. The state is read from the entry the run actually has.
+ * حالة الكشف بتتقرأ من عمود الحالة، والقيد بيتسأل عنه لوحده.
+ *
+ * This file used to pin the opposite: «has a journal entry» was read as LOCKED,
+ * because approving posts the accrual and the payout step would not open on a
+ * run that looked merely approved. That fixed the payout button and broke the
+ * flow: every approved sheet displayed «مقفل · مرحّل», the lock step became
+ * unreachable, and a sheet that was not closed was shown as closed. Momen chose
+ * the flow calculate → approve → lock → pay with every step reachable (28/12),
+ * so the status column is now read as it is, and the payout step asks
+ * isPayrollRunPosted instead — which is the question it actually had.
  */
-describe("a payroll sheet's state comes from its journal entry", () => {
-  it("treats a run with an entry as posted even when the column says approved", () => {
+describe("a payroll sheet's state is its status column", () => {
+  it("reads an approved run with an entry as approved", () => {
     const run = { status: "APPROVED", journalEntryId: "cmy1i885x002707lc850kedrr" };
-    expect(effectivePayrollStatus(run)).toBe("LOCKED");
-    expect(isPayrollRunPosted(run)).toBe(true);
+    expect(effectivePayrollStatus(run)).toBe("APPROVED");
   });
 
-  it("leaves a genuinely approved run without an entry as approved", () => {
-    expect(effectivePayrollStatus({ status: "APPROVED", journalEntryId: null })).toBe("APPROVED");
+  it("still knows the accrual is in the journal, which is what pay needs", () => {
+    expect(isPayrollRunPosted({ status: "APPROVED", journalEntryId: "je-1" })).toBe(true);
     expect(isPayrollRunPosted({ status: "APPROVED", journalEntryId: null })).toBe(false);
   });
 
-  it("hides the lock button once the run is posted, so it cannot be pressed twice", () => {
-    const posted = { status: "APPROVED", journalEntryId: "je-1" };
-    expect(canLockPayrollRun(effectivePayrollStatus(posted))).toBe(false);
-    expect(canApprovePayrollRun(effectivePayrollStatus(posted))).toBe(false);
+  it("keeps the lock step reachable on an approved run", () => {
+    expect(canLockPayrollRun(effectivePayrollStatus({ status: "APPROVED", journalEntryId: "je-1" }))).toBe(true);
+  });
+
+  it("does not offer approve or lock twice", () => {
+    expect(canApprovePayrollRun(effectivePayrollStatus({ status: "APPROVED", journalEntryId: "je-1" }))).toBe(false);
+    expect(canLockPayrollRun(effectivePayrollStatus({ status: "LOCKED", journalEntryId: "je-1" }))).toBe(false);
   });
 
   it("keeps the normal steps open for a draft run", () => {
