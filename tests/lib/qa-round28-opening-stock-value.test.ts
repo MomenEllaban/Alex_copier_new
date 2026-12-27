@@ -1,5 +1,5 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "fs";
 import path from "path";
 
 /**
@@ -32,8 +32,11 @@ describe("what counts as opening stock", () => {
 
   it("nothing is posted by the stock movement itself", () => {
     // One value, one entry: the movement records units, this screen posts value.
-    expect(route).toContain("stockValue,");
-    expect(route).toContain('resolveAccountId(tx, companyId, "INVENTORY")');
+    // The posting moved into the service the preview also runs, so the assertion
+    // follows it there.
+    const service = readFileSync("src/lib/accounting/opening-balances-service.ts", "utf8");
+    expect(service).toContain("stockValue,");
+    expect(service).toContain('resolveAccountId(tx, companyId, "INVENTORY")');
   });
 });
 

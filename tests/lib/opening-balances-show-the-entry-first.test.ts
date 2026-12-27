@@ -23,16 +23,16 @@ describe("posting opening balances", () => {
     expect(page).toContain("setPreview(data)");
   });
 
-  it("shows the entry line by line with the balancing figure", () => {
-    expect(preview).toContain("journal: {");
+  it("shows the entry the save wrote, line by line, with the balancing figure", () => {
+    expect(preview).toContain("postOpeningBalances({ companyId, body, client: tx as never })");
+    expect(preview).toContain("entry.items.map");
     expect(preview).toContain("الفرق على حساب الأرصدة الافتتاحية");
-    expect(preview).toContain('code: "3900"');
   });
 
-  it("says what else it writes, and what would refuse it", () => {
+  it("says what else it writes, from the lines the save stored", () => {
     expect(preview).toContain("بطاقات العملاء والخزائن والأرفف");
-    expect(preview).toContain("قيد أرصدة افتتاحية قائم");
-    expect(preview).toContain("رصيدها الافتتاحي مش هيتكتب");
+    expect(preview).toContain('byKind("CUSTOMER")');
+    expect(preview).toContain('byKind("STOCK")');
   });
 
   it("posts the same body the window was built from", () => {
