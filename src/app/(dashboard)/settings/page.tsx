@@ -20,7 +20,6 @@ import FormModal from "@/components/FormModal";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -531,31 +530,6 @@ setUserDelete(null);
 
   // The users table exported but never printed. Both read the same columns so
   // the sheet and the file cannot drift apart.
-  const printUsers = async () => {
-    const headers = [
-      t("settings.fullName"),
-      t("settings.colUser"),
-      t("settings.colRole"),
-      t("settings.colCompany"),
-      t("settings.colStatus"),
-    ];
-    const rows = users.map((u) => [
-      u.name,
-      u.phone,
-      u.roleRef?.name || ROLE_LABELS_AR[u.role as keyof typeof ROLE_LABELS_AR] || u.role,
-      companies.find((c) => c.id === u.companyId)?.nameAr
-        || companies.find((c) => c.id === u.companyId)?.name
-        || t("settings.noCompany"),
-      u.isActive ? t("settings.active") : t("settings.inactive"),
-    ]);
-    await printHtmlPage(
-      buildPrintTable(t("users.title"), headers, rows, locale, [
-        { label: t("ui.rowsPrinted"), value: String(rows.length) },
-      ]),
-      t("users.title"),
-    );
-  };
-
   // The role a user already has is always one of the choices, even when this
   // viewer may not hand it out. Without it the select had nothing to show for a
   // company manager and painted the first option instead, so the dialog said
@@ -706,14 +680,18 @@ setUserDelete(null);
                 {t("settings.addUser")}
               </button>
               <RefreshButton onRefresh={refresh} refreshing={refreshing} className="md:ms-2" />
-              <button
-                type="button"
-                onClick={() => void printUsers()}
-                disabled={users.length === 0}
-                className="md:ms-2 inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              {/* A link to the users page: a tab opened after an await had no
+                  document in it, which is what printed blank. */}
+              <a
+                href={`/print/users?lang=${locale === "en" ? "en" : "ar"}`}
+                target="_blank"
+                rel="noopener"
+                aria-disabled={users.length === 0}
+                onClick={(event) => { if (users.length === 0) event.preventDefault(); }}
+                className={`md:ms-2 inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 ${users.length === 0 ? "pointer-events-none opacity-50" : ""}`}
               >
                 <Printer size={15} /> {t("ui.print")}
-              </button>
+              </a>
               <ExportButton
                 filename="users"
                 disabled={users.length === 0}
