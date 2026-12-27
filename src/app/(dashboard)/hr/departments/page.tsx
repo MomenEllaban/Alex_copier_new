@@ -11,7 +11,6 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -290,58 +289,6 @@ export default function DepartmentsPage() {
   const companyName = (companyId?: string | null) =>
     companies.find((c) => c.id === companyId)?.name ?? "";
 
-  const printJobTitles = async () => {
-    const headers = [
-      t("hr.departments.jobCodeTh"),
-      t("hr.departments.jobTitleTh"),
-      t("hr.departments.jobDeptTh"),
-    ];
-    const body = jobTitles.map((j) => [
-      j.code,
-      dir === "rtl" ? j.titleAr || j.title : j.title,
-      j.Department?.nameAr || j.Department?.name || t("hr.departments.general"),
-    ]);
-    await printHtmlPage(
-      buildPrintTable(t("hr.departments.jobSection"), headers, body, locale, [
-        { label: t("ui.rowsPrinted"), value: String(body.length) },
-      ]),
-      t("hr.departments.jobSection"),
-    );
-  };
-
-  const exportJobTitles = () => ({
-    headers: [
-      t("hr.departments.jobCodeTh"),
-      t("hr.departments.jobTitleTh"),
-      t("hr.departments.jobDeptTh"),
-    ],
-    rows: jobTitles.map((j) => [
-      j.code,
-      dir === "rtl" ? j.titleAr || j.title : j.title,
-      j.Department?.nameAr || j.Department?.name || t("hr.departments.general"),
-    ]),
-  });
-
-  const printDepartments = async () => {
-    const headers = [
-      t("hr.departments.deptCodeTh"),
-      t("hr.departments.deptNameTh"),
-      t("hr.departments.deptCompanyTh"),
-      t("hr.departments.deptCountTh"),
-    ];
-    const body = displayDepartments.map((d) => [
-      d.code,
-      dir === "rtl" ? d.nameAr || d.name : d.name,
-      companyName(d.companyId) || t("hr.departments.deptCompanyMissing"),
-      String(d._count?.Employees || 0),
-    ]);
-    await printHtmlPage(
-      buildPrintTable(t("hr.departments.deptSection"), headers, body, locale, [
-        { label: t("ui.rowsPrinted"), value: String(body.length) },
-      ]),
-      t("hr.departments.deptSection"),
-    );
-  };
 
   const exportDepartments = () => ({
     headers: [
@@ -409,14 +356,16 @@ export default function DepartmentsPage() {
             <Building2 className="text-blue-600 shrink-0" size={20} />
             {t("hr.departments.deptSection")}
             <span className="ms-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void printDepartments()}
-                disabled={displayDepartments.length === 0}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              <a
+                href={`/print/departments/departments?lang=${locale === "en" ? "en" : "ar"}`}
+                target="_blank"
+                rel="noopener"
+                aria-disabled={displayDepartments.length === 0}
+                onClick={(event) => { if (displayDepartments.length === 0) event.preventDefault(); }}
+                className={`inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 ${displayDepartments.length === 0 ? "pointer-events-none opacity-50" : ""}`}
               >
                 <Printer size={14} /> {t("ui.print")}
-              </button>
+              </a>
               <ExportButton filename="departments" getExport={exportDepartments} disabled={displayDepartments.length === 0} />
             </span>
           </h2>
@@ -502,14 +451,16 @@ export default function DepartmentsPage() {
             <Briefcase className="text-emerald-600 shrink-0" size={20} />
             {t("hr.departments.jobSection")}
             <span className="ms-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void printJobTitles()}
-                disabled={jobTitles.length === 0}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              <a
+                href={`/print/departments/job-titles?lang=${locale === "en" ? "en" : "ar"}`}
+                target="_blank"
+                rel="noopener"
+                aria-disabled={jobTitles.length === 0}
+                onClick={(event) => { if (jobTitles.length === 0) event.preventDefault(); }}
+                className={`inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 ${jobTitles.length === 0 ? "pointer-events-none opacity-50" : ""}`}
               >
                 <Printer size={14} /> {t("ui.print")}
-              </button>
+              </a>
               <ExportButton filename="job-titles" getExport={exportJobTitles} disabled={jobTitles.length === 0} />
             </span>
           </h2>
