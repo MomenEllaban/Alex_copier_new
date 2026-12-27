@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { Prisma } from "@/generated/prisma/client";
@@ -388,6 +389,11 @@ async function POST__raw(request: Request) {
 
 async function DELETE__raw(request: Request) {
   try {
+    // The dialog asks why before it sends; the reason rides on the change-log row.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
     const actor = await requireAction("inventory", "delete");
     if (!actor) {
       const authed = await requireAuth();

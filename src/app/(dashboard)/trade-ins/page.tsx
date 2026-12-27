@@ -12,8 +12,8 @@ import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
-import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
+import FormModal from "@/components/FormModal";
 import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import {
@@ -259,14 +259,39 @@ export default function TradeInsPage() {
     }
   };
 
+  // The one delete dialog: the returned machine by name, what removing it does
+  // to its stock and to the movement row the workshop wrote, and the reason.
+  const [tradeInDelete, setTradeInDelete] = useState<{ id: string; name: string } | null>(null);
+  const [tradeInDeleteBusy, setTradeInDeleteBusy] = useState(false);
+  const [tradeInDeleteError, setTradeInDeleteError] = useState<string | null>(null);
+
   const handleDelete = async (id: string) => {
     const product = products.find((row) => row.id === id);
     if (product && openReplacementDelete(product)) return;
-    if (!(await confirmAction({ message: t("tradeIns.deleteConfirm") }))) return;
+    setTradeInDeleteError(null);
+    setTradeInDelete({ id, name: product?.name ?? id });
+  };
+
+  const deleteTradeIn = async (reason: string) => {
+    const target = tradeInDelete;
+    if (!target) return;
+    const id = target.id;
+    setTradeInDeleteBusy(true);
+    setTradeInDeleteError(null);
     try {
-      const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/products/${id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error);
+      if (!res.ok) {
+        setTradeInDeleteBusy(false);
+        setTradeInDeleteError(data?.error ?? t("tradeIns.deleteFailed"));
+        return;
+      }
+      setTradeInDelete(null);
+      setTradeInDeleteBusy(false);
       // A returned machine always has stock and a movement row against it, so
       // the server archives it rather than deleting. Dropping the row locally
       // would leave it back on screen after a refresh, so say what happened.
@@ -280,7 +305,8 @@ export default function TradeInsPage() {
       refresh();
       notifyDataChanged(["trade-ins", "products", "inventory"]);
     } catch (e) {
-      toastError(e instanceof Error && e.message ? e.message : t("tradeIns.deleteFailed"));
+      setTradeInDeleteBusy(false);
+      setTradeInDeleteError(e instanceof Error && e.message ? e.message : t("tradeIns.deleteFailed"));
     }
   };
 
@@ -547,6 +573,22 @@ export default function TradeInsPage() {
           />
         </div>
       </div>
+
+      {/* View Modal */}
+      <GuardedDeleteDialog
+        open={Boolean(tradeInDelete)}
+        title={t("ui.deletePermanently")}
+        subject={tradeInDelete ? `«${tradeInDelete.name}»` : undefined}
+        consequences={[
+          t("ui.theReturnedMachineLeavesTheTradeInList"),
+          t("ui.aReturnedMachineWithStockIsArchivedNotDeleted"),
+          t("ui.itsStockAndItsOldMovementsStayInTheRecords"),
+        ]}
+        busy={tradeInDeleteBusy}
+        error={tradeInDeleteError}
+        onCancel={() => { setTradeInDelete(null); setTradeInDeleteError(null); }}
+        onConfirm={deleteTradeIn}
+      />
 
       {/* View Modal */}
       {showView && (

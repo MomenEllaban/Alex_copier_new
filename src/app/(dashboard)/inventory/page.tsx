@@ -14,6 +14,7 @@ import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton, { type ExportPayload } from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useRouter } from "next/navigation";
 import { useResolvedUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
@@ -220,6 +221,34 @@ export default function InventoryPage() {
     fetchInventory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlParamsReady, page, companyFilter, warehouseFilter, stockFilter, search, urlParams.product]);
+  // The one delete dialog: the row by product and warehouse, what removing it
+  // does to the balance the report reads, and the reason.
+  const [inventoryDelete, setInventoryDelete] = useState<InventoryItem | null>(null);
+  const [inventoryDeleteBusy, setInventoryDeleteBusy] = useState(false);
+  const [inventoryDeleteError, setInventoryDeleteError] = useState<string | null>(null);
+
+  const deleteInventoryRow = async (reason: string) => {
+    const row = inventoryDelete;
+    if (!row) return;
+    setInventoryDeleteBusy(true);
+    setInventoryDeleteError(null);
+    const res = await fetch(`/api/inventory?id=${encodeURIComponent(row.id)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    const payload = await res.json().catch(() => null);
+    setInventoryDeleteBusy(false);
+    if (!res.ok) {
+      setInventoryDeleteError(apiErrorMessage(payload, t));
+      return;
+    }
+    setInventoryDelete(null);
+    toastSuccess(t("common.deletedSuccessfully"));
+    refresh();
+    notifyDataChanged(["inventory", "warehouses"]);
+  };
+
   const { refresh, refreshing } = useAutoRefresh(fetchInventory, ["inventory", "products", "purchases", "returns", "warehouses", "sales"]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -588,18 +617,7 @@ export default function InventoryPage() {
                     <td className="px-4 py-3 text-sm">
                       <button
                         type="button"
-                        onClick={async () => {
-                          if (!(await confirmAction({ message: t("ui.areYouSureYouWant_11", { p1: item.product?.name || item.productId, p2: item.warehouse?.name || item.warehouseId }) }))) return;
-                          const res = await fetch(`/api/inventory?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
-                          const payload = await res.json().catch(() => null);
-                          if (!res.ok) {
-                            toastError(apiErrorMessage(payload, t));
-                            return;
-                          }
-                          toastSuccess(t("common.deletedSuccessfully"));
-                          refresh();
-                          notifyDataChanged(["inventory", "warehouses"]);
-                        }}
+                        onClick={() => { setInventoryDeleteError(null); setInventoryDelete(item); }}
                         className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
                         title={t("common.delete")}
                         aria-label={t("common.delete")}
@@ -626,6 +644,21 @@ export default function InventoryPage() {
           <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={total} pageSize={PAGE_SIZE} />
         </div>
       </div>
+
+      <GuardedDeleteDialog
+        open={Boolean(inventoryDelete)}
+        title={t("ui.deletePermanently")}
+        subject={inventoryDelete ? `${inventoryDelete.product?.name || inventoryDelete.productId} · ${inventoryDelete.warehouse?.name || inventoryDelete.warehouseId}` : undefined}
+        consequences={[
+          t("ui.theStockRowLeavesTheWarehouseAndItsBalanceGoes"),
+          t("ui.aStockRowWithRecordedMovementsIsRefused"),
+          t("ui.theProductAndItsOldMovementsStayInTheRecords"),
+        ]}
+        busy={inventoryDeleteBusy}
+        error={inventoryDeleteError}
+        onCancel={() => { setInventoryDelete(null); setInventoryDeleteError(null); }}
+        onConfirm={deleteInventoryRow}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import { withApiErrors, authFailure, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setAuditReason } from "@/lib/audit-context";
 import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import {
@@ -344,6 +345,11 @@ async function DELETE__raw(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // The dialog asks why before it sends; the reason rides on the change-log row.
+    const reasonBody = await request.clone().json().catch(() => null);
+    setAuditReason(typeof (reasonBody as { reason?: unknown } | null)?.reason === "string"
+      ? (reasonBody as { reason: string }).reason
+      : "");
     const actor = (await requireAction("products", "delete")) ?? (await requireAction("inventory", "delete"));
     if (!actor) {
       const authed = await requireAuth();

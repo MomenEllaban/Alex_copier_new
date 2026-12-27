@@ -4698,7 +4698,13 @@
     "aSupplierThatStillHasInvoicesOrVouchersIsArchived": "If he still has invoices or vouchers that carry an effect, he is archived instead: he leaves the lists, his data stays, and you can restore him.",
     "theMachineLeavesTheListsAndItsSerialIsFreed": "The machine leaves the machine list and every picker, and its serial number is freed.",
     "aMachineWithAContractServiceOrMovementIsRefused": "If it carries a contract, a service request or a movement the delete is refused and names what holds it — a machine with history cannot be deleted.",
-    "theMachinesCountersAndTestHistoryStayInTheRecords": "Its counters and its customers' tests stay in the records as they are."
+    "theMachinesCountersAndTestHistoryStayInTheRecords": "Its counters and its customers' tests stay in the records as they are.",
+    "theStockRowLeavesTheWarehouseAndItsBalanceGoes": "The stock row leaves this warehouse and the product's balance in it goes to zero — no report reading it will show it again.",
+    "aStockRowWithRecordedMovementsIsRefused": "If it has recorded stock movements the delete is refused — correct the balance with an adjustment movement instead of deleting the row.",
+    "theProductAndItsOldMovementsStayInTheRecords": "The product itself and its old movements stay in the records as they are.",
+    "theReturnedMachineLeavesTheTradeInList": "The returned machine leaves the trade-in list and stops appearing in the trade-in pickers.",
+    "aReturnedMachineWithStockIsArchivedNotDeleted": "If it carries stock or a stock movement it is archived instead of deleted: it leaves the lists and its data stays.",
+    "itsStockAndItsOldMovementsStayInTheRecords": "The stock movement the workshop wrote and the tests attached to it stay in the records."
   },
   "guides": {
     "contentsNav": "Guides contents",
