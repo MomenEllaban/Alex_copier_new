@@ -4,6 +4,7 @@ import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany, resolveTreasuryTargetCompany } from "@/lib/company-scope";
 import { formatNumberAr } from "@/lib/format-number";
 import { previewInRollback } from "@/lib/preview";
+import { prisma } from "@/lib/prisma";
 import {
   TreasuryError,
   postTreasuryTransaction,
@@ -26,6 +27,14 @@ const VOUCHER_LABELS: Record<string, string> = {
   PAYMENT: "سند صرف نقدية",
   TRANSFER: "تحويل بين خزنتين",
 };
+
+/**
+ * The reason the preview itself writes when it posts inside the rollback.
+ *
+ * The save needs the reader's own written reason; a preview has nobody to ask,
+ * and it is rolled back, so it posts with this marker. Nothing of it survives.
+ */
+const PREVIEW_OVERDRAFT_REASON = "معاينة أثر السند قبل الحفظ";
 
 const PARTY_LABELS: Record<string, string> = {
   CUSTOMER: "العميل",
@@ -66,6 +75,19 @@ async function POST__raw(request: Request) {
     const transactionDate = body.transactionDate ? new Date(body.transactionDate) : new Date();
 
     if (voucherType === "TRANSFER") {
+      // A transfer out of a box that cannot cover it is a warning too, not a
+      // refusal: without the confirmation the posting refuses, the preview
+      // answered 409, and the screen was left with a dead confirm button.
+      const fromRow = body.fromTreasuryId
+        ? await prisma.treasury.findUnique({
+            where: { id: body.fromTreasuryId },
+            select: { id: true, name: true, currentBalance: true },
+          })
+        : null;
+      const fromName = fromRow?.name ?? "";
+      const fromBefore = money(fromRow?.currentBalance);
+      const shortOfFunds = Boolean(fromRow) && amount > 0 && fromBefore < amount;
+      const fromAfter = shortOfFunds ? money(fromBefore - amount) : fromBefore;
       const preview = await previewInRollback<ImpactPreview>(async (tx) => {
         const before = await tx.treasury.findMany({
           where: { id: { in: [body.fromTreasuryId, body.toTreasuryId].filter(Boolean) } },
@@ -80,9 +102,12 @@ async function POST__raw(request: Request) {
           description,
           createdBy: actor.id,
           allowNegativeOverride: Boolean(body.allowNegativeOverride),
-          confirmInsufficientBalance: body.confirmInsufficientBalance === true,
-          insufficientBalanceReason:
-            typeof body.insufficientBalanceReason === "string" ? body.insufficientBalanceReason : undefined,
+          confirmInsufficientBalance: shortOfFunds || body.confirmInsufficientBalance === true,
+          insufficientBalanceReason: shortOfFunds
+            ? PREVIEW_OVERDRAFT_REASON
+            : typeof body.insufficientBalanceReason === "string"
+              ? body.insufficientBalanceReason
+              : undefined,
         });
         const byId = new Map(before.map((row) => [row.id, row]));
         const legs = [result.outTx, result.inTx];
@@ -97,6 +122,11 @@ async function POST__raw(request: Request) {
         const warnings = effects
           .filter((line) => typeof line.after === "number" && line.after < 0)
           .map((line) => `${line.label} هتبقى سالبة بعد التحويل (${formatNumberAr(line.after)} ج.م).`);
+        if (shortOfFunds && fromName) {
+          warnings.unshift(
+            `رصيد «${fromName}» ${formatNumberAr(money(fromBefore))} ج.م والمبلغ المحوّل ${formatNumberAr(money(amount))} ج.م. لو كمّلت، رصيد الخزينة هيبقى ${formatNumberAr(money(fromAfter))} ج.م، وهنسألك عن سبب الصرف على المكشوف قبل الحفظ.`,
+          );
+        }
         return {
           kind: VOUCHER_LABELS.TRANSFER,
           reference: null,
@@ -126,6 +156,16 @@ async function POST__raw(request: Request) {
             : null
         : null;
 
+      // A payment above the balance is a warning, not a refusal (Momen, 27/12):
+      // the preview shows the balance the box lands on and the save asks for the
+      // written reason. Without the confirmation below, the posting refused, the
+      // preview answered 409, and the screen was left with a dead confirm button
+      // and a heading saying the effect could not be shown.
+      const balanceBefore = money(treasury?.currentBalance);
+      const posted = body.status !== "PENDING";
+      const shortOfFunds =
+        posted && voucherType !== "RECEIPT" && amount > 0 && balanceBefore < amount;
+
       const voucher = await postTreasuryTransaction(tx, {
         companyId,
         treasuryId: body.treasuryId,
@@ -144,9 +184,12 @@ async function POST__raw(request: Request) {
         purchaseOrderId: body.purchaseOrderId ?? undefined,
         createdBy: actor.id,
         allowNegativeOverride: Boolean(body.allowNegativeOverride),
-        confirmInsufficientBalance: body.confirmInsufficientBalance === true,
-        insufficientBalanceReason:
-          typeof body.insufficientBalanceReason === "string" ? body.insufficientBalanceReason : undefined,
+        confirmInsufficientBalance: shortOfFunds || body.confirmInsufficientBalance === true,
+        insufficientBalanceReason: shortOfFunds
+          ? PREVIEW_OVERDRAFT_REASON
+          : typeof body.insufficientBalanceReason === "string"
+            ? body.insufficientBalanceReason
+            : undefined,
       });
 
       const partyAfter =
@@ -185,7 +228,11 @@ async function POST__raw(request: Request) {
 
       const warnings: string[] = [];
       const afterBalance = money(voucher.balanceAfter as number | null);
-      if (afterBalance < 0) {
+      if (shortOfFunds) {
+        warnings.push(
+          `رصيد «${treasury?.name ?? ""}» ${formatNumberAr(balanceBefore)} ج.م والمبلغ ${formatNumberAr(money(amount))} ج.م. لو كمّلت، رصيد الخزينة هيبقى ${formatNumberAr(afterBalance)} ج.م، وهنسألك عن سبب الصرف على المكشوف قبل الحفظ.`,
+        );
+      } else if (afterBalance < 0) {
         warnings.push(`رصيد الخزينة بعد العملية ${formatNumberAr(afterBalance)} ج.م — هيبقى سالب.`);
       }
 

@@ -13,9 +13,11 @@ class PreviewRollback extends Error {}
  * thing back — so the preview reads the service's own result (balances, journal
  * lines, created rows) while the database keeps nothing.
  *
- * A refusal the save would hit (a locked period, an overdraft) is not swallowed:
- * it comes back as the error the screen shows, because that refusal is the most
- * useful thing a preview can tell someone.
+ * A refusal the save would hit (a locked period, a missing account) is not
+ * swallowed: it comes back as the error the screen shows, because that refusal is
+ * the most useful thing a preview can tell someone. A treasury going below zero
+ * is not a refusal any more (Momen, 27/12): the caller posts with the preview's
+ * own confirmation and reports the shortfall as a warning line.
  */
 /** A preview may not hold a user waiting: it gives up and says so instead. */
 export const PREVIEW_TIMEOUT_MS = 15_000;
