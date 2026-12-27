@@ -97,7 +97,7 @@ async function GET__raw(request: Request) {
         prisma.serviceRequest.findMany({
           where,
           include,
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           skip: (page - 1) * pageSize,
           take: pageSize,
         }),
@@ -120,7 +120,7 @@ async function GET__raw(request: Request) {
     const serviceRequests = await prisma.serviceRequest.findMany({
       where,
       include,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
     return NextResponse.json(serviceRequests);
   } catch (error) {

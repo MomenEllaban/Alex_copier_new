@@ -71,7 +71,7 @@ async function GET__raw(request?: Request) {
               purchaseOrder: { select: { id: true, orderNumber: true, total: true, paidAmount: true } },
               purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
             },
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             skip: (page - 1) * pageSize,
             take: pageSize,
           }),
@@ -117,7 +117,7 @@ async function GET__raw(request?: Request) {
         purchaseOrder: { select: { id: true, orderNumber: true, total: true, paidAmount: true } },
         purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
 
     return NextResponse.json(returns);

@@ -90,7 +90,7 @@ async function GET__raw(request: Request) {
               },
             },
           },
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           skip: (page - 1) * pageSize,
           take: pageSize,
         }),
@@ -134,7 +134,7 @@ async function GET__raw(request: Request) {
           },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
     return NextResponse.json(expenses);
   } catch {
