@@ -1089,16 +1089,38 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  const [payPreview, setPayPreview] = useState<ImpactPreview | null>(null);
+  const [payTargetId, setPayTargetId] = useState("");
+
+  /**
+   * Paying the sheet is the step that moves cash. The window shows the box going
+   * down by the net, the voucher that will appear and the entry that clears the
+   * payable — from the server running the same disburse inside a rolled-back
+   * transaction.
+   */
   const handleDisburseRun = async (runId: string) => {
     if (!disburseSave.begin()) return;
     try {
-      const ok = await confirmAction({
-        title: t("ui.payTheRunSSalaries"),
-        message:
-          t("ui.theNetSalariesOfThis"),
+      const res = await fetch("/api/hr/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "preview-disburse", runId }),
       });
-      if (!ok) return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || t("ui.failedToPayTheSalaries"));
+      setPayTargetId(runId);
+      setPayPreview(data as ImpactPreview);
+    } catch (err) {
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
+    } finally {
+      disburseSave.end();
+    }
+  };
 
+  const confirmDisburseRun = async () => {
+    const runId = payTargetId;
+    if (!runId || !disburseSave.begin()) return;
+    try {
       const res = await fetch("/api/hr/payroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1108,6 +1130,8 @@ export default function ComprehensivePayrollPage() {
       if (!res.ok) throw new Error(data.error || t("ui.failedToPayTheSalaries"));
 
       toastSuccess(t("ui.theRunSSalariesWere"));
+      setPayPreview(null);
+      setPayTargetId("");
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
@@ -4410,6 +4434,16 @@ export default function ComprehensivePayrollPage() {
         busy={advDeleteBusy}
         onCancel={() => setAdvDelete(null)}
         onConfirm={(reason) => void handleAdvanceDelete(reason)}
+      />
+      <ImpactPreviewDialog
+        open={Boolean(payPreview)}
+        preview={payPreview}
+        busy={false}
+        onCancel={() => {
+          setPayPreview(null);
+          setPayTargetId("");
+        }}
+        onConfirm={() => void confirmDisburseRun()}
       />
       <ImpactPreviewDialog
         open={Boolean(approvePreview)}

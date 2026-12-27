@@ -1506,10 +1506,14 @@ export async function cancelPayrollRun(
   }, { timeout: 60_000, maxWait: 15_000 });
 }
 
-export async function disbursePayrollRun(options: DisbursePayrollOptions) {
+export async function disbursePayrollRun(options: DisbursePayrollOptions & { client?: PayrollClient }) {
   const { runId, actorId } = options;
+  // A preview passes the transaction it will roll back: the reads and the writes
+  // of one payout then happen on the same client, so the figures it shows are the
+  // figures the save produces.
+  const db = options.client ?? prisma;
 
-  const run = await prisma.payrollRun.findUnique({
+  const run = await db.payrollRun.findUnique({
     where: { id: runId },
     include: { Period: true },
   });
@@ -1524,7 +1528,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
     throw new Error("يجب قفل كشف الرواتب واعتماده قبل الصرف");
   }
   if (run.status !== "LOCKED") {
-    await prisma.payrollRun.update({
+    await db.payrollRun.update({
       where: { id: run.id },
       data: { status: "LOCKED", lockedAt: run.lockedAt ?? new Date(), lockedBy: run.lockedBy ?? actorId ?? null },
     });
@@ -1545,11 +1549,11 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
   // account credited while the cash box moved — two different places for one
   // payment.
   const payrollTreasury = options.treasuryId
-    ? await prisma.treasury.findFirst({
+    ? await db.treasury.findFirst({
         where: { id: options.treasuryId, companyId: run.companyId, isActive: true },
         select: { id: true, name: true, accountId: true },
       })
-    : await requireCompanyTreasury(prisma as never, run.companyId);
+    : await requireCompanyTreasury(db as never, run.companyId);
   if (!payrollTreasury) {
     throw new Error("مفيش خزينة تابعة لشركة الكشف تصرف منها الرواتب. اضبط خزينة الشركة الأول.");
   }
@@ -1568,7 +1572,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
   // The treasury account has to belong to the same company as the run —
   // otherwise the disbursement would move money in one company's books to
   // pay another company's employees.
-  const treasuryAccount = await prisma.account.findFirst({
+  const treasuryAccount = await db.account.findFirst({
     where: { id: treasuryAccountId, companyId: run.companyId, isActive: true },
     select: { id: true, name: true },
   });
@@ -1579,8 +1583,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
   const entryNumber = `JV-PAYOUT-${run.Period.year}-${String(run.Period.month).padStart(2, "0")}-${run.id.slice(-4).toUpperCase()}`;
   const description = `صرف رواتب وأجور شهر ${run.Period.month}/${run.Period.year}`;
 
-  return auditTransaction(
-    async (tx) => {
+  const runPayout = async (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => {
       // Claim the payout inside the transaction, before anything is posted.
       // `disbursedAt` was only read above, outside the transaction: two clicks
       // in the same frame both read null and both paid the whole sheet — two
@@ -1676,7 +1679,10 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
         run: paidRun,
         journalEntry,
       };
-    },
-    { timeout: 45000, maxWait: 15000 }
-  );
+  };
+
+  // A preview joins the transaction it will roll back; a real save keeps its own
+  // audited one.
+  if (options.client) return runPayout(options.client as Parameters<Parameters<typeof prisma.$transaction>[0]>[0]);
+  return auditTransaction(runPayout, { timeout: 45000, maxWait: 15000 });
 }
