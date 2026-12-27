@@ -2775,6 +2775,8 @@
     "all": "الكل",
     "activeForDeduction": "نشطة للخصم",
     "settled": "مسددة",
+    "aSettledAdvanceIsKeptAs": "مسددة ومقفولة — مش بتتمسح لأن الفلوس اتحركت وسند الاستلام متسجل في الخزينة",
+    "settledCannotBeDeleted": "مش بتتمسح — الفلوس اتحركت وسند الاستلام في الخزينة",
     "cancelled": "ملغاة / ملغي",
     "advanceAmount": "مبلغ السلفة",
     "deductionMonthAndAdvanceDate": "شهر الخصم وتاريخ السلفة",

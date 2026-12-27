@@ -2515,6 +2515,10 @@ export default function ComprehensivePayrollPage() {
                                   <span className="text-xs text-gray-500">
                                     {adv.payrollItemId ? t("ui.deductedInThePayrollRun") : t("ui.repaidInCashToThe")}
                                   </span>
+                                  {/* Why there is no delete here, said in the row itself:
+                                      a settled advance is history, and the accountant
+                                      should read the reason instead of a missing button. */}
+                                  <span className="text-[11px] text-gray-500">{t("ui.settledCannotBeDeleted")}</span>
                                 </div>
                               )}
                             </td>
@@ -2614,7 +2618,10 @@ export default function ComprehensivePayrollPage() {
                                 )}
 
                                 {adv.status === "COMPLETED" && (
-                                  <span className="text-xs text-emerald-600 font-bold inline-flex items-center gap-1">
+                                  <span
+                                    className="text-xs text-emerald-700 font-bold inline-flex items-center gap-1"
+                                    title={t("ui.aSettledAdvanceIsKeptAs")}
+                                  >
                                     <CheckCircle2 size={14} />
                                     {t("ui.settled")}
                                   </span>
