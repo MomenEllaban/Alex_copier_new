@@ -1799,6 +1799,9 @@ model Treasury {
   currency       String       @default("EGP")
   openingBalance Float        @default(0)
   currentBalance Float        @default(0)
+  /// Decides nothing since 27/12/2026: every treasury may go below zero, and what
+  /// allows it is the written reason on the voucher, not this switch. Kept for the
+  /// column's history — do not re-add a guard that reads it.
   allowNegative  Boolean      @default(true)
   isDefault      Boolean      @default(false)
   isActive       Boolean      @default(true)
