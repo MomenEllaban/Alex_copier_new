@@ -4752,6 +4752,7 @@
     "theMovementLeavesTheWorkshopDayAndItsTotalsRecompute": "The movement leaves the workshop day and the day's totals (in, out and net) are recalculated without it.",
     "aMovementAlreadyHandledOrADayThatIsClosedIsRefused": "If the movement was already handled or the day is closed the delete is refused with the reason — reopen the day first.",
     "theVoucherItPostedStaysInTheRecords": "Any entry or voucher it posted stays in the records as it is.",
+    "theMovementWasNeverPosted": "The movement has not been posted yet - no entry and no expense is affected.",
     "theCategoryLeavesTheWorkshopDailyForm": "The category leaves the workshop daily form and cannot be picked on a new movement.",
     "theMovementsAlreadyFiledUnderItStayInTheRecords": "The movements already filed under it stay in the records as they are.",
     "theRequestLeavesTheLeavesRecord": "The request leaves the leaves record and stops showing in the employee's attendance sheet.",

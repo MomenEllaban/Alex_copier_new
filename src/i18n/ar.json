@@ -4752,6 +4752,7 @@
     "theMovementLeavesTheWorkshopDayAndItsTotalsRecompute": "الحركة بتتشال من يوم الورشة، وإجماليات اليوم (الداخل والخارج والصافي) بتتحسب من غيرها.",
     "aMovementAlreadyHandledOrADayThatIsClosedIsRefused": "لو الحركة اتعالجت أو اليوم مقفول، الحذف بيترفض ويقولك السبب — اليوم المقفول بيتفتح الأول.",
     "theVoucherItPostedStaysInTheRecords": "أي قيد أو سند اترحّل بسببها بيفضل في السجلات زي ما هو.",
+    "theMovementWasNeverPosted": "الحركة لسه ما اترحلتش — مفيش قيد ولا مصروف هيتأثر.",
     "theCategoryLeavesTheWorkshopDailyForm": "التصنيف بيتشال من نموذج يومية الورشة، ومش هتقدر تختاره في حركة جديدة.",
     "theMovementsAlreadyFiledUnderItStayInTheRecords": "الحركات المسجلة عليه قبل كده بيفضلوا في السجلات زي ما هم.",
     "theRequestLeavesTheLeavesRecord": "الطلب بيتشال من سجل الإجازات، ومش هيبان في كشف حضور الموظف.",

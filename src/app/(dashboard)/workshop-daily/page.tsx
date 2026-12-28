@@ -1627,9 +1627,11 @@ export default function WorkshopDailyPage() {
         title={t("common.delete")}
         subject={movementDelete ? `${movementDelete.reason || movementDelete.category?.name || ""} · ${String(Number(movementDelete.amount ?? 0))} ج.م`.trim() : undefined}
         consequences={[
+          // Main's condition (02:30): the delete is only reachable for a movement
+          // that booked nothing, and the dialog has to say so before the press.
+          t("ui.theMovementWasNeverPosted"),
           t("ui.theMovementLeavesTheWorkshopDayAndItsTotalsRecompute"),
           t("ui.aMovementAlreadyHandledOrADayThatIsClosedIsRefused"),
-          t("ui.theVoucherItPostedStaysInTheRecords"),
         ]}
         busy={movementDeleteBusy}
         error={movementDeleteError}
