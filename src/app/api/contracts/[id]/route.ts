@@ -12,6 +12,8 @@ import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { CONTRACT_RECEIVABLE_REFERENCE, allocateCollections, postContractReceivable } from "@/lib/contract-receivables";
 import { deleteContract } from "@/lib/contracts/delete-contract";
 import { previewDeleteContract } from "@/lib/contracts/preview-delete-contract";
+import { updateContract } from "@/lib/contracts/update-contract";
+import { previewUpdateContract } from "@/lib/contracts/preview-update-contract";
 
 async function GET__raw(
   request: Request,
@@ -177,112 +179,48 @@ async function PUT__raw(
       }
     }
 
-    const contract = await auditTransaction(async (tx) => {
-      const original = await tx.contract.findUnique({ where: { id }, select: { id: true, companyId: true, contractType: true, contractNumber: true, amountPaid: true, value: true, status: true, billingCycle: true, startDate: true, endDate: true, paymentMethod: true } });
-      if (!original) throw Object.assign(new Error("العقد غير موجود"), { code: "P2025" });
-      // A contract written before the schedule existed has no company to reverse
-      // into; its recognition entry, if any, is in its own company anyway.
-      const targetCompanyForReversal = original.companyId ?? "";
-      const requestedPaid = amountPaid === undefined ? Number(original.amountPaid) : Number(amountPaid);
-      if (!Number.isFinite(requestedPaid) || requestedPaid < 0 || requestedPaid > Number(value ?? original.value)) {
-        throw Object.assign(new Error("المبلغ المدفوع غير صالح"), { code: "INVALID_CONTRACT_PAID_AMOUNT" });
-      }
-      if (requestedPaid < Number(original.amountPaid)) {
-        throw Object.assign(new Error("تحصيلات العقد لا تُقلَّل بدون إذن استرداد"), { code: "CONTRACT_PAID_AMOUNT_DECREASE_NOT_ALLOWED" });
-      }
-      if (requestedPaid > Number(original.amountPaid)) {
-        if (status === "TERMINATED") {
-          throw Object.assign(new Error("أنهِ العقد قبل تسجيل تحصيلات إضافية"), { code: "COLLECTION_ON_TERMINATION" });
-        }
-        const targetCompanyId = companyId !== undefined ? companyId : original.companyId;
-        if (!targetCompanyId) throw Object.assign(new Error("الشركة مطلوبة لتحصيل العقد"), { code: "COMPANY_REQUIRED" });
-        if (original.companyId && targetCompanyId !== original.companyId) {
-          throw Object.assign(new Error("الشركة لا تتغير بعد تحصيل على العقد"), { code: "COMPANY_LOCKED_BY_COLLECTION" });
-        }
-        await postTreasuryTransaction(tx, {
-          companyId: targetCompanyId,
-          direction: "IN",
-          voucherType: "RECEIPT",
-          amount: Number((requestedPaid - Number(original.amountPaid)).toFixed(2)),
-          description: `تحصيل عقد ${original.contractNumber}`,
-          partyType: original.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
-          contractId: original.id,
-          createdBy: actor.id,
-        });
-      }
-      if (status === "TERMINATED" && original.status === "ACTIVE") {
-        const receipts = await tx.treasuryTransaction.findMany({
-          where: { contractId: id, partyType: { in: ["MAINTENANCE_CONTRACT", "RENTAL"] }, voucherType: "RECEIPT", status: "POSTED", isDeleted: false, reversedTransactionId: null },
-          select: { id: true },
-        });
-        for (const receipt of receipts) await reverseTreasuryTransaction(tx, receipt.id, actor.id, `إلغاء العقد ${original.contractNumber}`);
-        updateData.amountPaid = 0;
-      }
-      if (machineIds) {
-        await tx.contractMachine.deleteMany({ where: { contractId: id } });
-      }
+    const draft = {
+      id,
+      actorId: (actor as { id?: string }).id ?? "",
+      updateData,
+      amountPaid,
+      status: status as string | undefined,
+      value,
+      companyId: companyId as string | undefined,
+      machineIds: Array.isArray(machineIds) ? (machineIds as string[]) : undefined,
+      billingCycle,
+      startDate,
+      endDate,
+      paymentMethod,
+    };
 
-      const updated = await tx.contract.update({
-        where: { id },
-        data: {
-          ...updateData,
-          ...(machineIds && {
-            machines: {
-              create: machineIds.map((machineId: string) => ({
-                machineId,
-              })),
-            },
-          }),
-        },
-        include: {
-          customer: true,
-          company: true,
-          machines: {
-            include: { machine: true },
-          },
-          visits: true,
-        },
-      });
-
-      // The schedule follows the contract. A contract that was recognised and
-      // then changed — another value, another cycle, another term, or turned
-      // from «آجل» to cash — has its old entry closed out with a reason and the
-      // corrected one posted on top, so the receivable always says what the
-      // contract says. Closing out the net first is what keeps a second edit
-      // from reversing the first one twice.
-      const scheduleChanged =
-        value !== undefined || billingCycle !== undefined || startDate !== undefined || endDate !== undefined || paymentMethod !== undefined;
-      const recognised = await tx.journalEntry.count({
-        where: { referenceId: id, referenceType: { equals: CONTRACT_RECEIVABLE_REFERENCE, mode: "insensitive" } },
-      });
-      const scheduled = await tx.contractInstallment.count({ where: { contractId: id } });
-      if (scheduleChanged && (recognised > 0 || scheduled > 0)) {
-        if (recognised > 0) {
-          await closeOutJournalEntries(tx, {
-            referenceTypes: [CONTRACT_RECEIVABLE_REFERENCE],
-            referenceId: id,
-            companyId: updated.companyId ?? targetCompanyForReversal,
-            reason: `تعديل العقد ${updated.contractNumber} — إعادة تقدير الإيجار المستحق`,
-            reversalReferenceType: "CONTRACT_RECEIVABLE_REVERSAL",
-          });
+    // The window before the save: the same function inside a transaction it throws
+    // away, so the re-posted rent and the receipt it shows are the save's own.
+    if (body?.action === "preview") {
+      try {
+        return NextResponse.json(await previewUpdateContract(draft));
+      } catch (error) {
+        if (error instanceof TreasuryError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
         }
-        await tx.contractInstallment.deleteMany({ where: { contractId: id } });
-        await postContractReceivable(tx, {
-          id: updated.id,
-          contractNumber: updated.contractNumber,
-          companyId: updated.companyId,
-          contractType: updated.contractType,
-          paymentMethod: updated.paymentMethod,
-          startDate: updated.startDate,
-          endDate: updated.endDate,
-          billingCycle: updated.billingCycle as "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY",
-          value: Number(updated.value),
-        });
+        console.error("[contracts/[id]] preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة التعديل. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
       }
-      return updated;
+    }
+
+    const contract = await updateContract(draft);
+    // Named fields, never the row itself.
+    return NextResponse.json({
+      id: contract.id,
+      contractNumber: contract.contractNumber,
+      value: contract.value,
+      amountPaid: contract.amountPaid,
+      status: contract.status,
+      paymentMethod: contract.paymentMethod,
     });
-
-    return NextResponse.json(contract);
   } catch (error: unknown) {
     if (error instanceof Error && "code" in error) {
       const code = (error as Error & { code: string }).code;

@@ -473,12 +473,32 @@ export default function ContractsPage() {
     }
   };
 
-  const handleUpdate = async (e: React.FormEvent) => {
+  /** The window before an edit: the rent it re-posts and the receipt it adds. */
+  const [updatePreview, setUpdatePreview] = useState<ImpactPreview | null>(null);
+
+  const handleUpdate = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     if (!editingId) { setSaving(false); return; }
     setSaving(true);
     try {
+    // An edit can re-post the rent and add a receipt: shown before the press.
+    if (!previewShown) {
+      const previewRes = await fetch(`/api/contracts/${editingId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          value: parseFloat(form.value) || 0,
+          amountPaid: parseFloat(form.amountPaid) || 0,
+          action: "preview",
+        }),
+      });
+      const previewData = await previewRes.json().catch(() => null);
+      if (!previewRes.ok) { toastError(apiErrorMessage(previewData, t)); return; }
+      setUpdatePreview(previewData);
+      return;
+    }
     const res = await fetch(`/api/contracts/${editingId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -490,6 +510,7 @@ export default function ContractsPage() {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+    setUpdatePreview(null);
     setEditingId(null);
     setForm(makeBlankContractForm());
     setShowForm(false);
@@ -1163,6 +1184,21 @@ export default function ContractsPage() {
         onConfirm={() => {
           setDeletePreview(null);
           void handleContractDelete(deletePreviewReason, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(updatePreview)}
+        preview={updatePreview}
+        busy={saving}
+        confirmLabel={locale === "en" ? "Save the changes" : "احفظ التعديل"}
+        onCancel={() => {
+          if (saving) return;
+          setUpdatePreview(null);
+        }}
+        onConfirm={() => {
+          setUpdatePreview(null);
+          void handleUpdate(undefined, true);
         }}
       />
       <GuardedDeleteDialog
