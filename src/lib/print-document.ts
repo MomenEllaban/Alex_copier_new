@@ -604,3 +604,55 @@ export async function printExpenseDocument(expenseId: string, locale: string, ti
   }
   await printHtmlDocument(await response.text(), title);
 }
+
+/**
+ * Print a sheet the server rendered, in a frame inside this page.
+ *
+ * For a document whose figures only exist on the screen (a review of proposed
+ * values before it is posted): the page posts them to a route that renders the
+ * sheet, and this prints that HTML in a hidden frame in the same tab. No new tab,
+ * no sessionStorage hand-off, and nothing is stored after the page goes away.
+ */
+export function printHtmlInFrame(html: string, title: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement("iframe");
+    frame.title = title;
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    Object.assign(frame.style, {
+      position: "fixed",
+      right: "0",
+      bottom: "0",
+      width: "1px",
+      height: "1px",
+      opacity: "0",
+      border: "0",
+      pointerEvents: "none",
+    });
+    const cleanUp = () => {
+      if (frame.isConnected) frame.remove();
+    };
+    frame.onload = () => {
+      const printWindow = frame.contentWindow;
+      if (!printWindow) {
+        cleanUp();
+        reject(new Error("print frame unavailable"));
+        return;
+      }
+      try {
+        printWindow.focus();
+        printWindow.print();
+      } catch (error) {
+        cleanUp();
+        reject(error instanceof Error ? error : new Error("print failed"));
+        return;
+      }
+      // The dialog is modal on some browsers and asynchronous on others; the frame
+      // stays until the page is done with it either way, then goes.
+      window.setTimeout(cleanUp, 60_000);
+      resolve();
+    };
+    frame.srcdoc = html;
+    document.body.appendChild(frame);
+  });
+}
