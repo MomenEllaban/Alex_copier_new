@@ -5,6 +5,7 @@ import { successMessage } from "@/lib/success-message";
 import { formatNumberAr } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import DateField from "@/components/DateField";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface AccountOption { id: string; code: string; name: string; isActive: boolean }
@@ -121,7 +122,10 @@ export default function ManualEntryPage() {
   const update = (index: number, patch: Partial<Row>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
-  const save = async () => {
+  /** The window before the entry is written: the whole entry, balanced. */
+  const [preview, setPreview] = useState<ImpactPreview | null>(null);
+
+  const save = async (previewShown = false) => {
     // A disabled button says nothing: the reader clicks «حفظ القيد» and the
     // screen does not move, so they cannot tell what is missing. Every refusal
     // now names the field and puts the cursor in it.
@@ -147,6 +151,32 @@ export default function ManualEntryPage() {
     setError("");
     setSaved(null);
     try {
+      // A manual entry has no document behind it, so the window shows all of it:
+      // every line, both totals, the date and the reason.
+      if (!previewShown) {
+        const previewResponse = await fetch("/api/accounting/manual-entry", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            companyId,
+            date,
+            reason: reason.trim(),
+            action: "preview",
+            lines: filled.map((row) => ({
+              accountId: row.accountId,
+              debit: Number(row.debit) || 0,
+              credit: Number(row.credit) || 0,
+            })),
+          }),
+        });
+        const previewData = await previewResponse.json().catch(() => ({}));
+        if (!previewResponse.ok) {
+          setError(previewData.error || "تعذر تجهيز القيد");
+          return;
+        }
+        setPreview(previewData);
+        return;
+      }
       const response = await fetch("/api/accounting/manual-entry", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -299,7 +329,7 @@ export default function ManualEntryPage() {
           type="button"
           className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
           disabled={saving}
-          onClick={save}
+          onClick={() => void save()}
         >
           {saving ? "جاري الحفظ..." : "حفظ القيد"}
         </button>
@@ -312,6 +342,21 @@ export default function ManualEntryPage() {
           {successMessage({ action: "saved", entity: "قيد", reference: saved.entryNumber })} — {saved.description}
         </div>
       )}
+
+      <ImpactPreviewDialog
+        open={Boolean(preview)}
+        preview={preview}
+        busy={saving}
+        confirmLabel="سجّل القيد"
+        onCancel={() => {
+          if (saving) return;
+          setPreview(null);
+        }}
+        onConfirm={() => {
+          setPreview(null);
+          void save(true);
+        }}
+      />
     </div>
   );
 }

@@ -6,6 +6,9 @@ import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { postJournalEntry } from "@/lib/accounting/journal";
 import { egyptDayStart, isAfterEgyptToday } from "@/lib/datetime";
+import { postManualEntry } from "@/lib/accounting/manual-entry-service";
+import { previewManualEntry } from "@/lib/accounting/preview-manual-entry";
+import { AccountingError } from "@/lib/accounting/journal";
 
 /**
  * A manual adjustment entry.
@@ -121,56 +124,51 @@ async function POST__raw(request: Request) {
       );
     }
 
-    return await auditTransaction(async (db) => {
-      const company = await db.company.findUnique({ where: { id: companyId }, select: { id: true, name: true } });
-      if (!company) {
-        return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
-      }
-      const ids = Array.from(new Set(clean.map((l) => l.accountId)));
-      const accounts = await db.account.findMany({
-        where: { id: { in: ids }, companyId },
-        select: { id: true, code: true, name: true },
-      });
-      if (accounts.length !== ids.length) {
+    const draft = {
+      companyId,
+      actorId: (actor as { id?: string }).id ?? "",
+      date,
+      reason,
+      lines: clean,
+    };
+
+    // The window before the save: the same function inside a transaction it throws
+    // away, so the entry, its number and its totals are the save's own.
+    if ((body as { action?: unknown })?.action === "preview") {
+      try {
+        return NextResponse.json(await previewManualEntry(draft));
+      } catch (error) {
+        if (error instanceof AccountingError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+        }
+        console.error("[manual-entry] preview failed", error);
         return NextResponse.json(
-          { error: "فيه حساب مش تابع للشركة المختارة", code: "ACCOUNT_COMPANY_MISMATCH" },
-          { status: 400 },
+          { error: "تعذر تجهيز معاينة القيد. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
         );
       }
+    }
 
-      const entryId = await postJournalEntry(db as never, {
-        companyId,
-        date,
-        description: `قيد تسوية يدوي — ${reason}`,
-        referenceType: REF,
-        lines: clean.map((line) => ({
-          accountId: line.accountId,
-          debit: line.debit,
-          credit: line.credit,
-        })),
-      });
-
-      const entry = await db.journalEntry.findUnique({
-        where: { id: entryId },
-        select: { id: true, entryNumber: true, date: true, description: true },
-      });
-
-      await db.approvalLog.create({
-        data: {
-          userId: actor.id,
-          action: "MANUAL_JOURNAL_ENTRY",
-          entityType: "JournalEntry",
-          entityId: entryId,
-          notes: `قيد تسوية يدوي بمبلغ ${formatNumberAr(totalDebit)} — ${reason}`,
+    const saved = await postManualEntry(draft);
+    return NextResponse.json(
+      {
+        entry: {
+          id: saved.entryId,
+          entryNumber: saved.entryNumber,
+          date: saved.entryDate,
+          description: saved.description,
         },
-      });
-
-      return NextResponse.json(
-        { entry, totalDebit, totalCredit, lines: clean.length, company: company.name },
-        { status: 201 },
-      );
-    });
-  } catch {
+        totalDebit: saved.totalDebit,
+        totalCredit: saved.totalCredit,
+        lines: saved.lines.length,
+        company: saved.companyName,
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+    }
     return NextResponse.json({ error: "تعذر حفظ القيد. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }

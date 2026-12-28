@@ -37,8 +37,12 @@ describe("the manual journal entry", () => {
   });
 
   it("posts through the audited transaction, so the entry names who wrote it", () => {
-    expect(route).toContain("auditTransaction(");
-    expect(route).toContain("postJournalEntry(");
+    // The save moved into the service when the window before it was added; the
+    // transaction and the entry post are read from there now.
+    const service = readFileSync("src/lib/accounting/manual-entry-service.ts", "utf8");
+    expect(service).toContain("auditTransaction(runOn");
+    expect(service).toContain("postJournalEntry(");
+    expect(route).toContain("postManualEntry(draft)");
   });
 
   it("is a tab, not a dead button: «القيود» switches to the entries view", () => {
