@@ -401,6 +401,15 @@ export function buildSupplierStatementPrintHtml(
   if (statement.code !== undefined && statement.code !== null) {
     meta.push({ label: label("print.codeLabel"), value: printInteger(statement.code, lang) });
   }
+  // The net on this sheet includes what the books opened with. A reader who adds
+  // the ledger column from zero cannot reach that net unless the sheet names the
+  // opening, so it is printed with the rest of the heading.
+  if (Math.abs(Number(statement.opening ?? 0)) >= 0.005) {
+    meta.push({
+      label: lang === "ar" ? "رصيد افتتاحي" : "Opening balance",
+      value: printMoney(statement.opening, lang),
+    });
+  }
   meta.push({ label: label("print.sumCount"), value: printInteger(rows.length, lang) });
 
   const summary: PrintSummaryField[] = [

@@ -71,7 +71,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   };
 
   const cell = (text: string, align?: "start" | "center" | "end"): PrintCell => (align ? { text, align } : { text });
-  const rows: PrintCell[][] = inRange.map((row) => [
+
+  // The opening balance is what the account carried in before the first movement.
+  // It is a card on this sheet, but a reader adding the ledger column from zero
+  // needs it as a row as well, or the last balance never comes out of the column.
+  const opening = Math.round(Number(statement.openingBalance || 0) * 100) / 100;
+  const openingRow: PrintCell[] | null = Math.abs(opening) < 0.005
+    ? null
+    : [
+        cell(""),
+        cell(lang === "ar" ? "رصيد افتتاحي" : "Opening balance"),
+        cell("—"),
+        cell(lang === "ar" ? "رصيد سابق" : "Carried forward"),
+        cell(opening > 0 ? money(opening) : "", "end"),
+        cell(opening < 0 ? money(Math.abs(opening)) : "", "end"),
+        cell(money(opening), "end"),
+      ];
+
+  const rows: PrintCell[][] = [...(openingRow ? [openingRow] : []), ...inRange.map((row) => [
     cell(printDate(row.date, lang)),
     cell(typeLabel[row.type] ?? row.type),
     cell(row.ref ?? "—"),
@@ -79,7 +96,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     cell(row.debit ? money(row.debit) : "", "end"),
     cell(row.credit ? money(row.credit) : "", "end"),
     cell(money(row.balance), "end"),
-  ]);
+  ])];
 
   const html = renderPrintDocument({
     lang,
