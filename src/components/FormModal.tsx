@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "@/i18n/context";
 
 /** How long after opening a backdrop press is treated as the same double click. */
@@ -22,6 +23,14 @@ interface FormModalProps {
   /** Widest layout for data-heavy tables (e.g. tests history). */
   xl?: boolean;
   maxWidthClass?: string;
+  /**
+   * Which layer this dialog sits on. "above" is for the window that shows what a
+   * save is about to do: it is opened from inside another dialog, and the two
+   * used to be siblings at the same z-index, so the form painted over the window
+   * and a person could not see or press it. An "above" dialog is rendered at the
+   * end of the body with a higher layer, so no form can ever cover it.
+   */
+  layer?: "base" | "above";
 }
 
 const FOCUSABLE_SELECTOR =
@@ -59,8 +68,15 @@ export default function FormModal({
   xl,
   maxWidthClass,
   closeOnBackdrop = true,
+  layer = "base",
 }: FormModalProps) {
   const { t } = useI18n();
+  // A dialog on the "above" layer can only be portalled once we are in the
+  // browser: the server has no body to append to.
+  const [portalled, setPortalled] = useState(false);
+  useEffect(() => {
+    if (layer === "above") setPortalled(true);
+  }, [layer]);
   const confirmAction = useConfirm();
   // What the dialog held the moment it opened. A backdrop click, the close
   // button and Escape all closed the form outright and threw away whatever was
@@ -194,9 +210,12 @@ export default function FormModal({
     ? "max-w-4xl"
     : "max-w-xl";
 
-  return (
+  const above = layer === "above";
+  if (above && !portalled) return null;
+
+  const body = (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs p-2 sm:items-center sm:p-4"
+      className={`fixed inset-0 ${above ? "z-[82]" : "z-50"} flex items-end justify-center bg-black/50 backdrop-blur-xs p-2 sm:items-center sm:p-4`}
       onClick={backdropClose}
       role="dialog"
       aria-modal="true"
@@ -224,4 +243,7 @@ export default function FormModal({
       </div>
     </div>
   );
+
+  // Above every form: appended to the body, on its own higher layer.
+  return above ? createPortal(body, document.body) : body;
 }

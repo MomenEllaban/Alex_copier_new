@@ -123,6 +123,10 @@ export default function ImpactPreviewDialog({
   return (
     <FormModal
       open={open}
+      // The window opens from inside a form dialog. Same layer meant the form
+      // painted over it: the accountant saw the form, pressed save, and the
+      // window sat behind it, invisible and unpressed. It lives above now.
+      layer="above"
       // While the save runs the window is not dismissible: a stray press must
       // not close the card the person is waiting on.
       closeOnBackdrop={!busy}
