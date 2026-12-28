@@ -40,6 +40,7 @@ import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
 import { collectAllPages, shortExportNote } from "@/lib/export-pages";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface Machine {
   id: string;
@@ -324,9 +325,13 @@ export default function MachinesPage() {
     setForm(emptyForm);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before a machine is written: the serial, the owner it is
+  // registered to, the status and the price.
+  const [machinePreview, setMachinePreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setSaving(true);
     try {
       const payload = {
@@ -339,6 +344,27 @@ export default function MachinesPage() {
         productId: form.productId || null,
         companyId: form.companyId || null,
       };
+      // A new machine is shown before it is written; an edit keeps its old path.
+      if (!editingMachine && !previewShown) {
+        const previewRes = await fetch("/api/machines", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) {
+          setSaving(false);
+          toastError(
+            typeof previewData?.error === "string" && /[\u0600-\u06FF]/.test(previewData.error)
+              ? previewData.error
+              : t("common.error"),
+          );
+          return;
+        }
+        setMachinePreview(previewData);
+        return;
+      }
+
       const res = await fetch(
         editingMachine ? `/api/machines/${editingMachine.id}` : "/api/machines",
         {
@@ -1044,6 +1070,21 @@ export default function MachinesPage() {
           }}
         />
       )}
+
+      <ImpactPreviewDialog
+        open={Boolean(machinePreview)}
+        preview={machinePreview}
+        busy={saving}
+        confirmLabel="احفظ الماكينة"
+        onCancel={() => {
+          if (saving) return;
+          setMachinePreview(null);
+        }}
+        onConfirm={() => {
+          setMachinePreview(null);
+          void handleSubmit(null, true);
+        }}
+      />
     </div>
   );
 }

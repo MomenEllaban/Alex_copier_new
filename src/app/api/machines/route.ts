@@ -8,6 +8,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { traceError } from "@/lib/prisma-errors";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
+import { previewCreateMachine } from "@/lib/machines/preview-create-machine";
 
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
@@ -332,6 +333,19 @@ async function POST__raw(request: Request) {
       if (!product) {
         return NextResponse.json({ error: "المنتج غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
       }
+    }
+
+    // The window before the machine is written: the serial, the owner, the
+    // status and the price, from the same create run in a transaction it throws
+    // away.
+    if (body.preview === true) {
+      return NextResponse.json(
+        await previewCreateMachine({
+          data,
+          currentOwnerId: currentOwnerId || null,
+          companyId: companyId || null,
+        }),
+      );
     }
 
     const machine = await prisma.machine.create({
