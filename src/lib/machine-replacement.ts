@@ -629,9 +629,12 @@ export async function machineDeletionBlockers(machineId: string): Promise<Machin
 export function isMachineDeletable(blockers: MachineBlockers): boolean {
   return (
     blockers.contracts.length === 0 &&
-    // Ownership rows cascade, so a machine that has been placed with a customer
-    // and taken back would lose that trail on delete.
-    blockers.ownerHistory === 0 &&
+    // Ownership rows alone do not keep a machine alive. A machine typed by
+    // mistake — a serial, maybe an owner, and nothing else — is a mistyped row,
+    // and refusing it left test rows sitting on real customers' records with no
+    // way to remove them. What must survive is history that would leave a hole:
+    // a contract, a visit, a test, a reading, a settlement, a scrap order, a
+    // warranty. The rows are counted and named in the dialog either way.
     blockers.serviceRequests === 0 &&
     blockers.meterReadings === 0 &&
     blockers.replacements === 0 &&
@@ -654,7 +657,9 @@ export function describeMachineBlockers(blockers: MachineBlockers): string {
   if (blockers.serviceRequests > 0) reasons.push(`مرتبطة بـ ${blockers.serviceRequests} طلب صيانة`);
   if (blockers.meterReadings > 0) reasons.push(`لها ${blockers.meterReadings} قراءة عداد`);
   if (blockers.copierTests > 0) reasons.push(`لها ${blockers.copierTests} اختبار عميل`);
-  if (blockers.ownerHistory > 0) reasons.push(`لها ${blockers.ownerHistory} سجل ملكية`);
+  // Ownership rows are not a reason to refuse: they go with the machine, and the
+  // dialog says so before it is deleted.
+
   if (blockers.scrapOrder) reasons.push("مرتبطة بأمر إتلاف");
   if (blockers.warranty) reasons.push("مرتبطة بضمان");
   return reasons.join("، ");

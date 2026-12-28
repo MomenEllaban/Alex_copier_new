@@ -51,3 +51,26 @@ describe("adding a machine", () => {
     expect(route).not.toContain("if (body.preview === true) {");
   });
 });
+
+describe("deleting a mistyped machine", () => {
+  it("does not keep a machine alive on its ownership rows alone", () => {
+    // A machine typed by mistake — serial, an owner, nothing else — was refused
+    // with «لها 1 سجل ملكية», so a test row stayed on a real customer's record
+    // with no way to remove it. History that would leave a hole still refuses.
+    const lib = readFileSync("src/lib/machine-replacement.ts", "utf8");
+    const guard = lib.slice(lib.indexOf("export function isMachineDeletable"));
+    const body = guard.slice(0, guard.indexOf("export function describeMachineBlockers"));
+    expect(body).not.toContain("blockers.ownerHistory === 0");
+    expect(body).toContain("blockers.contracts.length === 0");
+    expect(body).toContain("blockers.serviceRequests === 0");
+    expect(body).toContain("blockers.copierTests === 0");
+    expect(body).toContain("blockers.meterReadings === 0");
+  });
+
+  it("says in the dialog that the ownership rows go with it", () => {
+    const page = readFileSync("src/app/(dashboard)/machines/page.tsx", "utf8");
+    expect(page).toContain('t("ui.theOwnershipRowsGoWithAMachineThatHasNoHistory")');
+    const ar = readFileSync("src/i18n/ar.json", "utf8");
+    expect(ar).toContain("بتتشال بسجل الملكية بتاعها");
+  });
+});

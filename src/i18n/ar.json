@@ -4781,7 +4781,8 @@
     "reversalReason": "سبب العكس *",
     "writeTheReasonHere": "اكتب السبب هنا",
     "printTheEntry": "طباعة القيد",
-    "posted": "مرحّل"
+    "posted": "مرحّل",
+    "theOwnershipRowsGoWithAMachineThatHasNoHistory": "الماكينة اللي مالهاش عقد ولا صيانة ولا اختبار ولا حركة بتتشال بسجل الملكية بتاعها — السطر ده مالوش تاريخ غير كده"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

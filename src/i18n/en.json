@@ -4781,7 +4781,8 @@
     "reversalReason": "Reversal reason *",
     "writeTheReasonHere": "Write the reason here",
     "printTheEntry": "Print the entry",
-    "posted": "Posted"
+    "posted": "Posted",
+    "theOwnershipRowsGoWithAMachineThatHasNoHistory": "A machine with no contract, visit, test or movement is removed together with its ownership rows: it has no other history."
   },
   "guides": {
     "contentsNav": "Guides contents",

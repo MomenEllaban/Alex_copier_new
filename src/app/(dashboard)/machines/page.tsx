@@ -1064,6 +1064,7 @@ export default function MachinesPage() {
         consequences={[
           t("ui.theMachineLeavesTheListsAndItsSerialIsFreed"),
           t("ui.aMachineWithAContractServiceOrMovementIsRefused"),
+          t("ui.theOwnershipRowsGoWithAMachineThatHasNoHistory"),
           t("ui.theMachinesCountersAndTestHistoryStayInTheRecords"),
         ]}
         busy={machineDeleteBusy}

@@ -44,12 +44,15 @@ describe("isMachineDeletable", () => {
     expect(describeMachineBlockers(b)).toContain("الاستبدال");
   });
 
-  // The regression this guards: ownership rows cascade, so a machine that went
-  // out to a customer and came back used to pass the check and lose its trail.
-  it("refuses a machine with ownership history even with no contracts", () => {
+  // Changed on the client's decision: ownership rows alone do not keep a machine
+  // alive. A machine typed by mistake — a serial, maybe an owner, nothing else —
+  // was refused with «لها 1 سجل ملكية» and left a test row on a real customer's
+  // record with no way to remove it. The rows go with the machine, and the delete
+  // dialog says so. Anything that would leave a hole still refuses.
+  it("allows a machine whose only history is its ownership rows", () => {
     const b = blockers({ ownerHistory: 2 });
-    expect(isMachineDeletable(b)).toBe(false);
-    expect(describeMachineBlockers(b)).toContain("سجل ملكية");
+    expect(isMachineDeletable(b)).toBe(true);
+    expect(describeMachineBlockers(b)).toBe("");
   });
 
   it("refuses a machine that has been through a replacement", () => {
@@ -86,7 +89,6 @@ describe("isMachineDeletable", () => {
     );
     expect(text).toContain("CT-1001");
     expect(text).toContain("2 طلب صيانة");
-    expect(text).toContain("1 سجل ملكية");
     expect(text).toContain("1 عملية استبدال");
   });
 
