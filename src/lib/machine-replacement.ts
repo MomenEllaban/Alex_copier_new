@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit, type AuditTx } from "@/lib/audit";
 import { findOrCreateMainWarehouse, type InventoryTx } from "@/lib/stock-movement-helper";
 import type { PrismaTx } from "@/lib/treasury";
 
@@ -49,6 +49,12 @@ export interface ReplaceMachineInput {
   reason?: ReplacementReason;
   notes?: string | null;
   actorId?: string | null;
+  /**
+   * The caller's client. A preview passes its own transaction here so the swap
+   * it shows is the swap the save performs, and then throws the whole thing
+   * away. Without it the function opens its own transaction as before.
+   */
+  client?: typeof prisma;
 }
 
 export interface ReplaceMachineResult {
@@ -116,7 +122,9 @@ export async function replaceMachine(
     );
   }
 
-  const company = await prisma.company.findUnique({
+  const db = input.client ?? prisma;
+
+  const company = await db.company.findUnique({
     where: { id: companyId },
     select: { id: true, name: true, isActive: true },
   });
@@ -127,7 +135,7 @@ export async function replaceMachine(
     throw new ReplacementError("COMPANY_INACTIVE", `شركة ${company.name} غير نشطة`);
   }
 
-  const oldMachine = await prisma.machine.findUnique({
+  const oldMachine = await db.machine.findUnique({
     where: { id: oldMachineId },
     include: {
       contracts: {
@@ -156,7 +164,7 @@ export async function replaceMachine(
   }
 
   if (newMachineId) {
-    const newMachine = await prisma.machine.findUnique({
+    const newMachine = await db.machine.findUnique({
       where: { id: newMachineId },
       select: { id: true, serialNumber: true, productId: true },
     });
@@ -176,8 +184,7 @@ export async function replaceMachine(
   // duplicate product row.
   const productName = buildProductName(oldMachine);
 
-  return auditTransaction(
-    async (tx) => {
+  const runOn = async (tx: AuditTx): Promise<ReplaceMachineResult> => {
       const warehouse = await findOrCreateMainWarehouse(tx, companyId);
 
       const product = await tx.product.upsert({
@@ -369,9 +376,12 @@ export async function replaceMachine(
         migratedContractIds,
         newMachineId,
       };
-    },
-    { timeout: 20000, maxWait: 10000 }
-  );
+  };
+
+  // A preview brings its own transaction and must not open a second one: the
+  // outer rollback is what keeps the preview from saving anything.
+  if (input.client) return runOn(input.client as unknown as AuditTx);
+  return auditTransaction(runOn, { timeout: 20000, maxWait: 10000 });
 }
 
 export class ReplacementDeleteError extends Error {

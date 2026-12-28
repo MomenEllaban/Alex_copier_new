@@ -6,6 +6,7 @@ import { useToast } from "@/components/UIProvider";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import PrinterLoader from "@/components/PrinterLoader";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { notifyDataChanged } from "@/lib/data-events";
 import { Boxes, RefreshCcw } from "lucide-react";
 
@@ -198,28 +199,47 @@ export default function ReplaceMachineModal({
     };
   }, [machineId, t]);
 
+  // The window before the swap: the contracts that move, the machine that leaves
+  // and the value it comes back at.
+  const [preview, setPreview] = useState<ImpactPreview | null>(null);
+
   const submit = useCallback(
-    async (event: React.FormEvent) => {
-      if (event.defaultPrevented) return;
-      event.preventDefault();
+    async (event: React.FormEvent | null, previewShown = false) => {
+      if (event?.defaultPrevented) return;
+      event?.preventDefault();
       if (!companyId) {
         toastError(t("ui.chooseTheCompanyReceivingThe"));
         return;
       }
+      const payload = {
+        newMachineId: newMachineId || null,
+        contractId: contractId || null,
+        companyId,
+        tradeInValue: tradeInValue === "" ? null : Number(tradeInValue),
+        condition: condition || null,
+        reason,
+        notes,
+      };
       setSaving(true);
       try {
+        if (!previewShown) {
+          const previewRes = await fetch(`/api/machines/${machineId}/replace`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payload, action: "preview" }),
+          });
+          const previewJson = await previewRes.json().catch(() => ({}));
+          if (!previewRes.ok) {
+            toastError(previewJson.error ?? t("ui.theReplacementCouldNotBe"));
+            return;
+          }
+          setPreview(previewJson);
+          return;
+        }
         const res = await fetch(`/api/machines/${machineId}/replace`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            newMachineId: newMachineId || null,
-            contractId: contractId || null,
-            companyId,
-            tradeInValue: tradeInValue === "" ? null : Number(tradeInValue),
-            condition: condition || null,
-            reason,
-            notes,
-          }),
+          body: JSON.stringify(payload),
         });
         const json = await res.json();
         if (!res.ok) {
@@ -242,6 +262,7 @@ export default function ReplaceMachineModal({
             : t("replacement.doneNoProduct"),
         ];
         success(parts.join(" "));
+        setPreview(null);
         notifyDataChanged(["machines", "trade-ins", "products", "inventory", "contracts"]);
         onDone();
         onClose();
@@ -279,6 +300,20 @@ export default function ReplaceMachineModal({
 
   return (
     <FormModal open onClose={onClose} title={t("replacement.title")} wide>
+      <ImpactPreviewDialog
+        open={Boolean(preview)}
+        preview={preview}
+        busy={saving}
+        confirmLabel="نفّذ الاستبدال"
+        onCancel={() => {
+          if (saving) return;
+          setPreview(null);
+        }}
+        onConfirm={() => {
+          setPreview(null);
+          void submit(null, true);
+        }}
+      />
       <form noValidate onSubmit={submit} className="space-y-5">
         <p className="text-sm text-slate-600">{t("replacement.subtitle")}</p>
 

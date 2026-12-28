@@ -11,6 +11,7 @@ import {
   REPLACEMENT_REASONS,
 } from "@/lib/machine-replacement";
 import { crossCompanyResponse } from "@/lib/company-guard";
+import { previewReplaceMachine } from "@/lib/preview-machine-replacement";
 
 /**
  * GET — everything the replace dialog needs, in one round trip:
@@ -178,7 +179,7 @@ async function POST__raw(
         ? (body.reason as (typeof REPLACEMENT_REASONS)[number])
         : "CUSTOMER_REQUEST";
 
-    const result = await replaceMachine({
+    const draft = {
       oldMachineId: id,
       newMachineId,
       contractId,
@@ -188,7 +189,15 @@ async function POST__raw(
       reason,
       notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null,
       actorId: actor.id,
-    });
+    };
+
+    // The window before the save: the same swap inside a transaction it throws
+    // away, so the contracts and the stock it names are the ones it will move.
+    if (body.action === "preview") {
+      return NextResponse.json(await previewReplaceMachine(draft));
+    }
+
+    const result = await replaceMachine(draft);
 
     return NextResponse.json({ message: "تم تسجيل الاستبدال", replacement: result });
   } catch (error) {
