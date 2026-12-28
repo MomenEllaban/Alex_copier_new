@@ -17,7 +17,9 @@ const page = readFileSync("src/app/(dashboard)/contracts/page.tsx", "utf8");
 
 describe("editing a contract", () => {
   it("asks the server for the change before it saves", () => {
-    expect(route).toContain('body?.action === "preview"');
+    // The flag is taken out of the body before the column guard: left inside
+    // it, the guard refused the preview as an unknown field and the save died.
+    expect(route).toContain('if (action === "preview")');
     expect(route).toContain("previewUpdateContract(draft)");
     expect(page).toContain('action: "preview"');
     expect(page).toContain("setUpdatePreview(previewData)");
