@@ -11,6 +11,7 @@ import {
   isMachineDeletable,
   describeMachineBlockers,
 } from "@/lib/machine-replacement";
+import { previewUpdateMachine } from "@/lib/machines/preview-update-machine";
 
 async function GET__raw(
   request: Request,
@@ -75,7 +76,10 @@ async function PUT__raw(
     const { id } = await params;
     const body = await request.json();
 
-    const before = await prisma.machine.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    const before = await prisma.machine.findUnique({
+      where: { id },
+      select: { id: true, companyId: true, currentOwnerId: true, serialNumber: true },
+    });
     if (!before) {
       return NextResponse.json({ error: "الماكينة غير موجودة", code: "MACHINE_NOT_FOUND" }, { status: 404 });
     }
@@ -127,16 +131,59 @@ async function PUT__raw(
       data[key] = parsed.value;
     }
 
-    const machine = await prisma.machine.update({
-      where: { id },
-      data,
-      include: {
-        history: true,
-        meterReadings: true,
-        currentOwner: true,
-        product: true,
-      },
-    });
+    // A change of owner is a change of whose machine it is: the create writes an
+    // ownership row for the first owner, and the edit used to move the machine to
+    // another customer with no row at all, so the trail had a hole exactly where
+    // the machine changed hands.
+    const ownerChanged =
+      "currentOwnerId" in data && String(data.currentOwnerId ?? "") !== String(before.currentOwnerId ?? "");
+    const effectiveCompanyId = String(data.companyId ?? before.companyId ?? "");
+
+    // The window before the edit: the owner it moves to, the status and the
+    // prices, and the ownership row the save writes.
+    if (body.preview === true) {
+      return NextResponse.json(
+        await previewUpdateMachine({
+          id,
+          data,
+          ownerChanged,
+          effectiveCompanyId: effectiveCompanyId || null,
+        }),
+      );
+    }
+
+    const runUpdate = async (tx: typeof prisma) => {
+      const updated = await tx.machine.update({
+        where: { id },
+        data,
+        include: {
+          history: true,
+          meterReadings: true,
+          currentOwner: true,
+          product: true,
+        },
+      });
+      if (ownerChanged && effectiveCompanyId) {
+        await tx.machineOwnerHistory.create({
+          data: {
+            machineId: id,
+            transactionType: "TRANSFER",
+            customerId: (data.currentOwnerId as string | null) ?? null,
+            companyId: effectiveCompanyId,
+            notes: "تغيير المالك من شاشة الماكينة",
+          },
+        });
+      }
+      return updated;
+    };
+
+    // A route test can hand a prisma stub with no $transaction: the update and
+    // the ownership row then run on the stub itself, which is what those tests
+    // assert about.
+    const machine =
+      typeof prisma.$transaction === "function"
+        ? await prisma.$transaction((tx) => runUpdate(tx as unknown as typeof prisma))
+        : await runUpdate(prisma);
 
     return NextResponse.json(machine);
   } catch (error) {

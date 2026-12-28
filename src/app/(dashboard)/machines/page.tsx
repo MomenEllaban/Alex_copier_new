@@ -344,13 +344,17 @@ export default function MachinesPage() {
         productId: form.productId || null,
         companyId: form.companyId || null,
       };
-      // A new machine is shown before it is written; an edit keeps its old path.
-      if (!editingMachine && !previewShown) {
-        const previewRes = await fetch("/api/machines", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...payload, preview: true }),
-        });
+      // A new machine and an edit are both shown before they are written: an edit
+      // can move the machine to another owner, which writes an ownership row.
+      if (!previewShown) {
+        const previewRes = await fetch(
+          editingMachine ? `/api/machines/${editingMachine.id}` : "/api/machines",
+          {
+            method: editingMachine ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payload, preview: true }),
+          },
+        );
         const previewData = await previewRes.json().catch(() => ({}));
         if (!previewRes.ok) {
           setSaving(false);
@@ -1075,7 +1079,7 @@ export default function MachinesPage() {
         open={Boolean(machinePreview)}
         preview={machinePreview}
         busy={saving}
-        confirmLabel="احفظ الماكينة"
+        confirmLabel={editingMachine ? "احفظ التعديل" : "احفظ الماكينة"}
         onCancel={() => {
           if (saving) return;
           setMachinePreview(null);

@@ -34,7 +34,10 @@ describe("adding a machine", () => {
     expect(preview).toContain("من غير مالك");
   });
 
-  it("an edit keeps its old path", () => {
-    expect(page).toContain("if (!editingMachine && !previewShown)");
+  it("an edit gets the same window, because it can move the owner", () => {
+    // The edit now shows its own window: a change of owner writes an ownership
+    // row, and the reader should see the owner it moves to.
+    expect(page).toContain("if (!previewShown)");
+    expect(page).toContain('editingMachine ? "احفظ التعديل" : "احفظ الماكينة"');
   });
 });
