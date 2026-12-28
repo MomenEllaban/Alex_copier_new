@@ -193,8 +193,29 @@ async function PUT__raw(
     if (gpsLng !== undefined) updateData.gpsLng = gpsLng != null ? Number(gpsLng) : null;
     if (tradeRegister !== undefined) updateData.tradeRegister = tradeRegister;
     if (paymentTerms !== undefined) updateData.paymentTerms = paymentTerms;
-    if (totalDebt !== undefined) updateData.totalDebt = Math.max(0, Number(totalDebt));
-    if (remainingDebt !== undefined) updateData.remainingDebt = Math.max(0, Number(remainingDebt));
+    // The balance is not a field on a card: it is a receivable with an entry
+    // behind it. Writing it here changed what one reader saw and left the ledger
+    // (which the company-scoped screens read) exactly where it was. A real change
+    // goes through a voucher or the opening-balances screen; typing over the
+    // number, even with the same value the form sent back, is not a change.
+    if (totalDebt !== undefined || remainingDebt !== undefined) {
+      const stored = await prisma.customer.findUnique({
+        where: { id },
+        select: { totalDebt: true, remainingDebt: true },
+      });
+      const changed = (value: unknown, current: number | null | undefined) =>
+        value !== undefined && Math.abs(Math.round((Number(value) - Number(current ?? 0)) * 100) / 100) > 0.005;
+      if (changed(totalDebt, stored?.totalDebt) || changed(remainingDebt, stored?.remainingDebt)) {
+        return NextResponse.json(
+          {
+            error:
+              "رصيد العميل ما بيتعدلش من كارت العميل — الرصيد وراه قيد في الحسابات. عدّله بسند أو من شاشة الأرصدة الافتتاحية، وبعدها الكارت والحساب هيتفقوا.",
+            code: "BALANCE_NEEDS_A_VOUCHER",
+          },
+          { status: 400 },
+        );
+      }
+    }
     if (notes !== undefined) updateData.notes = notes != null && String(notes).trim() !== "" ? String(notes).trim() : null;
     // Reassigning is a management decision: an engineer editing their own
     // customer could otherwise hand it (or take it) from another engineer.

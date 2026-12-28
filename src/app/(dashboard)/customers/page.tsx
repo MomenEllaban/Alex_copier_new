@@ -46,6 +46,7 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 import { formatNumberAr } from "@/lib/format-number";
 import DateField from "@/components/DateField";
 import { collectAllPages, shortExportNote } from "@/lib/export-pages";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 const safeNum = (v: unknown): number => {
   const n = Number(v);
@@ -479,9 +480,13 @@ export default function CustomersPage() {
     setShowForm(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before a new customer is saved with a debt: the opening line it
+  // posts and the balance it produces, from the server.
+  const [customerPreview, setCustomerPreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     if (!form.name.trim()) {
       setError(arabicFieldError({ required: true, type: "text", label: t("customers.name"), value: form.name }) ?? t("common.required"));
       return;
@@ -507,16 +512,36 @@ export default function CustomersPage() {
     const wasCreate = !editingId;
     const savedId = editingId;
     try {
+      const payload = {
+        ...form,
+        companyId: form.companyId || undefined,
+        creditLimit: form.creditLimit ? parseFloat(form.creditLimit) : 0,
+        totalDebt: form.totalDebt ? parseFloat(form.totalDebt) : 0,
+        remainingDebt: form.remainingDebt ? parseFloat(form.remainingDebt) : (form.totalDebt ? parseFloat(form.totalDebt) : 0),
+      };
+
+      // A debt typed on a new customer is his opening balance: shown as the entry
+      // it posts before it is written.
+      const typedDebt = Number(payload.remainingDebt) || 0;
+      if (!editingId && typedDebt > 0 && !previewShown) {
+        const previewRes = await fetch("/api/customers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, action: "preview" }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          setError(previewData?.error || t("common.error"));
+          return;
+        }
+        setCustomerPreview(previewData);
+        return;
+      }
+
       const res = await fetch(editingId ? `/api/customers/${editingId}` : "/api/customers", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          companyId: form.companyId || undefined,
-          creditLimit: form.creditLimit ? parseFloat(form.creditLimit) : 0,
-          totalDebt: form.totalDebt ? parseFloat(form.totalDebt) : 0,
-          remainingDebt: form.remainingDebt ? parseFloat(form.remainingDebt) : (form.totalDebt ? parseFloat(form.totalDebt) : 0),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -1816,6 +1841,21 @@ export default function CustomersPage() {
           setDeletePaymentError(null);
         }}
         onConfirm={(reason) => void handleDeletePayment(reason)}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(customerPreview)}
+        preview={customerPreview}
+        busy={saving}
+        confirmLabel="سجّل العميل"
+        onCancel={() => {
+          if (saving) return;
+          setCustomerPreview(null);
+        }}
+        onConfirm={() => {
+          setCustomerPreview(null);
+          void handleSubmit(null, true);
+        }}
       />
     </div>
   );

@@ -11,6 +11,9 @@ import { canPerformAction } from "@/lib/permissions-server";
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { canViewCompanyReport, companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
+import { postCustomerOpeningLine } from "@/lib/accounting/customer-opening-line";
+import { previewCreateCustomer } from "@/lib/customers/preview-create-customer";
+import { AccountingError } from "@/lib/accounting/journal";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 import { loadCustomerBalances, type CustomerBalance } from "@/lib/customer-balance";
 import { NOT_SYSTEM_CUSTOMER } from "@/lib/system-customer";
@@ -643,37 +646,6 @@ async function POST__raw(request: Request) {
       }
     }
 
-    const customer = await prisma.customer.create({
-      data: {
-        name: name.trim(),
-        companyId: resolvedCompanyId ?? undefined,
-        statementToken: generateStatementToken(),
-        phone: phoneCheck.value || undefined,
-        email: email ?? undefined,
-        address: address ?? undefined,
-        customerType: customerType ?? undefined,
-        taxNumber: taxNumber ?? undefined,
-        creditLimit: creditLimit != null ? Number(creditLimit) : undefined,
-        companyName: companyName ?? undefined,
-        contactPerson: contactPerson ?? undefined,
-        whatsapp: whatsappCheck.value || undefined,
-        city: city ?? undefined,
-        governorate: governorate ?? undefined,
-        gpsLat: gpsLat != null ? Number(gpsLat) : undefined,
-        gpsLng: gpsLng != null ? Number(gpsLng) : undefined,
-        tradeRegister: tradeRegister ?? undefined,
-        paymentTerms: paymentTerms ?? undefined,
-        notes: notes != null && String(notes).trim() !== "" ? String(notes).trim() : undefined,
-        engineerId: engineerId ? String(engineerId) : undefined,
-        totalDebt: totalDebt != null ? Math.max(0, Number(totalDebt)) : 0,
-        remainingDebt: remainingDebt != null ? Math.max(0, Number(remainingDebt)) : (totalDebt != null ? Math.max(0, Number(totalDebt)) : 0),
-      },
-      include: {
-        locations: true,
-        ledgers: true,
-      },
-    });
-
     const ledgerCompanyIds = [...new Set([resolvedCompanyId, ...requestedCompanyIds].filter(Boolean))] as string[];
     for (const ledgerCompanyId of ledgerCompanyIds) {
       if (!canViewCompanyReport(actor as CompanyScopedActor, ledgerCompanyId)) {
@@ -683,19 +655,88 @@ async function POST__raw(request: Request) {
       if (!company) {
         return NextResponse.json({ error: "الشركة غير موجودة — اختر شركة من القائمة.", code: "COMPANY_NOT_FOUND", field: "companyIds" }, { status: 400 });
       }
-      await prisma.customerLedger.upsert({
-        where: { customerId_companyId: { customerId: customer.id, companyId: ledgerCompanyId } },
-        update: {},
-        create: { customerId: customer.id, companyId: ledgerCompanyId, balance: 0 },
-      });
     }
 
-    const customerWithLedger = await prisma.customer.findUnique({
-      where: { id: customer.id },
-      include: { locations: true, ledgers: true },
+    // A debt typed on the create form is the customer's opening balance, not a
+    // number on a card: it is posted as a receivable against «أرصدة افتتاحية», and
+    // it lands on his card and his ledger row together.
+    const openingDebt = Math.round(
+      Math.max(0, Number(remainingDebt != null ? remainingDebt : (totalDebt != null ? totalDebt : 0)) || 0) * 100,
+    ) / 100;
+
+    if (body.action === "preview") {
+      return NextResponse.json(
+        await previewCreateCustomer({
+          companyId: resolvedCompanyId ?? "",
+          customerName: name.trim(),
+          openingDebt,
+        }),
+      );
+    }
+
+    const customerWithLedger = await prisma.$transaction(async (tx) => {
+      const created = await tx.customer.create({
+        data: {
+          name: name.trim(),
+          companyId: resolvedCompanyId ?? undefined,
+          statementToken: generateStatementToken(),
+          phone: phoneCheck.value || undefined,
+          email: email ?? undefined,
+          address: address ?? undefined,
+          customerType: customerType ?? undefined,
+          taxNumber: taxNumber ?? undefined,
+          creditLimit: creditLimit != null ? Number(creditLimit) : undefined,
+          companyName: companyName ?? undefined,
+          contactPerson: contactPerson ?? undefined,
+          whatsapp: whatsappCheck.value || undefined,
+          city: city ?? undefined,
+          governorate: governorate ?? undefined,
+          gpsLat: gpsLat != null ? Number(gpsLat) : undefined,
+          gpsLng: gpsLng != null ? Number(gpsLng) : undefined,
+          tradeRegister: tradeRegister ?? undefined,
+          paymentTerms: paymentTerms ?? undefined,
+          notes: notes != null && String(notes).trim() !== "" ? String(notes).trim() : undefined,
+          engineerId: engineerId ? String(engineerId) : undefined,
+          // The debt is never written here: the opening line writes the card and
+          // the ledger together, so both readers see the same figure.
+          totalDebt: 0,
+          remainingDebt: 0,
+        },
+        include: { locations: true, ledgers: true },
+      });
+
+      for (const ledgerCompanyId of ledgerCompanyIds) {
+        await tx.customerLedger.upsert({
+          where: { customerId_companyId: { customerId: created.id, companyId: ledgerCompanyId } },
+          update: {},
+          create: { customerId: created.id, companyId: ledgerCompanyId, balance: 0 },
+        });
+      }
+
+      if (openingDebt > 0) {
+        if (!resolvedCompanyId) {
+          throw new AccountingError(
+            "الرصيد الافتتاحي محتاج شركة العميل، عشان القيد يتسجل في دليل حساباتها. اختار الشركة الأول.",
+            "COMPANY_REQUIRED",
+            400,
+          );
+        }
+        await postCustomerOpeningLine(tx, {
+          customerId: created.id,
+          customerName: created.name,
+          companyId: resolvedCompanyId,
+          amount: openingDebt,
+          date: new Date(),
+        });
+      }
+
+      return tx.customer.findUnique({
+        where: { id: created.id },
+        include: { locations: true, ledgers: true },
+      });
     });
 
-    return NextResponse.json(customerWithLedger ?? customer, { status: 201 });
+    return NextResponse.json(customerWithLedger, { status: 201 });
   } catch (error) {
     // A refusal an accountant cannot act on is a dead button. Say what failed.
     console.error("[customers:POST] failed:", error);
