@@ -7,6 +7,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { roleLabel, roleDescription } from "@/lib/permissions";
 import { apiErrorMessage } from "@/lib/api-client";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 export interface RoleRow {
   id: string;
@@ -289,11 +290,29 @@ function RoleForm({
 
   const isEdit = Boolean(role);
 
-  const submit = async (event: React.FormEvent) => {
+  // The window before a role exists: what it inherits, and whether that reaches
+  // the screens where money moves.
+  const [rolePreview, setRolePreview] = useState<ImpactPreview | null>(null);
+
+  const submit = async (event: React.FormEvent | null, previewShown = false) => {
     if (event?.defaultPrevented) return;
-    event.preventDefault();
+    event?.preventDefault();
     setSaving(true);
     try {
+      if (!isEdit && !previewShown) {
+        const previewRes = await fetch("/api/roles", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, key, description, copyFromKey: copyFrom || null, preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          toast.error(apiErrorMessage(previewData, t));
+          return;
+        }
+        setRolePreview(previewData);
+        return;
+      }
       const res = await fetch(isEdit ? `/api/roles/${role!.id}` : "/api/roles", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -417,6 +436,20 @@ function RoleForm({
         </button>
       </div>
 
+      <ImpactPreviewDialog
+        open={Boolean(rolePreview)}
+        preview={rolePreview}
+        busy={saving}
+        confirmLabel="اعمل الدور"
+        onCancel={() => {
+          if (saving) return;
+          setRolePreview(null);
+        }}
+        onConfirm={() => {
+          setRolePreview(null);
+          void submit(null, true);
+        }}
+      />
     </form>
   );
 }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireSuperAdmin, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { isBuiltinRole, isIrreducibleRole } from "@/lib/permissions";
+import { previewCreateRole } from "@/lib/roles/preview-create-role";
 
 /** Reject non-admins with the same shape the rest of the app uses. */
 async function deny() {
@@ -110,6 +111,19 @@ async function POST__raw(request: Request) {
     // useful immediately instead of granting nothing.
     const copyFrom = typeof body.copyFromKey === "string" ? body.copyFromKey : null;
     const source = copyFrom ? await prisma.role.findUnique({ where: { key: copyFrom } }) : null;
+
+    // The window before the role exists: what it inherits, and whether that
+    // reaches the screens where money moves.
+    if (body.preview === true) {
+      return NextResponse.json(
+        await previewCreateRole({
+          key,
+          name,
+          description: description || null,
+          copyFromKey: copyFrom || null,
+        }),
+      );
+    }
 
     const role = await auditTransaction(async (tx) => {
       const created = await tx.role.create({
