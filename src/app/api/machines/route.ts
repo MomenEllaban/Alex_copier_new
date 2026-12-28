@@ -219,7 +219,11 @@ async function POST__raw(request: Request) {
       return authFailure(authed);
     }
         const body = await request.json();
-    const { currentOwnerId, companyId, ...data } = body;
+    // `preview` is the window's flag, not a column of the machine. It used to be
+    // left inside `data`, so the unknown-field guard refused every preview with
+    // «الحقل «preview» غير معروف» before the preview branch could run — and the
+    // screen posts the preview first, so no machine could be added at all.
+    const { currentOwnerId, companyId, preview, ...data } = body;
 
     // The whole body used to reach Prisma, so any column of the machine row
     // could be written from the client. The writable fields are named here and
@@ -338,7 +342,7 @@ async function POST__raw(request: Request) {
     // The window before the machine is written: the serial, the owner, the
     // status and the price, from the same create run in a transaction it throws
     // away.
-    if (body.preview === true) {
+    if (preview === true) {
       return NextResponse.json(
         await previewCreateMachine({
           data,
