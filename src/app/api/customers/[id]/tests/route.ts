@@ -15,6 +15,8 @@ import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { syncMachineMeterFromTest } from "@/lib/copier-test-meter";
 import { crossCompanyResponse } from "@/lib/company-guard";
 import type { CompanyScopedActor } from "@/lib/company-scope";
+import { createCopierTest } from "@/lib/copier-tests/create-copier-test";
+import { previewCreateCopierTest } from "@/lib/copier-tests/preview-create-copier-test";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
@@ -198,6 +200,42 @@ async function POST__raw(
     const notes =
       notesRaw != null && String(notesRaw).trim() !== "" ? String(notesRaw).trim() : null;
 
+    const draft = {
+      customerId,
+      customerName: customer.name,
+      engineerId,
+      machineId: machineId ?? null,
+      pageCount,
+      blackCounter: blackCounter ?? null,
+      colorCounter: colorCounter ?? null,
+      repairStatement,
+      spareParts,
+      collectedAmount,
+      collectionNote,
+      notes,
+      testDate,
+      actorId: actorId(actor),
+    };
+
+    // The window before the save: the same function inside a transaction it throws
+    // away. The photo is uploaded on save, not by a preview.
+    if (String(formData.get("action") ?? "") === "preview") {
+      try {
+        return NextResponse.json(
+          await previewCreateCopierTest({
+            ...draft,
+            hasImage: image instanceof File && image.size > 0,
+          }),
+        );
+      } catch (error) {
+        console.error("[customers/tests] preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة الاختبار. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
+      }
+    }
+
     // Image is optional: historical/imported tests may have no photo.
     let secureUrl: string | null = null;
     let publicId: string | null = null;
@@ -212,73 +250,37 @@ async function POST__raw(
     }
 
     try {
-      const test = await prisma.copierTest.create({
-        data: {
-          customerId,
-          engineerId,
-          machineId,
-          pageCount,
-          blackCounter,
-          colorCounter,
-          repairStatement,
-          spareParts,
-          collectedAmount,
-          collectionNote,
-          imageUrl: secureUrl,
-          imagePublicId: publicId,
-          notes,
-          testDate,
-        },
-        include: TEST_INCLUDE,
+      const created = await createCopierTest({
+        ...draft,
+        imageUrl: secureUrl,
+        imagePublicId: publicId,
       });
 
-      await syncMachineMeterFromTest({
-        testId: test.id,
-        machineId: test.machineId,
-        blackCounter: test.blackCounter,
-        colorCounter: test.colorCounter,
-        pageCount: test.pageCount,
-        testDate: test.testDate,
-      }).catch(() => undefined);
-
-      // Collected cash → pending settlement + accountant notification.
-      let settlementId: string | null = null;
-      if (collectedAmount != null) {
-        const company =
-          (await prisma.company.findFirst({ where: { name: "اليكس كوبير" }, select: { id: true } })) ??
-          (await prisma.company.findFirst({ select: { id: true } }));
-        if (company) {
-          const settlement = await auditTransaction(async (tx) => {
-            const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT", testDate ?? new Date());
-            return tx.settlement.create({
-              data: {
-                companyId: company.id,
-                customerId,
-                engineerId,
-                amount: collectedAmount,
-                paymentMethod: "CASH",
-                reason: (collectionNote || repairStatement || `????? ?? ?????? ${customer.name}`).slice(0, 500),
-                direction: "ADDITION",
-                status: "INITIAL",
-                collectedBy: actorId(actor),
-                settlementNumber,
-                createdAt: testDate ?? undefined,
-              },
-              include: { collector: { select: { name: true } } },
-            });
-          });
-          settlementId = settlement.id;
-          void notifySettlementPendingVerification({
-            settlementId: settlement.id,
-            settlementNumber: settlement.settlementNumber,
-            amount: settlement.amount,
-            collectorName: settlement.collector?.name,
-            actorId: actorId(actor),
-          }).catch(() => undefined);
-        }
+      if (created.settlementId) {
+        void notifySettlementPendingVerification({
+          settlementId: created.settlementId,
+          settlementNumber: created.settlementNumber ?? "",
+          amount: created.collectedAmount ?? 0,
+          collectorName: undefined,
+          actorId: actorId(actor),
+        }).catch(() => undefined);
       }
 
-      return NextResponse.json({ ...test, settlementId }, { status: 201 });
+      return NextResponse.json(
+        {
+          id: created.id,
+          customerId,
+          engineerId,
+          machineId: created.machineLabel ? machineId : null,
+          pageCount: created.pageCount,
+          blackCounter: created.blackCounter,
+          colorCounter: created.colorCounter,
+          collectedAmount: created.collectedAmount,
+          settlementId: created.settlementId,
+          settlementNumber: created.settlementNumber,
+        },
+        { status: 201 },
+      );
     } catch {
       // Avoid orphan images on Cloudinary if the DB write fails.
       if (publicId) await deleteCopierTestImage(publicId);

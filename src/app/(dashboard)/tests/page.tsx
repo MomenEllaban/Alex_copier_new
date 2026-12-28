@@ -535,6 +535,27 @@ export default function CopierTestsPage() {
       if (testDate) formData.append("testDate", testDate);
       if (formMachineId) formData.append("machineId", formMachineId);
 
+      // The window before a new test: the meter it moves and the settlement a
+      // collection becomes. The photo is uploaded on save, not by the preview.
+      if (!previewShown) {
+        const previewData = new FormData();
+        for (const [key, value] of formData.entries()) {
+          if (key !== "image") previewData.append(key, value);
+        }
+        previewData.append("action", "preview");
+        const previewRes = await fetch(`/api/customers/${formCustomerId}/tests`, {
+          method: "POST",
+          body: previewData,
+        });
+        const previewJson = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          setFormError(apiErrorMessage(previewJson, t));
+          return;
+        }
+        setEditPreview(previewJson);
+        return;
+      }
+
       const res = await fetch(`/api/customers/${formCustomerId}/tests`, {
         method: "POST",
         body: formData,

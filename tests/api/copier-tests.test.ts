@@ -88,10 +88,14 @@ describe("copier tests API", () => {
     mocks.prisma.documentSequence.upsert.mockResolvedValue({ lastNumber: 1 });
     mocks.prisma.$executeRaw.mockResolvedValue(1);
     mocks.prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+      // The save now runs as one transaction: the test, the meter and the
+      // settlement are written together, so the double has to carry all three.
       callback({
         documentSequence: mocks.prisma.documentSequence,
         $executeRaw: mocks.prisma.$executeRaw,
         settlement: mocks.prisma.settlement,
+        copierTest: mocks.prisma.copierTest,
+        company: mocks.prisma.company,
       }),
     );
   });
