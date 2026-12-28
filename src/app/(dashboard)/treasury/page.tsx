@@ -1031,14 +1031,17 @@ export default function TreasuryPage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        setTreasuryCreatePreview(null);
         setErrorMsg(data.error || t("ui.couldNotAddTheTreasury"));
         return;
       }
+      setTreasuryCreatePreview(null);
       setAddTreasuryModal(false);
       await fetchData();
       notifyDataChanged(["treasury"]);
       toastSuccess(t("ui.theTreasuryWasAdded"));
     } catch {
+      setTreasuryCreatePreview(null);
       setErrorMsg(t("ui.anErrorOccurredWhileContacting"));
     } finally {
       setSubmitting(false);
@@ -3054,6 +3057,19 @@ export default function TreasuryPage() {
           </div>
         </div>
       )}
+
+      {/* The window before the box exists. Without this the first click fetched a
+          preview and dropped it: the create button looked dead. */}
+      <ImpactPreviewDialog
+        open={Boolean(treasuryCreatePreview)}
+        preview={treasuryCreatePreview}
+        busy={submitting}
+        onCancel={() => {
+          if (submitting) return;
+          setTreasuryCreatePreview(null);
+        }}
+        onConfirm={() => void handleAddTreasury(null, true)}
+      />
 
       <ImpactPreviewDialog
         open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
