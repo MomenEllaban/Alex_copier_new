@@ -41,3 +41,22 @@ describe("a manual attendance record", () => {
     expect(preview).toContain("previous.workedMinutes");
   });
 });
+
+describe("the attendance window", () => {
+  it("prints hours as hours, not as money", () => {
+    // «الساعات المسجلة 8.00 ج.م» — a day of work read as a cash figure.
+    const preview = readFileSync("src/lib/hr/preview-record-attendance.ts", "utf8");
+    expect(preview).toContain('label: "الساعات المسجلة", value: hours(result.written.workedMinutes), format: "hours"');
+    const dialog = readFileSync("src/components/ImpactPreviewDialog.tsx", "utf8");
+    expect(dialog).toContain('format?: "money" | "count" | "hours"');
+    expect(dialog).toContain("ساعة");
+  });
+
+  it("prints the status in Arabic, not as the enum", () => {
+    // «مفيش تسجيل ← PRESENT» — the column value leaked to the accountant.
+    const preview = readFileSync("src/lib/hr/preview-record-attendance.ts", "utf8");
+    expect(preview).toContain("function statusLabel(status: string)");
+    expect(preview).toContain("after: statusLabel(result.written.status)");
+    expect(preview).toContain('PRESENT: "حاضر"');
+  });
+});

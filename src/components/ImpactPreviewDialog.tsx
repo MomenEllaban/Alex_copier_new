@@ -27,7 +27,7 @@ export type ImpactAmount = {
    * figure went through the currency formatter. Anything that is a number of
    * things says so here.
    */
-  format?: "money" | "count";
+  format?: "money" | "count" | "hours";
 };
 
 export type ImpactLine = {
@@ -39,7 +39,11 @@ export type ImpactLine = {
    * figure on this window went through the currency formatter; a line that
    * counts things says so and prints as a plain number.
    */
-  format?: "money" | "count";
+  /**
+   * Hours are neither money nor a count of things: a day of attendance printed
+   * «8.00 ج.م» because every figure went through the currency formatter.
+   */
+  format?: "money" | "count" | "hours";
   /** The line says what kind of change it is when a before/after pair is not enough. */
   note?: string;
 };
@@ -201,7 +205,11 @@ export default function ImpactPreviewDialog({
                   >
                     <p className="text-xs text-slate-500">{amount.label}</p>
                     <p className={`mt-0.5 font-semibold text-slate-900 ${amount.emphasis ? "text-base" : ""}`}>
-                      {amount.format === "count" ? formatNumberAr(amount.value) : `${figure(amount.value)} ج.م`}
+                      {amount.format === "count"
+                        ? formatNumberAr(amount.value)
+                        : amount.format === "hours"
+                          ? `${figure(amount.value)} ساعة`
+                          : `${figure(amount.value)} ج.م`}
                     </p>
                   </div>
                 ))}
