@@ -8,6 +8,8 @@ import { traceError } from "@/lib/prisma-errors";
 import { isFullAccessRole } from "@/lib/permissions";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { canViewCompanyReport } from "@/lib/company-scope";
+import { updateServiceRequest } from "@/lib/service-requests/update-service-request";
+import { previewUpdateServiceRequest } from "@/lib/service-requests/preview-update-service-request";
 
 async function getScopedRequest(id: string, user: { id: string; role?: string; companyId?: string | null; companyAccessIds?: string[] | null }) {
   const serviceRequest = await prisma.serviceRequest.findUnique({
@@ -192,58 +194,87 @@ async function PUT__raw(
       // keep ASSIGNED; UI reports reassignment via notification
     }
 
-    const serviceRequest = await prisma.serviceRequest.update({
-      where: { id },
+    const draft = {
+      id,
       data,
-      include: {
-        customer: true,
-        location: true,
-        machine: true,
-        engineer: true,
-        problems: true,
-        visits: true,
-      },
-    });
+      previousStatus: String(existing.status),
+      previousEngineerId: existing.engineerId ?? null,
+      machineId: existing.machineId ?? null,
+    };
 
-    // Finishing the last open request puts the machine back in the warehouse,
-    // the same way opening one took it out. RESOLVED counts as finished: the
-    // work is done, and CLOSED is a separate step the screen does not always
-    // take, so waiting for it left a repaired machine marked «تحت الصيانة».
-    // A machine that was sold, rented or scrapped in the meantime is left
-    // alone, and so is one that still has another request open.
-    if ((data.status === "CLOSED" || data.status === "RESOLVED") && existing.machineId) {
-      const stillOpen = await prisma.serviceRequest.count({
-        where: { machineId: existing.machineId, id: { not: id }, status: { notIn: ["CLOSED", "RESOLVED"] } },
-      });
-      if (stillOpen === 0) {
-        await prisma.machine.updateMany({
-          where: { id: existing.machineId, currentStatus: "UNDER_MAINTENANCE" },
-          data: { currentStatus: "IN_WAREHOUSE" },
-        });
+    // The window before the save: the same function inside a transaction it
+    // throws away, so the status, the engineer and the machine it shows are the
+    // save's own answers.
+    if ((body as { action?: unknown })?.action === "preview") {
+      try {
+        return NextResponse.json(
+          await previewUpdateServiceRequest({
+            ...draft,
+            requestNumber: existing.requestNumber,
+            previous: {
+              status: String(existing.status),
+              engineerName:
+                (
+                  await prisma.engineer.findUnique({
+                    where: { id: existing.engineerId ?? "" },
+                    select: { name: true },
+                  })
+                )?.name ?? null,
+              priority: String(existing.priority),
+              description: existing.description,
+              customerRating: existing.customerRating ?? null,
+            },
+          }),
+        );
+      } catch (error) {
+        console.error("[service-requests/[id]] preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة التعديل. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
       }
     }
+
+    const updated = await updateServiceRequest(draft);
+    const serviceRequest = {
+      ...updated,
+      engineerId: (data.engineerId as string | undefined) ?? existing.engineerId ?? null,
+      machineId: existing.machineId ?? null,
+    };
 
     // Business events
     if (data.engineerId && data.engineerId !== existing.engineerId) {
       void notifyServiceRequestAssigned({
-        requestId: serviceRequest.id,
-        requestNumber: serviceRequest.requestNumber,
+        requestId: updated.id,
+        requestNumber: updated.requestNumber,
         engineerId: data.engineerId as string,
-        engineerName: serviceRequest.engineer?.name ?? null,
+        engineerName: updated.engineerName ?? null,
         reassigned: Boolean(existing.engineerId),
         actorId: actor.id,
       }).catch(() => undefined);
     }
     if (data.status && data.status !== existing.status) {
       void notifyServiceRequestStatusChanged({
-        requestId: serviceRequest.id,
-        requestNumber: serviceRequest.requestNumber,
+        requestId: updated.id,
+        requestNumber: updated.requestNumber,
         status: data.status as string,
         actorId: actor.id,
       }).catch(() => undefined);
     }
 
-    return NextResponse.json(serviceRequest);
+    // Named fields, never the row itself: a spread is how secret columns leak.
+    return NextResponse.json({
+      id: updated.id,
+      requestNumber: updated.requestNumber,
+      status: updated.status,
+      priority: updated.priority,
+      engineerId: (data.engineerId as string | undefined) ?? existing.engineerId ?? null,
+      machineId: existing.machineId ?? null,
+      customerRating: updated.customerRating,
+      resolutionNote: updated.resolutionNote,
+      engineer: updated.engineerName ? { name: updated.engineerName } : null,
+      machineReturned: updated.machineReturned,
+    });
   } catch (error) {
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[service-requests:PUT] update failed", error) });
   }

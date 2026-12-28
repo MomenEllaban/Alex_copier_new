@@ -317,9 +317,42 @@ export default function ServiceRequestsPage() {
     }
   };
 
-  const handleAssign = async (id: string) => {
+  /** The window before any edit to a request: status, engineer, rating, text. */
+  const [putPreview, setPutPreview] = useState<ImpactPreview | null>(null);
+  const pendingPut = useRef<(() => void) | null>(null);
+
+  const askBeforePut = async (
+    id: string,
+    payload: Record<string, unknown>,
+    replay: () => void,
+  ): Promise<boolean> => {
+    const res = await fetch(`/api/service-requests/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, action: "preview" }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      toastError(apiErrorMessage(data, t));
+      return false;
+    }
+    pendingPut.current = replay;
+    setPutPreview(data);
+    return true;
+  };
+
+  const handleAssign = async (id: string, previewShown = false) => {
     if (!assignEngineerId) {
       toastError(t("serviceRequests.assignPickEngineer"));
+      return;
+    }
+    if (!previewShown) {
+      const asked = await askBeforePut(
+        id,
+        { engineerId: assignEngineerId, status: "ASSIGNED" },
+        () => void handleAssign(id, true),
+      );
+      if (asked) setAssigningId(null);
       return;
     }
     try {
@@ -357,12 +390,24 @@ export default function ServiceRequestsPage() {
   const [ratingValue, setRatingValue] = useState(0);
   const [ratingNote, setRatingNote] = useState("");
 
-  const handleStatus = async (id: string, status: string, note?: string, engineerId?: string) => {
+  const handleStatus = async (id: string, status: string, note?: string, engineerId?: string, previewShown = false) => {
     if (status === "RESOLVED" && note === undefined) {
       setResolutionNote("");
       setResolveError("");
       setResolveEngineerId("");
       setResolvingId(id);
+      return;
+    }
+    // A status change can put a machine back in the warehouse and move the
+    // reports, so it is shown before it is saved.
+    if (!previewShown) {
+      await askBeforePut(
+        id,
+        status === "RESOLVED"
+          ? { status, resolutionNote: note, ...(engineerId ? { engineerId } : {}) }
+          : { status },
+        () => void handleStatus(id, status, note, engineerId, true),
+      );
       return;
     }
     const res = await fetch(`/api/service-requests/${id}`, {
@@ -389,7 +434,15 @@ export default function ServiceRequestsPage() {
 
   // The customer's stars. The column and the satisfaction report existed with
   // nothing able to fill them; this is the one place a rating is written.
-  const handleRate = async (id: string, rating: number | null) => {
+  const handleRate = async (id: string, rating: number | null, previewShown = false) => {
+    if (!previewShown) {
+      await askBeforePut(
+        id,
+        { customerRating: rating, ratingNotes: ratingNote.trim() },
+        () => void handleRate(id, rating, true),
+      );
+      return;
+    }
     const res = await fetch(`/api/service-requests/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -839,23 +892,36 @@ export default function ServiceRequestsPage() {
                 disabled={!editingRequest.description.trim()}
                 onClick={async () => {
                   if (!editingRequest) return;
-                  const res = await fetch(`/api/service-requests/${editingRequest.id}`, {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      priority: editingRequest.priority,
-                      description: editingRequest.description.trim(),
-                    }),
-                  });
-                  if (res.ok) {
-                    toastSuccess(t("common.updatedSuccessfully"));
-                    setEditingRequest(null);
-                    await fetchData();
-                    notifyDataChanged(["service-requests"]);
-                  } else {
-                    const payload = await res.json().catch(() => null);
-                    toastError(apiErrorMessage(payload, t));
-                  }
+                  // The same window the rest of the request edits get: what the
+                  // edit changes, before it is saved.
+                  const asked = await askBeforePut(
+                    editingRequest.id,
+                    { priority: editingRequest.priority, description: editingRequest.description.trim() },
+                    () => {
+                      void (async () => {
+                        const res = await fetch(`/api/service-requests/${editingRequest.id}`, {
+                          method: "PUT",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            priority: editingRequest.priority,
+                            description: editingRequest.description.trim(),
+                          }),
+                        });
+                        if (res.ok) {
+                          toastSuccess(t("common.updatedSuccessfully"));
+                          setEditingRequest(null);
+                          await fetchData();
+                          notifyDataChanged(["service-requests"]);
+                        } else {
+                          const payload = await res.json().catch(() => null);
+                          toastError(apiErrorMessage(payload, t));
+                        }
+                      })();
+                    },
+                  );
+                  // Whether the window opened or the preview was refused, the
+                  // save happens on the window's confirm, never straight after.
+                  void asked;
                 }}
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               >
@@ -929,6 +995,23 @@ export default function ServiceRequestsPage() {
         onConfirm={() => {
           setCreatePreview(null);
           void handleCreate(undefined, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(putPreview)}
+        preview={putPreview}
+        busy={false}
+        confirmLabel={locale === "en" ? "Save the change" : "احفظ التعديل"}
+        onCancel={() => {
+          setPutPreview(null);
+          pendingPut.current = null;
+        }}
+        onConfirm={() => {
+          const replay = pendingPut.current;
+          setPutPreview(null);
+          pendingPut.current = null;
+          replay?.();
         }}
       />
       <GuardedDeleteDialog
