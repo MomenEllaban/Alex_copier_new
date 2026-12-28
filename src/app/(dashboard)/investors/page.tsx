@@ -506,9 +506,15 @@ export default function InvestorsPage() {
       const url = editingInvestor ? `/api/investors/${editingInvestor.id}` : "/api/investors";
       const method = editingInvestor ? "PUT" : "POST";
 
-      // A new investor can bring capital, and that capital posts a receipt into a
-      // treasury: shown before the money moves. An edit has no receipt to show.
-      if (!editingInvestor && !previewShown) {
+      // Two saves move money and are shown before they happen: a new investor,
+      // whose capital posts a receipt into a chosen treasury, and an edit that
+      // raises the capital (an additional receipt) or changes the monthly share
+      // every future distribution is computed from. A rename needs no window.
+      const changesMoney =
+        !editingInvestor ||
+        Number(payload.investedAmount) !== Number(editingInvestor.investedAmount ?? 0) ||
+        Number(payload.monthlyProfit) !== Number(editingInvestor.monthlyProfit ?? 0);
+      if (changesMoney && !previewShown) {
         const previewRes = await fetch(url, {
           method,
           headers: { "Content-Type": "application/json" },
@@ -673,7 +679,7 @@ export default function InvestorsPage() {
           open={Boolean(investorPreview)}
           preview={investorPreview}
           busy={saving}
-          confirmLabel="سجّل المستثمر"
+          confirmLabel={editingInvestor ? "احفظ التعديل" : "سجّل المستثمر"}
           onCancel={() => {
             if (saving) return;
             setInvestorPreview(null);

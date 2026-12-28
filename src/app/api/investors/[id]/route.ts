@@ -5,8 +5,11 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
+import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
+import { updateInvestor } from "@/lib/investors/update-investor";
+import { previewUpdateInvestor } from "@/lib/investors/preview-update-investor";
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction, voucherEffectCompanyId, writeTreasuryAudit } from "@/lib/treasury";
 import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { crossCompanyResponse } from "@/lib/company-guard";
@@ -170,35 +173,40 @@ async function PUT__raw(
     // through the treasury, so the caller can record it without a receipt.
     const postCapitalReceipt = body.postCapitalReceipt !== false;
 
-    const investor = await auditTransaction(async (tx) => {
-      const nextCapital = Number(data.investedAmount ?? currentInvestor.investedAmount);
-      const additionalCapital = Number((nextCapital - Number(currentInvestor.investedAmount)).toFixed(2));
-      if (additionalCapital > 0 && postCapitalReceipt) {
-        const companyId = String(data.companyId ?? currentInvestor.companyId);
-        if (companyId !== currentInvestor.companyId) {
-          throw Object.assign(new Error("الشركة لا تتغير أثناء ترحيل مساهمة رأس مال مستثمر"), { code: "CAPITAL_COMPANY_MISMATCH" });
-        }
-        const treasury = await ensureDefaultTreasury(tx, companyId);
-        await postTreasuryTransaction(tx, {
-          companyId,
-          treasuryId: treasury.id,
-          direction: "IN",
-          voucherType: "RECEIPT",
-          amount: additionalCapital,
-          description: `مساهمة إضافية في رأس المال (${currentInvestor.name})`,
-          partyType: "INVESTOR",
-          investorId: id,
-          createdBy: actor.id,
-          skipSideEffects: true,
-        });
-      }
-      return tx.investor.update({
-        where: { id },
-        data,
-        include: { company: { select: { id: true, name: true, nameAr: true } } },
-      });
-    });
+    const draft = {
+      id,
+      data,
+      postCapitalReceipt,
+      actorId: actor.id,
+      current: {
+        id: currentInvestor.id,
+        name: currentInvestor.name,
+        companyId: currentInvestor.companyId,
+        investedAmount: Number(currentInvestor.investedAmount),
+        monthlyProfit: Number(currentInvestor.monthlyProfit),
+      },
+    };
 
+    // The window before the edit: the same update and the same receipt inside a
+    // transaction it throws away, so the capital, the treasury and the voucher
+    // number it shows are the ones the save writes.
+    if (body.action === "preview") {
+      try {
+        return NextResponse.json(await previewUpdateInvestor(draft));
+      } catch (error) {
+        if (error instanceof AccountingError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+        }
+        console.error("[investors] preview failed:", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة التعديل. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 }
+        );
+      }
+    }
+
+    const updated = await updateInvestor(draft);
+    const investor = updated.investor;
     const warnings = Number(investor.monthlyProfit ?? 0) <= 0 ? [zeroMonthlyProfitWarning()] : [];
     return NextResponse.json(warnings.length ? { ...investor, warnings } : investor);
   } catch (error: unknown) {
