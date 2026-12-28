@@ -334,6 +334,11 @@ export async function postOpeningBalances(input: {
       // the screen would be posting a number the treasury page denies.
       if (rawCashLines.length) {
         for (const line of rawCashLines) {
+          // A till left at zero is not being opened: the form always carries a
+          // row per treasury, and a company that already moved money through its
+          // tills would otherwise never be able to post opening customers or
+          // stock at all. The refusal belongs to a till whose figure is set.
+          if (Math.abs(Number(line.amount ?? 0)) < 0.005) continue;
           await setOpeningCash(tx, line.treasuryId, line.amount);
         }
       } else if (Math.abs(cashTotal) > 0.005) {
