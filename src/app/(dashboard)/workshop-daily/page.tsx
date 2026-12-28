@@ -486,13 +486,35 @@ export default function WorkshopDailyPage() {
     }
   };
 
-  const handleReject = async (e: React.FormEvent) => {
+  /** The window before a rejection: nothing is booked, and it says so. */
+  const [rejectPreview, setRejectPreview] = useState<ImpactPreview | null>(null);
+
+  const handleReject = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     if (!rejectTarget) return;
     setRejectError("");
     if (!rejectReason.trim()) {
       setRejectError(t("ui.p1Question", { p1: t("workshopDaily.rejectReason") }));
+      return;
+    }
+    if (!previewShown) {
+      setRejecting(true);
+      try {
+        const res = await fetch(`/api/workshop-daily/${rejectTarget.id}/reject`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rejectReason: rejectReason.trim(), action: "preview" }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          setRejectError(apiErrorMessage(json, t));
+          return;
+        }
+        setRejectPreview(json);
+      } finally {
+        setRejecting(false);
+      }
       return;
     }
     setRejecting(true);
@@ -507,6 +529,7 @@ export default function WorkshopDailyPage() {
         setRejectError(apiErrorMessage(json, t));
         return;
       }
+      setRejectPreview(null);
       setRejectTarget(null);
       setRejectReason("");
       refresh();
@@ -1610,6 +1633,21 @@ export default function WorkshopDailyPage() {
         onConfirm={() => {
           setReversePreview(null);
           void handleReverse(undefined, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(rejectPreview)}
+        preview={rejectPreview}
+        busy={rejecting}
+        confirmLabel={locale === "en" ? "Reject the movement" : "ارفض الحركة"}
+        onCancel={() => {
+          if (rejecting) return;
+          setRejectPreview(null);
+        }}
+        onConfirm={() => {
+          setRejectPreview(null);
+          void handleReject(undefined, true);
         }}
       />
       <GuardedDeleteDialog
