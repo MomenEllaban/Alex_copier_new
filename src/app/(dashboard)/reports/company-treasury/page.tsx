@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { formatNumberAr } from "@/lib/format-number";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { useI18n } from "@/i18n/context";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -68,28 +67,6 @@ export default function CompanyTreasuryReportPage() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const print = async () => {
-    const headers = ["الشركة", "رصيد أول المدة", "وارد", "صادر", "تحويلات للخزنة الرئيسية", "تحويلات منها", "رصيد آخر المدة", "أرباح مستثمرين", "رواتب", "مصروفات"];
-    const body = rows.map((row) => [
-      row.company,
-      formatNumberAr(row.opening),
-      formatNumberAr(row.incoming),
-      formatNumberAr(row.outgoing),
-      formatNumberAr(row.toShared),
-      formatNumberAr(row.fromShared),
-      formatNumberAr(row.closing),
-      formatNumberAr(row.commitments.investorProfit),
-      formatNumberAr(row.commitments.payroll),
-      formatNumberAr(row.commitments.expenses),
-    ]);
-    await printHtmlPage(
-      buildPrintTable("خزينة الشركات", headers, body, locale, [
-        { label: "الفترة", value: label },
-        { label: "عدد الصفوف المطبوعة", value: String(rows.length) },
-      ]),
-      "خزينة الشركات",
-    );
-  };
 
   return (
     <div className="space-y-4 p-4 sm:p-6" dir="rtl">
@@ -99,9 +76,14 @@ export default function CompanyTreasuryReportPage() {
           <h1 className="text-xl font-bold text-slate-800">خزينة الشركة</h1>
           <p className="mt-1 text-xs text-slate-500">{label}</p>
         </div>
-        <button onClick={() => void print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
+        <a
+          href={`/print/reports/company-treasury?period=${encodeURIComponent(preset)}&lang=${locale === "en" ? "en" : "ar"}`}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
+        >
           <Printer size={15} /> {t("ui.print")}
-        </button>
+        </a>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
