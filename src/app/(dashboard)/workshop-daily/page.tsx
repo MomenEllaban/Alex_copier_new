@@ -15,6 +15,7 @@ import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import SubmitButton from "@/components/SubmitButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -434,14 +435,38 @@ export default function WorkshopDailyPage() {
     }
   };
 
-  const handleConfirm = async (tx: Tx) => {
-    // The prompt has to name what this movement will actually post: an incoming
-    // movement is workshop revenue, an outgoing one is workshop expense. One
-    // fixed sentence told the accountant an incoming 100 would be booked as an
-    // expense.
-    const prompt =
-      tx.direction === "IN" ? t("workshopDaily.confirmPromptIn") : t("workshopDaily.confirmPrompt");
-    if (!(await confirmAction({ message: prompt }))) return;
+  /** The window before a confirmation: the entry and the expense it books. */
+  const [confirmPreview, setConfirmPreview] = useState<ImpactPreview | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<Tx | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const handleConfirm = async (tx: Tx, previewShown = false) => {
+    // The window first: a pending movement books nothing until it is confirmed,
+    // so the accountant sees the entry and the expense before he agrees.
+    if (!previewShown) {
+      setConfirmTarget(tx);
+      setConfirmBusy(true);
+      try {
+        const res = await fetch(`/api/workshop-daily/${tx.id}/confirm`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "preview" }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          toastError(apiErrorMessage(json, t));
+          setConfirmTarget(null);
+          return;
+        }
+        setConfirmPreview(json);
+      } catch {
+        toastError(t("common.error"));
+        setConfirmTarget(null);
+      } finally {
+        setConfirmBusy(false);
+      }
+      return;
+    }
     try {
       const res = await fetch(`/api/workshop-daily/${tx.id}/confirm`, { method: "POST" });
       const json = await res.json().catch(() => null);
@@ -456,6 +481,8 @@ export default function WorkshopDailyPage() {
       toastInfo(t(json.postedToBooks ? "workshopDaily.confirmedOutNext" : "workshopDaily.confirmedInNext"));
     } catch {
       toastError(t("common.error"));
+    } finally {
+      setConfirmTarget(null);
     }
   };
 
@@ -1528,6 +1555,23 @@ export default function WorkshopDailyPage() {
         onConfirm={deleteMovement}
       />
 
+
+      <ImpactPreviewDialog
+        open={Boolean(confirmPreview)}
+        preview={confirmPreview}
+        busy={confirmBusy}
+        confirmLabel={locale === "en" ? "Confirm the movement" : "أكّد الحركة"}
+        onCancel={() => {
+          if (confirmBusy) return;
+          setConfirmPreview(null);
+          setConfirmTarget(null);
+        }}
+        onConfirm={() => {
+          const target = confirmTarget;
+          setConfirmPreview(null);
+          if (target) void handleConfirm(target, true);
+        }}
+      />
       <GuardedDeleteDialog
         open={Boolean(categoryDeleteTarget)}
         title={t("common.delete")}
