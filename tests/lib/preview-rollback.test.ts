@@ -1,3 +1,4 @@
+import { readFileSync, globSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -106,4 +107,34 @@ describe("previewInRollback", () => {
     expect(mocks.notificationCreate).not.toHaveBeenCalled();
   });
 
+});
+
+/**
+ * سطور سجل التغييرات اللي المعاينة كانت بتسيبها.
+ *
+ * The audit hook writes its row with the caller's open transaction when it is
+ * told about one, and with the base client otherwise. A preview opened a
+ * transaction nobody told the hook about, so the money rows rolled back and their
+ * log rows stayed: on kappa the change log kept a treasury, a receipt and a
+ * journal entry that never existed. The preview now hands the hook its
+ * transaction the same way the money routes do.
+ */
+describe("a preview's audit rows roll back with it", () => {
+  it("gives the audit hook the same transaction as the write", () => {
+    const source = readFileSync("src/lib/preview.ts", "utf8");
+    expect(source).toContain("withAuditTx(tx");
+    // And the wrapper must be inside the transaction, not around it.
+    expect(source.indexOf("prisma.$transaction(")).toBeLessThan(source.indexOf("withAuditTx(tx"));
+  });
+
+  it("is the only place that rolls a preview back", () => {
+    // One rollback implementation, so one fix covers every preview: approve,
+    // lock, pay, advance, opening balances, workshop, leave, machine, treasury.
+    const files = globSync("src/**/*.ts");
+    const ownRollbacks = files.filter((file) => {
+      const text = readFileSync(file, "utf8");
+      return text.includes("PreviewRollback") && !file.endsWith("src/lib/preview.ts");
+    });
+    expect(ownRollbacks).toEqual([]);
+  });
 });

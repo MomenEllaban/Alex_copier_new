@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { runInPreview } from "@/lib/preview-context";
+import { withAuditTx } from "@/lib/audit-context";
 
 /** Thrown to roll the preview's transaction back; it never leaves this module. */
 class PreviewRollback extends Error {}
@@ -33,15 +34,22 @@ export async function previewInRollback<T>(
   try {
     await runInPreview(() =>
       prisma.$transaction(
-      async (tx) => {
-        try {
-          captured = await run(tx);
-          ran = true;
-        } catch (error) {
-          refusal = error;
-        }
-        throw new PreviewRollback();
-      },
+        // The audit hook writes its row with the open transaction when it is told
+        // about one, and with the base client otherwise. Without this the preview's
+        // writes rolled back and their audit rows did not: the change log kept a
+        // treasury, a receipt and a journal entry that never existed, on the one
+        // screen the client uses to answer «مين عمل إيه». Same wrapper the money
+        // routes use, so a preview's log rows disappear with the preview.
+        (tx) =>
+          withAuditTx(tx, async () => {
+            try {
+              captured = await run(tx);
+              ran = true;
+            } catch (error) {
+              refusal = error;
+            }
+            throw new PreviewRollback();
+          }),
         { timeout: options.timeout ?? PREVIEW_TIMEOUT_MS, maxWait: options.maxWait ?? 10_000 },
       ),
     );
