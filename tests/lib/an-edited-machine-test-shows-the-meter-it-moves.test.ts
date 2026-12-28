@@ -38,3 +38,18 @@ describe("editing a machine test", () => {
     expect(preview).toContain("مش بيسجل فلوس في الدفاتر");
   });
 });
+
+/**
+ * حذف اختبار ماكينة بيمسح قراءة، مش فلوس — والكلام ده مكتوب قبل الضغط.
+ */
+describe("deleting a machine test", () => {
+  it("says the money record stays", () => {
+    const ar = JSON.parse(readFileSync("src/i18n/ar.json", "utf8"));
+    expect(ar.copierTests.deleteConsequenceNoMoney).toContain("بتفضل في السجلات");
+  });
+
+  it("keeps the settlement the test created", () => {
+    const route = readFileSync("src/app/api/tests/[id]/route.ts", "utf8");
+    expect(route).not.toContain("settlement.delete");
+  });
+});

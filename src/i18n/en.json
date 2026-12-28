@@ -2035,6 +2035,7 @@
     "filteredToCustomer": "The list is now filtered to that customer so the new test shows",
     "deleteConsequenceRecord": "The test is removed from the customer and machine record.",
     "deleteConsequenceMeter": "The machine's meter goes back to the reading before it, so the counters shown for that machine change.",
+    "deleteConsequenceNoMoney": "The test posts no accounting entry - and any settlement collected because of it stays in the records as it is, because that is the record of the money.",
     "exampleTestRecordedByMistake": "Example: the test was recorded on the wrong machine"
   },
   "tradeIns": {

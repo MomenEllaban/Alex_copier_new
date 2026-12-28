@@ -1204,6 +1204,9 @@ export default function CopierTestsPage() {
         title={t("common.delete")}
         subject={testDelete?.label}
         consequences={[
+          // Main's condition (28/12): a delete may only reach something that
+          // recorded nothing, and the dialog says so before the press.
+          t("copierTests.deleteConsequenceNoMoney"),
           t("copierTests.deleteConsequenceRecord"),
           t("copierTests.deleteConsequenceMeter"),
         ]}
