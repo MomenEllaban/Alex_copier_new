@@ -35,12 +35,10 @@ import RecordSupplierPaymentModal, { type SupplierForPayment } from "@/component
 import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import {
   buildSupplierStatement,
-  buildSupplierStatementPrintHtml,
   type PurchaseOrderLite,
   type PurchaseReturnLite,
   type SupplierPaymentLite,
 } from "@/lib/supplier-statement";
-import { openPrintUrl, printHtmlPage } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -676,28 +674,19 @@ export default function SuppliersPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      // The statement's own page, in a new tab: the sheet is
-                      // built on the server from the same loader the list reads.
-                      const opened = openPrintUrl(
-                        `/print/statement/supplier/${encodeURIComponent(selected.id)}?lang=${locale === "en" ? "en" : "ar"}`,
-                      );
-                      if (opened) return;
-                      const html = buildSupplierStatementPrintHtml(
-                        selected.name,
-                        selected.company ?? null,
-                        st,
-                        new Date().toISOString(),
-                        locale
-                      );
-                      void printHtmlPage(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
-                    }}
+                  {/* A plain link to the statement's own page. The browser-built
+                      fallback behind it is gone: it was the path that printed a
+                      blank tab, and a page that exists does not need a second
+                      way to make the same sheet. */}
+                  <a
+                    href={`/print/statement/supplier/${encodeURIComponent(selected.id)}?lang=${locale === "en" ? "en" : "ar"}`}
+                    target="_blank"
+                    rel="noopener"
                     className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                   >
                     <Printer size={13} />
                     {t("ui.printTheStatement")}
-                  </button>
+                  </a>
                 </div>
               </div>
 

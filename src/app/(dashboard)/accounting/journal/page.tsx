@@ -10,7 +10,6 @@ import { formatNumberAr } from "@/lib/format-number";
 import JournalEntryDeleteDialog from "@/components/accounting/JournalEntryDeleteDialog";
 import { afterEntryDeleted } from "@/lib/journal-list-state";
 import { isReversalReferenceType } from "@/lib/journal-reversal-entry";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import { useI18n } from "@/i18n/context";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -145,28 +144,6 @@ export default function JournalPage() {
     setDetailError("");
   }, []);
 
-  const printEntry = useCallback(() => {
-    if (!detail) return;
-    const meta = [
-      { label: "رقم القيد", value: detail.entryNumber },
-      { label: "التاريخ", value: new Date(detail.date).toLocaleDateString("ar-EG-u-nu-latn") },
-      { label: "البيان", value: detail.description },
-      {
-        label: "المصدر",
-        value: sourceText(detail),
-      },
-      { label: "سجّله", value: detail.postedBy ?? "النظام" },
-      { label: "وقت التسجيل", value: new Date(detail.createdAt).toLocaleString("ar-EG-u-nu-latn") },
-    ];
-    const rows = detail.items.map((line) => [
-      `${line.account.code} — ${line.account.name}`,
-      line.debit ? formatNumberAr(line.debit) : "—",
-      line.credit ? formatNumberAr(line.credit) : "—",
-    ]);
-    rows.push(["الإجمالي", formatNumberAr(detail.totalDebit), formatNumberAr(detail.totalCredit)]);
-    const html = buildPrintTable(`قيد ${detail.entryNumber}`, ["الحساب", "مدين", "دائن"], rows, locale, meta);
-    void printHtmlPage(html, `قيد ${detail.entryNumber}`);
-  }, [detail, locale]);
   const [page, setPage] = useState(1);
   // The order the whole journal is read in, newest first to start with.
   const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "date", dir: "desc" });
@@ -736,9 +713,9 @@ export default function JournalPage() {
                     {detail && <p className="mt-0.5 truncate text-xs text-slate-500">{detail.description}</p>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <button onClick={printEntry} disabled={!detail} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
+                    <a href={detail ? `/print/journal-entry/${encodeURIComponent(detail.id)}?lang=${locale === "en" ? "en" : "ar"}` : undefined} target="_blank" rel="noopener" aria-disabled={!detail} onClick={(event) => { if (!detail) event.preventDefault(); }} className={`inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 ${!detail ? "pointer-events-none opacity-50" : ""}`}>
                       <Printer size={14} /> طباعة القيد
-                    </button>
+                    </a>
                     {/* For entries nothing answers — a test round's leftover, an
                         archived product's opening entry. Reason first, log first. */}
                     <button

@@ -107,7 +107,7 @@ function sheet(
     ],
     columns,
     rows,
-    emptyText: printText(lang, "noData"),
+    emptyText: printText(lang, "common.noData"),
   });
   return new NextResponse(html, {
     status: 200,

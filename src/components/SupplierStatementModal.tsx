@@ -7,12 +7,11 @@ import { Printer, Download, Receipt, Package, FileText, CheckCircle2, ArrowDownL
 import { useI18n } from "@/i18n/context";
 import FormModal from "@/components/FormModal";
 import { useToast } from "@/components/UIProvider";
-import { openPrintUrl, printHtmlPage } from "@/lib/print-document";
+import { openPrintUrl } from "@/lib/print-document";
 import type { PrintCompany } from "@/lib/print-layout";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import {
   buildSupplierStatement,
-  buildSupplierStatementPrintHtml,
   type PurchaseOrderLite,
   type PurchaseReturnLite,
   type SupplierPaymentLite,
@@ -86,19 +85,12 @@ export default function SupplierStatementModal({
     // It is built on the server from the same loader the list and the voucher
     // screen read, so the paper cannot disagree with the screen — and the window
     // keeps the statement open behind it instead of replacing it.
+    // A link, not a tab filled after an await: the statement page exists, so the
+    // browser-built fallback behind it is the only thing that could print blank.
     const opened = openPrintUrl(
       `/print/statement/supplier/${encodeURIComponent(supplierId)}?lang=${locale === "en" ? "en" : "ar"}`,
     );
-    if (opened) return;
-    // No tab available: the sheet is still printed, built from what is on screen.
-    const html = buildSupplierStatementPrintHtml(
-      supplierName,
-      company ?? (companyName ? { name: companyName } : null),
-      statement,
-      new Date().toISOString(),
-      locale,
-    );
-    void printHtmlPage(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
+    if (!opened) toastError(t("common.printFailed"));
   };
 
   const handleExport = () => {

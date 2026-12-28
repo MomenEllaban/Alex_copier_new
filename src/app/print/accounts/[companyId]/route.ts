@@ -88,7 +88,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
         { label: lang === "ar" ? "الحالة" : "Status", width: "20mm" },
       ],
       rows,
-      emptyText: printText(lang, "noData"),
+      emptyText: printText(lang, "common.noData"),
     });
 
     return new NextResponse(html, {

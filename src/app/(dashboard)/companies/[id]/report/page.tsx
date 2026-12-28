@@ -12,7 +12,6 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { formatNumberAr, signPrefixAr } from "@/lib/format-number";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { buildCashLedger } from "@/lib/company-report-ledger";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -382,47 +381,6 @@ export default function CompanyReportPage() {
   const todayISO = formatEgyptDateISO(new Date());
   const monthStartISO = `${todayISO.slice(0, 7)}-01`;
 
-  /**
-   * The report as paper. `window.print()` printed the screen — the app header,
-   * the cards, the empty grey space under them — instead of the report (B7).
-   * The figures below are the same ones on screen, in the same order.
-   */
-  const printReport = async () => {
-    if (!report) return;
-    const ar = locale !== "en";
-    const money = (n: number) => formatNumberAr(Number(n) || 0);
-    const statement = report.incomeStatement;
-    const rows: string[][] = [
-      [ar ? "إيرادات المبيعات" : "Sales revenue", money(statement.salesRevenue)],
-      [ar ? "مردودات المبيعات" : "Sales returns", money(-Math.abs(statement.salesReturns))],
-      [ar ? "تكلفة المبيعات" : "Cost of goods sold", money(-Math.abs(statement.costOfGoodsSold))],
-      [ar ? "إجمالي الربح" : "Gross profit", money(statement.grossProfit)],
-      [ar ? "المصروفات" : "Expenses", money(-Math.abs(statement.expenses))],
-      [ar ? "تكلفة الرواتب" : "Payroll cost", money(-Math.abs(statement.payrollCost))],
-      [ar ? "صافي الربح" : "Net profit", money(statement.netProfit)],
-      [ar ? "النقدية الداخلة" : "Cash in", money(report.cashPosition.cashIn)],
-      [ar ? "النقدية الخارجة" : "Cash out", money(report.cashPosition.cashOut)],
-      [ar ? "صافي النقدية" : "Net cash", money(report.cashPosition.netCash)],
-    ];
-    const company = report.company.nameAr || report.company.name;
-    await printHtmlPage(
-      buildPrintTable(
-        ar ? `تقرير مالي — ${company}` : `Financial report — ${company}`,
-        [ar ? "البيان" : "Line", ar ? "المبلغ (ج.م)" : "Amount (EGP)"],
-        rows,
-        locale,
-        [
-          { label: ar ? "الشركة" : "Company", value: company },
-          { label: ar ? "من" : "From", value: from },
-          { label: ar ? "إلى" : "To", value: to },
-          { label: ar ? "عدد الفواتير" : "Invoices", value: String(report.sales.count) },
-          { label: ar ? "عدد المشتريات" : "Purchases", value: String(report.purchases.count) },
-        ],
-      ),
-      t("ui.financialReport"),
-    );
-  };
-
   const [from, setFrom] = useState(monthStartISO);
   const [to, setTo] = useState(todayISO);
   const [report, setReport] = useState<ReportData | null>(null);
@@ -546,14 +504,18 @@ export default function CompanyReportPage() {
           </div>
           <div className="flex items-center gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <button
-              onClick={() => void printReport()}
-              disabled={!report}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"
+            {/* The report has its own page. A plain link: the tab opens with the
+                document already in it, and the browser prints that. */}
+            <a
+              href={`/print/company-report/${encodeURIComponent(id)}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&lang=${locale === "en" ? "en" : "ar"}`}
+              target="_blank"
+              rel="noopener"
+              aria-disabled={!report}
+              className={`inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 ${report ? "" : "pointer-events-none opacity-50"}`}
             >
               <Printer size={16} />
               {t("ui.print")}
-            </button>
+            </a>
           </div>
         </div>
 

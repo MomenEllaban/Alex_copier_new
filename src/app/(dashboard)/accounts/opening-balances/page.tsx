@@ -13,7 +13,7 @@ import { useI18n } from "@/i18n/context";
 import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import Pagination from "@/components/Pagination";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
+import { printHtmlInFrame } from "@/lib/print-document";
 import { Printer, Download } from "lucide-react";
 import { exportRowsToCsv } from "@/lib/csv";
 import DateField from "@/components/DateField";
@@ -763,26 +763,32 @@ export default function OpeningBalancesPage() {
 
   // ورقة مراجعة قبل الترحيل: الأرصدة المقترحة لكل بند زي ما هي على الشاشة،
   // بتوقيع المراجع — عشان تتعتمد على ورق قبل ما تتسجل في الدفاتر.
+  // الأرقام دي موجودة في الصناديق على الشاشة بس، فالصفحة بتبعتهم للسيرفر
+  // والسيرفر بيرجّع الورقة HTML، والطباعة بتحصل في إطار جوه نفس الصفحة:
+  // مفيش تبويب جديد ومفيش نسخة محفوظة تشيخ.
   const printProposed = async () => {
-    const rows: string[][] = [];
-    let currentSection = "";
-    for (const line of proposedLines()) {
-      if (line.section !== currentSection) {
-        currentSection = line.section;
-        rows.push([`— ${line.section} —`, ""]);
-      }
-      rows.push([line.label, formatNumberByLocale(line.value, locale)]);
+    const lines = proposedLines();
+    if (!lines.length) {
+      toast.error("مفيش بنود للطباعة — اختار شركة فيها أرصدة مقترحة الأول.");
+      return;
     }
-
-    await printHtmlPage(
-      buildPrintTable("ورقة مراجعة الأرصدة الافتتاحية", ["البيان", "الرصيد المقترح"], rows, locale, [
-        { label: t("ui.company"), value: companyLabel },
-        { label: "تاريخ الترحيل", value: date },
-        { label: "قيمة المخزون", value: formatNumberByLocale(stockValue, locale) },
-        { label: "توقيع المراجع", value: "____________________" },
-      ]),
-      "الأرصدة الافتتاحية",
-    );
+    try {
+      const res = await fetch("/api/opening-balances/proposal/print", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyName: companyLabel, date, stockValue, lang: locale, lines }),
+      });
+      const html = await res.text();
+      if (!res.ok) {
+        // The route answers a refusal with a page the person can read; here it is
+        // only a reason the sheet did not come back.
+        toast.error("تعذر تجهيز ورقة المراجعة للطباعة — أعد المحاولة.");
+        return;
+      }
+      await printHtmlInFrame(html, "ورقة مراجعة الأرصدة الافتتاحية");
+    } catch {
+      toast.error("تعذر تجهيز ورقة المراجعة للطباعة.");
+    }
   };
 
   // تصدير CSV بنفس أعمدة الشاشة وبأرقام لاتينية: الترويسة مرة واحدة، والملف

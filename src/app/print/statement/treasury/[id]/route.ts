@@ -108,7 +108,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     // a sheet that carries money figures has to say who prepared, reviewed and
     // approved it.
     signatures: [labels.preparedBy, labels.reviewedBy, labels.approvedBy],
-    emptyText: printText(lang, "noData"),
+    emptyText: printText(lang, "common.noData"),
   });
 
   // ?preview=1 serves the same sheet without the print dialog: a reviewer reads
