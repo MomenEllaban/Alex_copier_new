@@ -330,9 +330,12 @@ export default function WorkshopDailyPage() {
     if (dayDetail) void fetchDay(dayDetail.id);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  /** The window before a new movement is saved: the day it lands in and its state. */
+  const [createPreview, setCreatePreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setFormError("");
     // The banner sits at the top of a form taller than the phone screen, so a
     // refusal written only there was a Save button that did nothing: the person
@@ -360,6 +363,35 @@ export default function WorkshopDailyPage() {
       return;
     }
     const editing = editingTx;
+    // A new movement is not in the books yet, and a backdated one may reopen a
+    // closed day: both are worth showing before the save, not after.
+    if (!editing && !previewShown) {
+      setSaving(true);
+      try {
+        const res = await fetch("/api/workshop-daily", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            direction,
+            amount: value,
+            reason: reason.trim(),
+            ...(direction === "IN" ? { revenueType } : { categoryId }),
+            ...(revenueType === "CASH_COLLECTION" ? { customerId } : {}),
+            bookDate: txDate,
+            action: "preview",
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          setFormError(apiErrorMessage(json, t));
+          return;
+        }
+        setCreatePreview(json);
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch(editing ? `/api/workshop-daily/${editing.id}` : "/api/workshop-daily", {
@@ -379,6 +411,7 @@ export default function WorkshopDailyPage() {
         setFormError(apiErrorMessage(json, t));
         return;
       }
+      setCreatePreview(null);
       closeForm();
       refresh();
       reloadDay();
@@ -1648,6 +1681,21 @@ export default function WorkshopDailyPage() {
         onConfirm={() => {
           setRejectPreview(null);
           void handleReject(undefined, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(createPreview)}
+        preview={createPreview}
+        busy={saving}
+        confirmLabel={locale === "en" ? "Save the movement" : "احفظ الحركة"}
+        onCancel={() => {
+          if (saving) return;
+          setCreatePreview(null);
+        }}
+        onConfirm={() => {
+          setCreatePreview(null);
+          void handleSubmit(undefined, true);
         }}
       />
       <GuardedDeleteDialog

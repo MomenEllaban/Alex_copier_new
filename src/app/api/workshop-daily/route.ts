@@ -16,6 +16,8 @@ import {
   WEEK_DAYS,
 } from "@/lib/workshop-daily";
 import { egyptDayStart, egyptTodayISO, isAfterEgyptToday } from "@/lib/datetime";
+import { createWorkshopMovement } from "@/lib/workshop/daily-create-service";
+import { previewDailyCreate } from "@/lib/workshop/preview-daily-create";
 
 // `createdBy`/`confirmedBy` are scalar user-id columns, not relations, so they
 // cannot appear here — include only accepts relation fields. The caller maps
@@ -271,54 +273,52 @@ async function POST__raw(request: Request) {
       targetDate = parsed;
     }
 
-    let book = await prisma.workshopDailyBook.findFirst({
-      where: { companyId: company.id, bookDate: { gte: targetDate, lt: endOfDay(targetDate) } },
-      orderBy: { createdAt: "desc" },
-    });
-    let reopened = false;
-    if (book && book.status === "CLOSED") {
-      // The day was closed before this entry existed: reopen it so the entry can
-      // be confirmed and the day closed again with the right numbers.
-      book = await prisma.workshopDailyBook.update({
-        where: { id: book.id },
-        data: {
-          status: "OPEN",
-          closedAt: null,
-          closedBy: null,
-          handoverAmount: null,
-          handoverTo: null,
-          handoverNote: null,
-          actualBalance: null,
-          variance: 0,
-          varianceType: null,
-          varianceNote: null,
-        },
-      });
-      reopened = true;
-    }
-    if (!book) {
-      book = await prisma.workshopDailyBook.create({
-        data: { companyId: company.id, bookDate: targetDate, openedBy: actorId },
-      });
+    const draft = {
+      companyId: company.id,
+      actorId,
+      direction: direction as "IN" | "OUT",
+      amount,
+      reason,
+      revenueType,
+      customerId,
+      categoryId,
+      targetDate,
+    };
+
+    // The window before the save: the same function inside a transaction it
+    // throws away, so the day it lands in and whether it reopens are its answers.
+    if (body?.action === "preview") {
+      try {
+        return NextResponse.json(await previewDailyCreate(draft));
+      } catch (error) {
+        console.error("[workshop-daily] preview failed:", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة الحركة. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
+      }
     }
 
-    const tx = await prisma.workshopTransaction.create({
-      data: {
-        bookId: book.id,
-        companyId: company.id,
-        direction,
-        amount,
-        revenueType,
-        customerId,
-        categoryId,
-        reason,
-        createdBy: actorId,
-      },
-      include: TX_INCLUDE,
-    });
-
+    const created = await createWorkshopMovement(draft);
+    // Named fields, never a spread of a row: a spread is how secret columns end
+    // up in a response.
     return NextResponse.json(
-      { ...tx, bookDate: book.bookDate, pendingHint: true, reopened },
+      {
+        id: created.id,
+        bookId: created.bookId,
+        bookDate: created.bookDate,
+        direction: created.direction,
+        amount: created.amount,
+        reason: created.reason,
+        revenueType: created.revenueType,
+        categoryId,
+        category: created.categoryName ? { name: created.categoryName } : null,
+        customerId,
+        customer: created.customerName ? { name: created.customerName } : null,
+        status: "PENDING",
+        pendingHint: true,
+        reopened: created.reopened,
+      },
       { status: 201 },
     );
   } catch {
