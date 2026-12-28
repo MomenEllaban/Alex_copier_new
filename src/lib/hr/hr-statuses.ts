@@ -6,7 +6,7 @@ import type { AdvanceStatus, EmploymentStatus, LeaveStatus } from "@/generated/p
  *
  * These mirror `prisma/schema.prisma`. Prisma only exports the enums as types,
  * not as runtime objects, so the member lists are declared next to the types
- * they belong to and `enumFilter` proves an incoming string is one of them
+ * they belong to and `enumParam` proves an incoming query value is one of them
  * before it is used as a filter.
  */
 export const ADVANCE_STATUSES = [

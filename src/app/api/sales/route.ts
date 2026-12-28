@@ -3,7 +3,8 @@ import { formatNumberAr } from "@/lib/format-number";
 import { buildSalesImpact, type SalesImpactSnapshot } from "@/lib/sales-impact";
 import type { PrismaTx } from "@/lib/treasury";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
-import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
+import { errorResponse, withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
@@ -59,8 +60,12 @@ async function GET__raw(request: Request) {
     // every order and filter it on screen, so the cards above the table counted
     // only the rows the browser had already loaded.
     const q = (searchParams.get("q") ?? "").trim();
-    const paymentFilter = (searchParams.get("paymentStatus") ?? "").trim();
-    const orderTypeFilter = (searchParams.get("orderType") ?? "").trim();
+    const paymentParam = enumParam("paymentStatus", searchParams.get("paymentStatus"), ["PENDING", "PARTIAL", "PAID", "OVERDUE"] as const);
+    if (paymentParam.invalid) return invalidEnumResponse(paymentParam.invalid);
+    const orderTypeParam = enumParam("orderType", searchParams.get("orderType"), ["MACHINE_SALE", "SPARE_PART_SALE"] as const);
+    if (orderTypeParam.invalid) return invalidEnumResponse(orderTypeParam.invalid);
+    const paymentFilter = paymentParam.value;
+    const orderTypeFilter = orderTypeParam.value;
     const companyFilter = (searchParams.get("company") ?? "").trim();
     const fromParam = searchParams.get("from");
     const toParam = searchParams.get("to");

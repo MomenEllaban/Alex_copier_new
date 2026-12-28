@@ -1,4 +1,5 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { prisma } from "@/lib/prisma";
@@ -65,8 +66,12 @@ async function GET__raw(request?: Request) {
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const params = new URL(request?.url ?? "http://localhost/api/contracts").searchParams;
     const q = (params.get("q") ?? "").trim();
-    const statusFilter = (params.get("status") ?? "").trim();
-    const typeFilter = (params.get("type") ?? "").trim();
+    const statusParam = enumParam("status", params.get("status"), ["ACTIVE", "EXPIRED", "TERMINATED", "SUSPENDED", "NOT_STARTED"] as const);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const typeParam = enumParam("type", params.get("type"), ["ARCHIVE", "RENTAL", "VISIT", "WARRANTY", "CONTRACT_REQUIRED", "MAINTENANCE_ONLY", "MAINTENANCE_AND_PARTS", "MAINTENANCE_AND_PRINTING"] as const);
+    if (typeParam.invalid) return invalidEnumResponse(typeParam.invalid);
+    const statusFilter = statusParam.value ?? "";
+    const typeFilter = typeParam.value ?? "";
     const quickFilter = (params.get("filter") ?? "").trim();
 
     // A caller that sends none of these still gets the whole list, the way every

@@ -1,4 +1,5 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
@@ -7,6 +8,10 @@ import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { returnValueForLine } from "@/lib/sales-return-value";
+
+/** The return columns' members, for the filters a link can carry. */
+const RETURN_TYPES = ["SALE_RETURN", "PURCHASE_RETURN"] as const;
+const RETURN_STATUSES = ["PENDING", "APPROVED", "REJECTED", "COMPLETED", "REVERSED"] as const;
 import { createSimpleReturns } from "@/lib/returns-create";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +33,12 @@ async function GET__raw(request?: Request) {
     // The status, the type and the search ran in the browser over every return
     // the server sent, and paging was a slice of that array (audit 2.4). They
     // reach the database now, and «الكل» adds no clause.
-    const statusFilter = (params.get("status") ?? "").trim();
-    const typeFilter = (params.get("type") ?? "").trim();
+    const statusParam = enumParam("status", params.get("status"), RETURN_STATUSES);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const typeParam = enumParam("type", params.get("type"), RETURN_TYPES);
+    if (typeParam.invalid) return invalidEnumResponse(typeParam.invalid);
+    const statusFilter = statusParam.value;
+    const typeFilter = typeParam.value;
     const search = (params.get("q") ?? "").trim();
     const filterClauses: Record<string, unknown>[] = [];
     if (statusFilter) filterClauses.push({ status: statusFilter });

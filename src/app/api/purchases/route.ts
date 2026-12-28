@@ -1,6 +1,7 @@
 import { nextDocumentNumber } from "@/lib/document-number";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
@@ -143,10 +144,12 @@ async function GET__raw(request?: Request) {
     // The list is filtered and paged in the database. It used to arrive whole
     // and get filtered on screen, so the cards above the table counted only the
     // rows the browser had downloaded.
+    const statusParam = enumParam("status", params.get("status"), ["DRAFT", "CONFIRMED", "RECEIVED", "CANCELLED"] as const);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
     const pageParam = params.get("page");
     const feed = await getPurchasesFeed(scopeCompanyId, supplierFilter || null, {
       q: params.get("q"),
-      status: params.get("status"),
+      status: statusParam.value,
       companyId: params.get("company"),
       from: params.get("from"),
       to: params.get("to"),

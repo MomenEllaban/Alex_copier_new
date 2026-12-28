@@ -71,6 +71,25 @@ export function apiError(code: string, options?: ApiErrorOptions): NextResponse 
  * Both come from the catalogue, so a screen that shows the server's message
  * shows Arabic instead of "Forbidden" or "Unauthorized".
  */
+/**
+ * A query value that is not one of the column's members.
+ *
+ * The link is wrong, not the server: the caller is told which filter, which
+ * value and what the filter accepts, in Arabic, with 400.
+ */
+export function invalidEnumResponse(invalid: { field: string; value: string; allowed: readonly string[] }): NextResponse {
+  return NextResponse.json(
+    {
+      error: `قيمة غير معروفة لفلتر «${invalid.field}»: ${invalid.value}. القيم المقبولة: ${invalid.allowed.join("، ")}. امسح الفلتر أو اختر من القائمة.`,
+      code: "INVALID_QUERY_VALUE",
+      field: invalid.field,
+      value: invalid.value,
+      allowed: invalid.allowed,
+    },
+    { status: 400 }
+  );
+}
+
 export function authFailure(authed: unknown): NextResponse {
   return apiError(authed ? "FORBIDDEN" : "UNAUTHORIZED");
 }

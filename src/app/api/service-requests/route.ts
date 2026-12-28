@@ -1,5 +1,6 @@
 import { nextDocumentNumber } from "@/lib/document-number";
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
@@ -31,8 +32,12 @@ async function GET__raw(request: Request) {
 
     // The screen's filters, in the query instead of in the browser: «الكل» adds
     // no clause.
-    const statusFilter = (params.get("status") ?? "").trim();
-    const priorityFilter = (params.get("priority") ?? "").trim();
+    const statusParam = enumParam("status", params.get("status"), ["NEW", "ASSIGNED", "VISITED", "RESOLVED", "NOT_RESOLVED", "REASSIGNED", "CLOSED"] as const);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const priorityParam = enumParam("priority", params.get("priority"), ["NORMAL", "IMPORTANT", "URGENT", "EMERGENCY"] as const);
+    if (priorityParam.invalid) return invalidEnumResponse(priorityParam.invalid);
+    const statusFilter = statusParam.value;
+    const priorityFilter = priorityParam.value;
     const engineerFilter = (params.get("engineer") ?? "").trim();
     const search = (params.get("q") ?? "").trim();
     const scope = (params.get("scope") ?? "").trim();

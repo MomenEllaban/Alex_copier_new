@@ -1,4 +1,4 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { setAuditReason } from "@/lib/audit-context";
@@ -7,7 +7,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import type { CompanyScopedActor } from "@/lib/company-scope";
 import { notifyLeaveRequested, notifyLeaveReviewed } from "@/lib/hr/hr-notifications";
 import { Prisma } from "@/generated/prisma/client";
-import { enumFilter } from "@/lib/enum-filter";
+import { enumParam } from "@/lib/enum-filter";
 import { LEAVE_STATUSES } from "@/lib/hr/hr-statuses";
 import { reviewLeave, LEAVE_BALANCE_BY_CATEGORY } from "@/lib/hr/review-leave";
 import { previewReviewLeave } from "@/lib/hr/preview-review-leave";
@@ -48,7 +48,9 @@ async function GET__raw(request: Request) {
     const denied = crossCompanyResponse(actor as CompanyScopedActor, searchParams.get("companyId"));
     if (denied) return denied;
     const employeeId = searchParams.get("employeeId");
-    const status = enumFilter(searchParams.get("status"), LEAVE_STATUSES);
+    const statusParam = enumParam("status", searchParams.get("status"), LEAVE_STATUSES);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const status = statusParam.value;
 
     const where: Prisma.LeaveRequestWhereInput = {};
     const scopeCompanyId = hrCompanyListFilter(actor, searchParams.get("companyId"));

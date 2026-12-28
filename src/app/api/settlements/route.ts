@@ -1,4 +1,5 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { crossCompanyResponse } from "@/lib/company-guard";
 import { prisma } from "@/lib/prisma";
@@ -35,7 +36,9 @@ async function GET__raw(request: Request) {
     // and get filtered in the browser, so the count above it described the rows
     // that happened to be loaded.
     const q = (searchParams.get("q") ?? "").trim();
-    const status = (searchParams.get("status") ?? "").trim();
+    const statusParam = enumParam("status", searchParams.get("status"), ["INITIAL", "VERIFIED"] as const);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const status = statusParam.value;
     const from = parseDayStart(searchParams.get("from"));
     const to = parseDayEnd(searchParams.get("to"));
     const settlements = await prisma.settlement.findMany({

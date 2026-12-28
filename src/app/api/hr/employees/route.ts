@@ -1,10 +1,10 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { nameTooLong } from "@/lib/name-length";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { Prisma } from "@/generated/prisma/client";
-import { enumFilter } from "@/lib/enum-filter";
+import { enumParam } from "@/lib/enum-filter";
 import { EMPLOYMENT_STATUSES } from "@/lib/hr/hr-statuses";
 import { isValidEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
@@ -31,7 +31,9 @@ async function GET__raw(request: Request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
     const departmentId = searchParams.get("departmentId");
-    const status = enumFilter(searchParams.get("status"), EMPLOYMENT_STATUSES);
+    const statusParam = enumParam("status", searchParams.get("status"), EMPLOYMENT_STATUSES);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const status = statusParam.value;
 
     const where: Prisma.EmployeeWhereInput = {};
     const requestedCompanyId = searchParams.get("companyId");

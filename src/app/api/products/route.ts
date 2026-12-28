@@ -1,5 +1,6 @@
 import { parseMinStock } from "@/lib/stock-level";
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { prisma } from "@/lib/prisma";
@@ -106,7 +107,9 @@ async function GET__raw(request: Request) {
     // archived switch ran in the browser over the whole catalogue, and the page
     // sliced 25 rows out of it (audit 2.3). «الكل» adds no clause.
     const search = (urlParams.get("q") ?? "").trim();
-    const typeFilter = (urlParams.get("type") ?? "").trim();
+    const typeParam = enumParam("type", urlParams.get("type"), ["MACHINE", "SPARE_PART"] as const);
+    if (typeParam.invalid) return invalidEnumResponse(typeParam.invalid);
+    const typeFilter = typeParam.value ?? "";
     const listCompanyId = (urlParams.get("filterCompanyId") ?? "").trim();
     const activeParam = (urlParams.get("active") ?? "").trim();
     const filterClauses: Record<string, unknown>[] = [];

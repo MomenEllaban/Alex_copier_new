@@ -1,4 +1,5 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
@@ -189,7 +190,9 @@ async function GET__raw(request?: Request) {
     // filtering, counting and summing. A caller that sends none of this still
     // gets the whole list, the way the other screens and the reports expect.
     const q = (params.get("q") ?? "").trim();
-    const typeFilter = (params.get("type") ?? "").trim();
+    const typeParam = enumParam("type", params.get("type"), ["INDIVIDUAL", "COMPANY"] as const);
+    if (typeParam.invalid) return invalidEnumResponse(typeParam.invalid);
+    const typeFilter = typeParam.value ?? "";
     const isExport = params.get("export") === "1";
     const wantsPagedList =
       isExport || params.has("page") || params.has("pageSize") || q !== "" || typeFilter !== "" || companyTab !== "";

@@ -1,4 +1,4 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -20,7 +20,7 @@ import {
   guardedDeleteBlocked,
 } from "@/lib/guarded-delete";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
-import { enumFilter } from "@/lib/enum-filter";
+import { enumParam } from "@/lib/enum-filter";
 import { ADVANCE_STATUSES } from "@/lib/hr/hr-statuses";
 import {
   employeeNotInCompanyResponse,
@@ -51,7 +51,9 @@ async function GET__raw(request: Request) {
       const emp = await findEmployeeInCompany(employeeId, companyId);
       if (!emp) return employeeNotInCompanyResponse();
     }
-    const status = enumFilter(searchParams.get("status"), ADVANCE_STATUSES);
+    const statusParam = enumParam("status", searchParams.get("status"), ADVANCE_STATUSES);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const status = statusParam.value;
     const month = searchParams.get("month") ? parseInt(searchParams.get("month")!) : undefined;
     const year = searchParams.get("year") ? parseInt(searchParams.get("year")!) : undefined;
 

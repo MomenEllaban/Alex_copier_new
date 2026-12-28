@@ -1,4 +1,5 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
@@ -29,7 +30,9 @@ async function GET__raw(request?: Request) {
     // arrive whole and get filtered in the browser.
     const params = request ? new URL(request.url).searchParams : new URLSearchParams();
     const q = (params.get("q") ?? "").trim();
-    const role = (params.get("role") ?? "").trim();
+    const roleParam = enumParam("role", params.get("role"), ["GENERAL_MANAGER", "COMPANY_MANAGER", "ACCOUNTANT", "MAINTENANCE_MANAGER", "WORKSHOP_MANAGER", "ENGINEER", "SALES_EMPLOYEE", "HR_MANAGER", "EMPLOYEE"] as const);
+    if (roleParam.invalid) return invalidEnumResponse(roleParam.invalid);
+    const role = roleParam.value ?? "";
     const where = {
       ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
       ...(role ? { role: role as never } : {}),

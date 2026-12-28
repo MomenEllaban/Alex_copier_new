@@ -1,4 +1,5 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
+import { enumParam } from "@/lib/enum-filter";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { nameTooLong } from "@/lib/name-length";
@@ -114,7 +115,9 @@ async function GET__raw(request?: Request) {
       });
       return NextResponse.json(light);
     }
-    const statusFilter = (params.get("status") ?? "").trim();
+    const statusParam = enumParam("status", params.get("status"), ["SOLD", "RENTED", "IN_WAREHOUSE", "UNDER_MAINTENANCE", "UNDER_INSPECTION", "SCRAPPED", "service"] as const);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const statusFilter = statusParam.value ?? "";
     const forExport = params.get("export") === "1";
     const wantsPagedList = forExport || params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "";
 

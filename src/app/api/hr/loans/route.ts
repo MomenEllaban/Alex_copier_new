@@ -1,4 +1,4 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, invalidEnumResponse } from "@/lib/api-errors";
 import { checkOverdraft, INSUFFICIENT_FUNDS_CONFIRM_CODE } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -26,7 +26,7 @@ import {
 } from "@/lib/guarded-delete";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
-import { enumFilter } from "@/lib/enum-filter";
+import { enumParam } from "@/lib/enum-filter";
 import { ADVANCE_STATUSES } from "@/lib/hr/hr-statuses";
 import {
   crossCompanyResponse,
@@ -52,7 +52,9 @@ async function GET__raw(request: Request) {
     const denied = crossCompanyResponse(actor as CompanyScopedActor, searchParams.get("companyId"));
     if (denied) return denied;
     const employeeId = searchParams.get("employeeId");
-    const status = enumFilter(searchParams.get("status"), ADVANCE_STATUSES);
+    const statusParam = enumParam("status", searchParams.get("status"), ADVANCE_STATUSES);
+    if (statusParam.invalid) return invalidEnumResponse(statusParam.invalid);
+    const status = statusParam.value;
     const summaryOnly = searchParams.get("summaryOnly");
 
     const scopeCompanyId = hrCompanyListFilter(actor, searchParams.get("companyId"));
