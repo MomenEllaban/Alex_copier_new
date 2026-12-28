@@ -2,7 +2,7 @@
 
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
+import { openPrintUrl } from "@/lib/print-document";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { localizeJournalDescription } from "@/lib/journal-description";
@@ -1382,24 +1382,16 @@ export default function TreasuryPage() {
     slate: "border-slate-200 bg-slate-50 text-slate-700",
   };
 
+  // The movement has a page of its own now: /print/treasury-transaction/<id>.
+  // The sheet used to be built here and pushed into a tab opened after an await,
+  // which is the tab with no document in it. openPrintUrl clicks a real anchor, so
+  // the browser opens the page as a navigation and nothing is blocked.
   const printTransaction = (tx: TreasuryTxItem) => {
-    const label = locale === "en"
-      ? tx.voucherType === "RECEIPT" ? "Cash receipt" : tx.voucherType === "PAYMENT" ? "Cash payment" : "Treasury transfer"
-      : tx.voucherType === "RECEIPT" ? "إذن استلام نقدية" : tx.voucherType === "PAYMENT" ? "إذن صرف نقدية" : "إذن تحويل";
-    const title = `${label} ${tx.voucherNumber ?? ""}`.trim();
-    const rows = [
-      [t("common.company"), tx.company?.nameAr || tx.company?.name || ""],
-      [t("navigation.treasury"), tx.treasury?.name || ""],
-      [t("common.date"), new Date(tx.transactionDate).toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" })],
-      [t("treasury.party"), partyDisplayName(tx)],
-      [t("treasury.amount"), moneyFormatter(tx.amount, locale)],
-      [t("treasury.description"), tx.description || ""],
-      [t("ui.recipientSignature"), ""],
-      [t("ui.accountantSignature"), ""],
-      [t("ui.managerSignature"), ""],
-    ];
-    void printHtmlPage(buildPrintTable(title, [t("reports.item"), t("reports.value")], rows, locale), title)
-      .catch(() => toastError(t("common.printFailed")));
+    const opened = openPrintUrl(
+      `/print/treasury-transaction/${encodeURIComponent(tx.id)}?lang=${locale === "en" ? "en" : "ar"}`,
+    );
+    if (!opened) toastError(t("common.printFailed"));
+  };
   };
 
   return (
