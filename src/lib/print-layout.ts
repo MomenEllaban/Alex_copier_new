@@ -289,19 +289,39 @@ function tableRow(columns: PrintColumn[], row: PrintCell[]): string {
 
 function totalsRow(columns: PrintColumn[], totals: PrintCell[] | undefined): string {
   if (!totals || totals.length === 0) return "";
-  const cells: string[] = [];
-  let index = 0;
-  for (const cell of totals) {
-    const span = cell.span && cell.span > 1 ? cell.span : 1;
-    const column = columns[index];
+  const cellHtml = (cell: PrintCell, column: PrintColumn | undefined, span: number) => {
     // A totals row is read leftwards into its figures, so a label sits against
     // them: start-aligned in a wide details column, «الإجمالي» floated a hand's
     // width away from the numbers it totals and read as a different row.
     const numeric = /^[-\d.,\s\u066B\u066C]*\d[-\d.,\s\u066B\u066C]*$/.test(cell.text.trim());
     const align = numeric ? ALIGN[cell.align ?? column?.align ?? "end"] : "end";
-    cells.push(
-      `<td${span > 1 ? ` colspan="${span}"` : ""} class="${align === "end" ? "num" : ""}" dir="${cellDir(cell.text)}" style="text-align:${align}">${esc(cell.text)}</td>`,
-    );
+    const classes = [align === "end" ? "num" : "", numeric ? "" : "totals-label"].filter(Boolean).join(" ");
+    return `<td${span > 1 ? ` colspan="${span}"` : ""} class="${classes}" dir="${cellDir(cell.text)}" style="text-align:${align}">${esc(cell.text)}</td>`;
+  };
+
+  // The label takes the width of the text columns, not of a money column: on a
+  // payroll sheet the first cell is a two-digit index, and «الإجمالي» in it broke
+  // across two lines («الإجمالـ» / «ي»). The label cell now covers every column
+  // that is not a figure column, and the empty cells it covers are dropped, so
+  // the figures still land under their own columns.
+  const isFigureColumn = (index: number) => (columns[index]?.align ?? "start") === "end";
+  let textColumns = 0;
+  while (textColumns < columns.length && !isFigureColumn(textColumns)) textColumns += 1;
+  const inside = totals.slice(0, textColumns);
+  const labelCells = inside.filter((cell) => cell.text.trim() !== "");
+  const collapse = textColumns > 1 && labelCells.length === 1 && !inside[0]?.span;
+
+  if (collapse) {
+    const label = labelCells[0];
+    const rest = totals.slice(textColumns).map((cell, offset) => cellHtml(cell, columns[textColumns + offset], cell.span && cell.span > 1 ? cell.span : 1));
+    return `<tr class="totals">${cellHtml(label, columns[0], textColumns)}${rest.join("")}</tr>`;
+  }
+
+  const cells: string[] = [];
+  let index = 0;
+  for (const cell of totals) {
+    const span = cell.span && cell.span > 1 ? cell.span : 1;
+    cells.push(cellHtml(cell, columns[index], span));
     index += span;
   }
   // A row of the same table, not a second table: the figures land under their own
@@ -348,13 +368,15 @@ tr { break-inside: avoid; page-break-inside: avoid; }
 .sum-strong { border-width: 2px; }
 /* The label sits directly on top of its figure and the pair is one block in the
    middle of the card: spread to the two edges, the card read as a clipped strip. */
-.sum-label { font-size: 8.5pt; color: #333; line-height: 1.15; text-align: start; }
+.sum-label { font-size: 8.5pt; color: #333; line-height: 1.15; text-align: start; overflow-wrap: normal; word-break: normal; }
 .sum-value { font-size: 12.5pt; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; text-align: start; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead { display: table-header-group; }
 th, td { border-bottom: 1px solid #666; padding: 1.1mm 1.6mm; vertical-align: middle; }
 td { overflow-wrap: anywhere; }
-th.cap { background: #fff; border-bottom: 0; padding: 0 2mm 1.2mm; font-size: 8.4pt; font-weight: 600; color: #1a1a1a; white-space: normal; text-align: start; }
+/* A label is a word, not a run of text: it never breaks inside itself. */
+tr.totals td.totals-label, .sign { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+th.cap { background: #fff; border-bottom: 0; padding: 0 2mm 1.2mm; font-size: 8.4pt; font-weight: 600; color: #1a1a1a; white-space: normal; overflow-wrap: normal; word-break: normal; text-align: start; }
 th { background: #e8e8e8; font-size: 7.6pt; font-weight: 700; border-bottom: 1.5px solid #000; line-height: 1.2; hyphens: manual; overflow-wrap: normal; white-space: nowrap; }
 td { font-size: 9pt; }
 td.num { font-variant-numeric: tabular-nums; }
