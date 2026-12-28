@@ -183,11 +183,38 @@ export async function postOpeningBalances(input: {
     }
 
     if (rawCustomerLines.length) {
-      const ownedCustomers = await db.customer.findMany({
-        where: { id: { in: rawCustomerLines.map((line) => line.customerId) }, companyId },
-        select: { id: true },
+      const customerIds = [...new Set(rawCustomerLines.map((line) => line.customerId))];
+      const customerCards = await db.customer.findMany({
+        where: { id: { in: customerIds } },
+        select: { id: true, companyId: true },
       });
-      if (ownedCustomers.length !== rawCustomerLines.length) {
+      const ownIds = new Set(customerCards.filter((card) => card.companyId === companyId).map((card) => card.id));
+      // A card with no company of its own is shared between companies: the
+      // ledger row is what binds it to these books, and the screen follows the
+      // same rule, so the two cannot disagree about who is in the list.
+      const sharedIds = customerCards.filter((card) => card.companyId === null).map((card) => card.id);
+      const sharedBound = sharedIds.length
+        ? new Set(
+            (
+              await db.customerLedger.findMany({
+                where: { companyId, customerId: { in: sharedIds } },
+                select: { customerId: true },
+              })
+            ).map((row) => row.customerId),
+          )
+        : new Set<string>();
+      const foreign = customerCards.find(
+        (card) => card.companyId !== null && card.companyId !== companyId,
+      );
+      if (foreign) {
+        throw new AccountingError(
+          "العميل ده تابع لشركة تانية، ومينفعش يتفتح له رصيد هنا — رصيده بيتظبط من شركته.",
+          "CUSTOMER_NOT_IN_COMPANY",
+          400,
+        );
+      }
+      const unknown = customerIds.filter((id) => !ownIds.has(id) && !sharedBound.has(id));
+      if (unknown.length) {
         throw new AccountingError("في عميل مش تابع للشركة دي.", "CUSTOMER_NOT_IN_COMPANY", 400);
       }
     }

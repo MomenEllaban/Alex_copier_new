@@ -185,7 +185,15 @@ async function GET__raw(request: Request) {
   const ledgerOnlyIds = [...ledgerByCustomer.keys()].filter((id) => !knownCustomerIds.has(id));
   const ledgerOnlyCustomers = ledgerOnlyIds.length
     ? await prisma.customer.findMany({
-        where: { id: { in: ledgerOnlyIds }, isActive: true },
+        // A card that belongs to another company is not this company's to open:
+        // posting it here would move that company's card, and the save refuses
+        // it. Only a card with no company of its own is shared, and the ledger
+        // row above is what binds it to these books.
+        where: {
+          id: { in: ledgerOnlyIds },
+          isActive: true,
+          OR: [{ companyId: null }, { companyId }],
+        },
         select: { id: true, name: true, remainingDebt: true },
       })
     : [];
