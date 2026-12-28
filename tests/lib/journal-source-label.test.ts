@@ -69,8 +69,18 @@ describe("عيب D — الشاشة بتستخدم نفس الدالة في ال
     "utf8",
   );
 
+  // The paper is built on the server now (/print/journal-entry/<id>), so the same
+  // helper has to be called on both sides: the panel on the screen and the meta
+  // row of the printed sheet. Checking only the page would let the paper drift.
+  const printPage = fs.readFileSync(
+    path.join(process.cwd(), "src/app/print/journal-entry/[id]/route.ts"),
+    "utf8",
+  );
+
   it("the printed meta row and the details panel both call sourceText", () => {
-    expect(page.match(/sourceText\(detail\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(page.match(/sourceText\(detail\)/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(printPage).toContain('from "@/lib/journal-source-label"');
+    expect(printPage).toContain("sourceText(entry)");
   });
 
   it("neither of them concatenates referenceId by hand", () => {

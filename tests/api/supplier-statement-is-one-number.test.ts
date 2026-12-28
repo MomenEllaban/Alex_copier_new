@@ -41,10 +41,14 @@ describe("one payable per supplier, one definition", () => {
     const route = read("src/app/print/statement/supplier/[id]/route.ts");
     expect(route).toContain("loadSupplierStatement(");
     expect(route).toContain("buildSupplierStatementPrintHtml(");
-    // Both print buttons open that page instead of printing a hidden frame.
+    // Both print controls open that page instead of printing a hidden frame:
+    // one is an anchor of its own, the other goes through openPrintUrl, and
+    // neither may keep the browser-built sheet behind it.
     for (const file of ["src/components/SupplierStatementModal.tsx", "src/app/(dashboard)/suppliers/page.tsx"]) {
-      expect(read(file), file).toContain("/print/statement/supplier/");
-      expect(read(file), file).toContain("openPrintUrl(");
+      const src = read(file);
+      expect(src, file).toContain("/print/statement/supplier/");
+      expect(src, file).not.toContain("buildSupplierStatementPrintHtml(");
+      expect(src, file).not.toContain("printHtmlPage(");
     }
   });
 

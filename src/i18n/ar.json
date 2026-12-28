@@ -4779,7 +4779,8 @@
     "batchReversed": "تم عكس الدفعة — عدد السندات:",
     "lastBatchSaved": "آخر دفعة محفوظة",
     "reversalReason": "سبب العكس *",
-    "writeTheReasonHere": "اكتب السبب هنا"
+    "writeTheReasonHere": "اكتب السبب هنا",
+    "printTheEntry": "طباعة القيد"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { requireAction, requireAuth } from "@/lib/auth-helpers";
+import { withApiErrors } from "@/lib/api-errors";
 import { printNumber, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
 
 /**
@@ -17,9 +18,11 @@ import { printNumber, renderPrintDocument, type PrintCell } from "@/lib/print-la
 type Line = { section: string; label: string; value: number };
 type Body = { companyName?: string; date?: string; stockValue?: number; lang?: string; lines?: Line[] };
 
-export async function POST(request: Request) {
+async function POST__raw(request: Request) {
   try {
-    const actor = await requirePageAccess("companies");
+    // The sheet carries the figures that are about to be posted, so it asks for
+    // the same action the posting does — not merely the page.
+    const actor = await requireAction("companies", "edit");
     if (!actor) {
       const authed = await requireAuth();
       return messagePage(
@@ -113,3 +116,5 @@ p { font-size: 15px; line-height: 1.8; margin: 0 0 10px; }
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
   });
 }
+
+export const POST = withApiErrors(POST__raw);

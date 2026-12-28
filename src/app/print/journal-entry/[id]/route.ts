@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { sourceText } from "@/lib/journal-source-label";
 import { printDate, printNumber, printText, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
 
 /**
@@ -61,6 +62,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       meta: [
         { label: lang === "ar" ? "التاريخ" : "Date", value: printDate(entry.date, lang) },
         { label: lang === "ar" ? "البيان" : "Description", value: entry.description || "—" },
+        // The same helper the details panel uses: the paper and the screen name
+        // the source identically, and neither prints a database id.
+        { label: lang === "ar" ? "المصدر" : "Source", value: sourceText(entry) },
         { label: lang === "ar" ? "عدد السطور" : "Lines", value: String(entry.items.length) },
       ],
       columns: [

@@ -4779,7 +4779,8 @@
     "batchReversed": "Batch reversed — vouchers:",
     "lastBatchSaved": "Last saved batch",
     "reversalReason": "Reversal reason *",
-    "writeTheReasonHere": "Write the reason here"
+    "writeTheReasonHere": "Write the reason here",
+    "printTheEntry": "Print the entry"
   },
   "guides": {
     "contentsNav": "Guides contents",
