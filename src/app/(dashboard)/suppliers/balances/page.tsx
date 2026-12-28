@@ -290,7 +290,30 @@ export default function SupplierBalancesPage() {
           </div>
           <div className="flex items-center gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="suppliers" title={"أرصدة الموردين"} filename="supplier-balances" getRows={getExport} />
+            <TablePrintButton
+              page="suppliers"
+              title={"أرصدة الموردين"}
+              filename="supplier-balances"
+              getRows={getExport}
+              server={{
+                api: "/api/suppliers",
+                title: "أرصدة الموردين",
+                landscape: true,
+                columns: [
+                  { label: t("suppliers.name"), key: "name" },
+                  { label: t("common.company"), key: "company.nameAr", fallback: ["company.name"] },
+                  { label: t("suppliers.phone"), key: "phone", nowrap: true },
+                  { label: t("suppliers.ordersCount"), key: "ordersCount", type: "count" },
+                  { label: t("suppliers.totalPurchases"), key: "totalPurchases", type: "money" },
+                  { label: t("suppliers.returnsTotal"), key: "returnsTotal", type: "money" },
+                  { label: t("suppliers.balanceDue"), key: "balance", type: "money" },
+                  { label: t("suppliers.lastOrder"), key: "lastOrderDate", type: "date" },
+                ],
+                totalOf: ["totalPurchases", "returnsTotal", "balance"],
+                signatures: true,
+                back: "/suppliers/balances",
+              }}
+            />
             <ExportButton filename="supplier-balances" getExport={getExport} columnTypes={["text", "text", "text", "number", "number", "number", "number", "date"]} disabled={filtered.length === 0} />
           </div>
         </div>

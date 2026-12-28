@@ -674,7 +674,30 @@ export default function CompaniesPage() {
           />
         </div>
         <div className="flex items-center gap-3">
-          <TablePrintButton page="companies" title={t("companies.title")} filename="companies" getRows={getExport} />
+          <TablePrintButton
+            page="companies"
+            title={t("companies.title")}
+            filename="companies"
+            getRows={getExport}
+            server={{
+              api: "/api/companies",
+              query: { withFinance: 1 },
+              title: t("companies.title"),
+              landscape: true,
+              columns: [
+                { label: t("companies.name"), key: "nameAr", fallback: ["name"] },
+                { label: t("companies.taxNumber"), key: "taxNumber", nowrap: true },
+                { label: t("customers.phone"), key: "phone", nowrap: true },
+                { label: t("companies.revenue"), key: "totalSales", type: "money" },
+                { label: t("ui.costOfGoodsSold"), key: "costOfGoodsSold", type: "money" },
+                { label: t("companies.expenses"), key: "totalExpenses", type: "money" },
+                { label: t("companies.netProfit"), key: "netProfit", type: "money" },
+              ],
+              totalOf: ["totalSales", "costOfGoodsSold", "totalExpenses", "netProfit"],
+              signatures: true,
+              back: "/companies",
+            }}
+          />
           <ExportButton filename="companies" getExport={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
           <p className="text-sm text-gray-500">

@@ -1167,7 +1167,30 @@ export default function InvestorsPage() {
             )}
             <div className="mt-2 flex flex-wrap gap-2 md:ms-auto md:mt-0">
               <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-              <TablePrintButton page="investors" title={t("investors.title")} filename="investors" getRows={exportInvestors} />
+              <TablePrintButton
+                page="investors"
+                title={t("investors.title")}
+                filename="investors"
+                getRows={exportInvestors}
+                server={{
+                  api: "/api/investors",
+                  query: { q: search.trim(), companyId: companyTab && companyTab !== NO_COMPANY_TAB ? companyTab : "" },
+                  title: t("investors.title"),
+                  columns: [
+                    { label: t("investors.name"), key: "name" },
+                    { label: t("customers.phone"), key: "phone", nowrap: true },
+                    { label: t("investors.company"), key: "company.nameAr", fallback: ["company.name"] },
+                    { label: t("investors.investedAmount"), key: "investedAmount", type: "money" },
+                    { label: t("investors.monthlyProfit"), key: "monthlyProfit", type: "money" },
+                    { label: t("ui.totalProfits"), key: "totalProfits", type: "money" },
+                    { label: t("ui.totalPaid"), key: "totalPaid", type: "money" },
+                    { label: t("ui.remainingDue"), key: "profitBalance", type: "money" },
+                  ],
+                  totalOf: ["investedAmount", "monthlyProfit", "totalProfits", "totalPaid", "profitBalance"],
+                  signatures: true,
+                  back: "/investors",
+                }}
+              />
               <ExportButton filename="investors" getExport={exportInvestors} disabled={filtered.length === 0} />
             </div>
           </div>

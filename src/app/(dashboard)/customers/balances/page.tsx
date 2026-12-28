@@ -286,7 +286,28 @@ export default function CustomerBalancesPage() {
           </div>
           <div className="flex items-center gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="customers" title={"أرصدة العملاء"} filename="customer-balances" getRows={getExport} />
+            <TablePrintButton
+              page="customers"
+              title={"أرصدة العملاء"}
+              filename="customer-balances"
+              getRows={getExport}
+              server={{
+                api: "/api/customers",
+                query: { include: "payments,companyBalances" },
+                title: "أرصدة العملاء",
+                columns: [
+                  { label: t("customers.name"), key: "name" },
+                  { label: t("customers.phone"), key: "phone", nowrap: true },
+                  { label: t("customers.type"), key: "customerType", labels: { INDIVIDUAL: t("customers.individual"), COMPANY: t("customers.company") } },
+                  { label: t("customers.totalDebt"), key: "totalDebt", type: "money" },
+                  { label: t("ui.remainingDue"), key: "remainingDebt", type: "money" },
+                  { label: t("customers.lastPayment"), key: "lastPaymentDate", type: "date" },
+                ],
+                totalOf: ["totalDebt", "remainingDebt"],
+                signatures: true,
+                back: "/customers/balances",
+              }}
+            />
             <ExportButton filename="customer-balances" getExport={getExport} columnTypes={["text", "text", "text", "number", "number", "date", "number"]} disabled={filtered.length === 0} />
           </div>
         </div>

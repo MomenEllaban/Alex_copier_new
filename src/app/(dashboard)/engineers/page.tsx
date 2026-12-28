@@ -686,7 +686,29 @@ export default function EngineersPage() {
           )}
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="engineers" title={t("engineers.title")} filename="engineers" getRows={exportEngineers} />
+            <TablePrintButton
+              page="engineers"
+              title={t("engineers.title")}
+              filename="engineers"
+              getRows={exportEngineers}
+              server={{
+                api: "/api/engineers",
+                title: t("engineers.title"),
+                columns: [
+                  { label: t("engineers.name"), key: "name" },
+                  { label: t("customers.phone"), key: "user.phone", fallback: ["phone"], nowrap: true },
+                  { label: t("engineers.baseSalary"), key: "baseSalary", type: "money" },
+                  { label: t("engineers.transportAllowance"), key: "transportAllowance", type: "money" },
+                  { label: t("engineers.commissionRate"), key: "commissionRate", type: "count" },
+                  { label: t("engineers.workload"), key: "openAssignedCount", type: "count" },
+                  { label: t("engineers.assignedCustomers"), key: "assignedCustomersCount", type: "count" },
+                  { label: t("common.status"), key: "isActive", labels: { true: t("ui.active"), false: t("ui.inactive") } },
+                ],
+                totalOf: ["baseSalary", "transportAllowance"],
+                signatures: true,
+                back: "/engineers",
+              }}
+            />
             <ExportButton filename="engineers" columnTypes={["text", "text", "text", "number", "number", "number", "text", "text", "text", "number", "number", "text"]} getExport={exportEngineers} disabled={filtered.length === 0} />
           </div>
         </div>
