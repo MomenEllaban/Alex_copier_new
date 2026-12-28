@@ -34,6 +34,7 @@ import RowAction from "@/components/RowAction";
 import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 const PAGE_SIZE = 25;
 
@@ -444,9 +445,12 @@ export default function CopierTestsPage() {
     return "";
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  /** The window before an edit: the counters move the machine's own meter. */
+  const [editPreview, setEditPreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     const problem = validateForm();
     if (problem) {
       setFormError(problem);
@@ -456,6 +460,31 @@ export default function CopierTestsPage() {
     setSaving(true);
     setFormError("");
     try {
+      if (editing && !previewShown) {
+        // The counters on a test are the machine's meter; the window shows the
+        // move before the machine card follows it.
+        const previewRes = await fetch(`/api/tests/${editing.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            engineerId: formEngineerId,
+            blackCounter: black,
+            colorCounter: color,
+            pageCount: black && black > 0 ? black : (color ?? 0),
+            machineId: formMachineId || null,
+            repairStatement: repairStatement.trim(),
+            spareParts: spareParts.trim(),
+            collectedAmount: collectedAmount.trim() === "" ? null : Number(collectedAmount),
+            collectionNote: collectionNote.trim(),
+            notes: notes.trim(),
+            action: "preview",
+          }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) { setFormError(apiErrorMessage(previewData, t)); return; }
+        setEditPreview(previewData);
+        return;
+      }
       if (editing) {
         const res = await fetch(`/api/tests/${editing.id}`, {
           method: "PUT",
@@ -1184,6 +1213,21 @@ export default function CopierTestsPage() {
         busy={testDeleteBusy}
         onCancel={() => setTestDelete(null)}
         onConfirm={(reason) => void handleTestDelete(reason)}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(editPreview)}
+        preview={editPreview}
+        busy={saving}
+        confirmLabel={locale === "en" ? "Save the changes" : "احفظ التعديل"}
+        onCancel={() => {
+          if (saving) return;
+          setEditPreview(null);
+        }}
+        onConfirm={() => {
+          setEditPreview(null);
+          void handleSubmit(undefined, true);
+        }}
       />
     </div>
   );

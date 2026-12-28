@@ -8,6 +8,8 @@ import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { deleteMachineMeterForTest, syncMachineMeterFromTest } from "@/lib/copier-test-meter";
 import { crossCompanyResponse } from "@/lib/company-guard";
 import type { CompanyScopedActor } from "@/lib/company-scope";
+import { updateCopierTest } from "@/lib/copier-tests/update-copier-test";
+import { previewUpdateCopierTest } from "@/lib/copier-tests/preview-update-copier-test";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
@@ -201,20 +203,53 @@ async function PUT__raw(
       }
     }
 
-    const test = await prisma.copierTest.update({
-      where: { id },
-      data: updateData,
-      include: TEST_INCLUDE,
+    const draft = {
+      id,
+      updateData,
+      machineId: (updateData.machineId as string | null | undefined) ?? existing.machineId ?? null,
+    };
+
+    // The window before the save: the counters are the machine's own meter, so the
+    // same function runs in a transaction it throws away and shows the move.
+    if (body?.action === "preview") {
+      try {
+        return NextResponse.json(
+          await previewUpdateCopierTest({
+            ...draft,
+            before: {
+              blackCounter: existing.blackCounter ?? null,
+              colorCounter: existing.colorCounter ?? null,
+              pageCount: Number(existing.pageCount ?? 0),
+              collectedAmount: existing.collectedAmount ?? null,
+              machineLabel: existing.machineId
+                ? (
+                    await prisma.machine.findUnique({
+                      where: { id: existing.machineId },
+                      select: { serialNumber: true, model: true },
+                    })
+                  )?.serialNumber ?? null
+                : null,
+            },
+          }),
+        );
+      } catch (error) {
+        console.error("[tests/[id]] preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة التعديل. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
+      }
+    }
+
+    const updated = await updateCopierTest(draft);
+    return NextResponse.json({
+      id: updated.id,
+      blackCounter: updated.blackCounter,
+      colorCounter: updated.colorCounter,
+      pageCount: updated.pageCount,
+      collectedAmount: updated.collectedAmount,
+      machine: updated.machineLabel ? { serialNumber: updated.machineLabel } : null,
     });
-    await syncMachineMeterFromTest({
-      testId: test.id,
-      machineId: test.machineId,
-      blackCounter: test.blackCounter,
-      colorCounter: test.colorCounter,
-      pageCount: test.pageCount,
-      testDate: test.testDate,
-    }).catch(() => undefined);
-    return NextResponse.json(test);
   } catch {
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
