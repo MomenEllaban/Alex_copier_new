@@ -3,7 +3,6 @@ import { formatNumberAr } from "@/lib/format-number";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction, canPerformAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany, reportCompanyIds, type CompanyScopedActor } from "@/lib/company-scope";
 import {
@@ -13,6 +12,8 @@ import {
   validateTreasuryForCompany,
 } from "@/lib/treasury";
 import { activeNonReversedInvestorTxs, buildInvestorStatement } from "@/lib/investor-statement";
+import { payInvestor } from "@/lib/investors/pay-investor";
+import { previewPayInvestor } from "@/lib/investors/preview-pay-investor";
 
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
@@ -231,35 +232,41 @@ async function POST__raw(
       notes: typeof notes === "string" ? notes : null,
     });
 
-    const created = await auditTransaction(
-      async (tx) => {
-        let resolvedTreasuryId =
-          typeof requestedTreasuryId === "string" && requestedTreasuryId ? requestedTreasuryId : null;
-        resolvedTreasuryId = await validateTreasuryForCompany(tx, resolvedTreasuryId, resolvedCompanyId);
-        if (!resolvedTreasuryId) {
-          const def = await ensureDefaultTreasury(tx, resolvedCompanyId);
-          resolvedTreasuryId = def.id;
+    const draft = {
+      investorId: id,
+      companyId: resolvedCompanyId,
+      treasuryId: typeof requestedTreasuryId === "string" && requestedTreasuryId ? requestedTreasuryId : null,
+      amount: paymentAmount,
+      transactionDate: payDate,
+      description,
+      actorId: actor.id,
+      clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
+      allowNegativeOverride,
+      confirmInsufficientBalance: overdraft.confirmInsufficientBalance,
+      insufficientBalanceReason: overdraft.insufficientBalanceReason ?? null,
+    };
+
+    // The window before the money leaves: the same payment inside a transaction
+    // it throws away, so the voucher, the treasury and the balance are the ones
+    // the save writes.
+    if (body.action === "preview") {
+      try {
+        return NextResponse.json(
+          await previewPayInvestor({ ...draft, investorName: investor.name, dueBalance, overage }),
+        );
+      } catch (error) {
+        if (error instanceof TreasuryError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
         }
+        console.error("[investor-payments] preview failed:", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة الصرف. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
+      }
+    }
 
-        return postTreasuryTransaction(tx, {
-          companyId: resolvedCompanyId,
-          treasuryId: resolvedTreasuryId,
-          direction: "OUT",
-          voucherType: "PAYMENT",
-          amount: paymentAmount,
-          transactionDate: payDate,
-          description,
-          partyType: "INVESTOR",
-          investorId: id,
-          createdBy: actor.id,
-          clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
-          allowNegativeOverride,
-          ...overdraft,
-        });
-      },
-      { timeout: 20000 },
-    );
-
+    const created = await payInvestor(draft);
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     if (error instanceof TreasuryError) {

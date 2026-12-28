@@ -7,13 +7,14 @@ import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SubmitButton from "@/components/SubmitButton";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
-import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
+import { askOverdraftAcceptance, isInsufficientFunds, type OverdraftAcceptance } from "@/lib/treasury-overdraft-client";
 import { useI18n, type TFn } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import DateField from "@/components/DateField";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 export interface InvestorForPayment {
   id: string;
@@ -111,9 +112,19 @@ export default function RecordInvestorPaymentModal({
   const balanceBeforeThisPayment = currentBalance + (payment ? Number(payment.amount) || 0 : 0);
   const newBalance = balanceBeforeThisPayment - (Number.isFinite(numAmount) ? numAmount : 0);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before the money leaves: the voucher, the treasury and the
+  // balance on both sides.
+  const [preview, setPreview] = useState<ImpactPreview | null>(null);
+  // The advance question is asked once, before the window; the confirm press
+  // must not ask it again.
+  const advanceRef = useRef(false);
+  // An overdraft the accountant accepted at the window; the save carries it too,
+  // or the same question would be asked a second time.
+  const overdraftRef = useRef<OverdraftAcceptance | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     if (saving || deleting) return;
     setFormError("");
 
@@ -124,8 +135,8 @@ export default function RecordInvestorPaymentModal({
       return;
     }
 
-    let advanceConfirmed = false;
-    if (newBalance < 0) {
+    let advanceConfirmed = advanceRef.current;
+    if (!previewShown && newBalance < 0) {
       const proceed = await confirmAction({
         title: t("ui.continueAsADownPayment"),
         message: t("ui.theAmountEnteredP1Egp", { p1: formatNumberAr(numAmount), p2: formatNumberAr(Math.max(0, balanceBeforeThisPayment)), p3: formatNumberAr(Math.abs(newBalance)) }),
@@ -139,9 +150,78 @@ export default function RecordInvestorPaymentModal({
       }
       advanceConfirmed = true;
     }
+    advanceRef.current = advanceConfirmed;
 
     if (!payment && !clientReqRef.current) {
       clientReqRef.current = globalThis.crypto.randomUUID();
+    }
+
+    // A payment can move money out of the treasury: shown before it does. An
+    // edit of an existing payment keeps its old path.
+    if (!payment && !previewShown) {
+      setSaving(true);
+      try {
+        const previewRes = await fetch(`/api/investors/${investor.id}/payments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: numAmount,
+            paymentDate: paymentDate || undefined,
+            treasuryId: treasuryId || undefined,
+            companyId: investor.companyId || undefined,
+            paymentMethod,
+            docNumber: docNumber.trim() || undefined,
+            notes: notes.trim() || undefined,
+            clientRequestId: clientReqRef.current,
+            confirmAdvance: advanceConfirmed,
+            action: "preview",
+          }),
+        });
+        let previewData = await previewRes.json().catch(() => null);
+        // An empty treasury is not a wall: the accountant may accept the
+        // overdraft and write why, exactly as on the save itself.
+        if (previewRes.status === 409 && isInsufficientFunds(previewData)) {
+          const acceptance = await askOverdraftAcceptance(askReason, previewData);
+          if (!acceptance) {
+            toastInfo(t("common.cancelledNotice"));
+            return;
+          }
+          overdraftRef.current = acceptance;
+          const retryPreview = await fetch(`/api/investors/${investor.id}/payments`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              amount: numAmount,
+              paymentDate: paymentDate || undefined,
+              treasuryId: treasuryId || undefined,
+              companyId: investor.companyId || undefined,
+              paymentMethod,
+              docNumber: docNumber.trim() || undefined,
+              notes: notes.trim() || undefined,
+              clientRequestId: clientReqRef.current,
+              confirmAdvance: advanceConfirmed,
+              action: "preview",
+              ...(overdraftRef.current ?? {}),
+            }),
+          });
+          previewData = await retryPreview.json().catch(() => null);
+          if (!retryPreview.ok) {
+            const msg = previewData?.error || apiErrorMessage(previewData, t);
+            setFormError(msg);
+            toastError(msg);
+            return;
+          }
+        } else if (!previewRes.ok) {
+          const msg = previewData?.error || apiErrorMessage(previewData, t);
+          setFormError(msg);
+          toastError(msg);
+          return;
+        }
+        setPreview(previewData);
+        return;
+      } finally {
+        setSaving(false);
+      }
     }
 
     setSaving(true);
@@ -170,6 +250,7 @@ export default function RecordInvestorPaymentModal({
                 notes: notes.trim() || undefined,
                 clientRequestId: clientReqRef.current,
                 confirmAdvance: advanceConfirmed,
+                ...(overdraftRef.current ?? {}),
               },
         ),
       });
@@ -479,6 +560,21 @@ export default function RecordInvestorPaymentModal({
           </div>
         </div>
       </form>
+
+      <ImpactPreviewDialog
+        open={Boolean(preview)}
+        preview={preview}
+        busy={saving}
+        confirmLabel="اصرف المبلغ"
+        onCancel={() => {
+          if (saving) return;
+          setPreview(null);
+        }}
+        onConfirm={() => {
+          setPreview(null);
+          void handleSubmit(null, true);
+        }}
+      />
 
       <GuardedDeleteDialog
         open={deleteOpen && Boolean(payment)}
