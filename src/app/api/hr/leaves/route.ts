@@ -9,7 +9,9 @@ import { notifyLeaveRequested, notifyLeaveReviewed } from "@/lib/hr/hr-notificat
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
 import { LEAVE_STATUSES } from "@/lib/hr/hr-statuses";
-import { hasSufficientBalance } from "@/lib/hr/leave-engine";
+import { reviewLeave, LEAVE_BALANCE_BY_CATEGORY } from "@/lib/hr/review-leave";
+import { previewReviewLeave } from "@/lib/hr/preview-review-leave";
+import { AccountingError } from "@/lib/accounting/journal";
 import {
   crossCompanyResponse,
   employeeNotInCompanyResponse,
@@ -19,15 +21,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** Which balance an approved leave draws on, and what to call it in Arabic. */
-const LEAVE_BALANCE_BY_CATEGORY: Record<
-  string,
-  { field: "annualLeaveBalance" | "sickLeaveBalance" | "emergencyLeaveBalance"; label: string }
-> = {
-  ANNUAL: { field: "annualLeaveBalance", label: "السنوية" },
-  SICK: { field: "sickLeaveBalance", label: "المرضية" },
-  EMERGENCY: { field: "emergencyLeaveBalance", label: "الطارئة" },
-};
 
 /** «يوم واحد», «يومان», «5 أيام» — a day count the way Arabic reads it. */
 function daysLabel(days: number): string {
@@ -202,83 +195,33 @@ async function PATCH__raw(request: Request) {
     if (denied) return denied;
 
     const approved = action === "approve";
+    const draft = {
+      id,
+      action: approved ? ("approve" as const) : ("reject" as const),
+      actorId: actor.id,
+      rejectReason: rejectReason || null,
+    };
 
-    // Approving more days than the employee has left used to decrement the
-    // balance into a negative number with no warning. The engine that answers
-    // "is there enough balance" already existed and was never called, so this
-    // asks it first and refuses the approval as a whole.
-    if (approved) {
-      const drawn = LEAVE_BALANCE_BY_CATEGORY[leaveRequest.category];
-      if (drawn) {
-        const remaining = Number(leaveRequest.Employee[drawn.field] ?? 0);
-        const requestedDays = Number(leaveRequest.daysCount);
-        const balance = { opening: remaining, used: 0, pending: 0, adjustment: 0 };
-        const check = hasSufficientBalance(balance, requestedDays);
-        if (!check.sufficient) {
-          return NextResponse.json(
-            {
-              error: `رصيد الإجازات ${drawn.label} المتبقي ${daysLabel(check.remaining)} والطلب ${daysLabel(requestedDays)} — النقص ${daysLabel(check.shortage)}.`, code: "INSUFFICIENT_LEAVE_BALANCE",
-              remaining: check.remaining,
-              requested: requestedDays,
-              shortage: check.shortage,
-            },
-            { status: 409 },
-          );
+    // The window before the days are taken: the same approval inside a
+    // transaction it throws away, so the balance before and after are the ones
+    // the save writes.
+    if (body.preview === true) {
+      try {
+        return NextResponse.json(await previewReviewLeave(draft));
+      } catch (error) {
+        if (error instanceof AccountingError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
         }
+        console.error("[hr/leaves] preview failed:", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة المراجعة. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
       }
     }
 
-    const updated = await prisma.leaveRequest.update({
-      where: { id },
-      data: {
-        status: approved ? "APPROVED" : "REJECTED",
-        approvedBy: actor.id,
-        approvedAt: new Date(),
-        rejectReason: approved ? null : (rejectReason || null),
-      },
-    });
-
-    // Update Employee leave balance if approved
-    if (approved) {
-      if (leaveRequest.category === "ANNUAL") {
-        await prisma.employee.update({
-          where: { id: leaveRequest.employeeId },
-          data: { annualLeaveBalance: { decrement: leaveRequest.daysCount } },
-        });
-      } else if (leaveRequest.category === "SICK") {
-        await prisma.employee.update({
-          where: { id: leaveRequest.employeeId },
-          data: { sickLeaveBalance: { decrement: leaveRequest.daysCount } },
-        });
-      } else if (leaveRequest.category === "EMERGENCY") {
-        await prisma.employee.update({
-          where: { id: leaveRequest.employeeId },
-          data: { emergencyLeaveBalance: { decrement: leaveRequest.daysCount } },
-        });
-      }
-    }
-
-    if (leaveRequest.Employee.userId) {
-      notifyLeaveReviewed({
-        employeeUserId: leaveRequest.Employee.userId,
-        employeeName: leaveRequest.Employee.fullNameAr || leaveRequest.Employee.fullName,
-        approved,
-        leaveType: leaveRequest.category,
-        reviewerId: actor.id,
-      }).catch(() => {});
-    }
-
-    await prisma.approvalLog.create({
-      data: {
-        userId: actor.id,
-        action: approved ? "APPROVE_LEAVE" : "REJECT_LEAVE",
-        entityType: "LeaveRequest",
-        entityId: id,
-        notes: rejectReason || null,
-      },
-    });
-
-    return NextResponse.json(updated);
+    const reviewed = await reviewLeave(draft);
+    return NextResponse.json(reviewed.record);
   } catch (error) {
     console.error("PATCH /api/hr/leaves error:", error);
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });

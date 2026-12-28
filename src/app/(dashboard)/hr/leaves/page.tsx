@@ -23,6 +23,7 @@ import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
 import { egyptTodayISO } from "@/lib/datetime";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface Employee {
   id: string;
@@ -167,44 +168,44 @@ export default function LeavesPage() {
     });
   };
 
-  const handleApprove = async (leave: LeaveRequest) => {
-    const empName = leave.Employee?.fullNameAr || leave.Employee?.fullName || "—";
-    const empCode = leave.Employee?.code ? ` (${leave.Employee.code})` : "";
-    const empFromList = employees.find((e) => e.id === leave.employeeId);
-    const currentBalance = Number(
-      leave.Employee?.annualLeaveBalance ?? empFromList?.annualLeaveBalance ?? 0,
-    );
-    const afterBalance = currentBalance - Number(leave.daysCount || 0);
-    const dateFmt = locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
-    const fromStr = new Date(leave.startDate).toLocaleDateString(dateFmt);
-    const toStr = new Date(leave.endDate).toLocaleDateString(dateFmt);
-    const balanceLine =
-      leave.category === "UNPAID"
-        ? t("ui.availableBalanceP1DaysUnpaid", { p1: currentBalance })
-        : t("ui.availableBalanceP1DaysBalance", { p1: currentBalance, p2: afterBalance, p3: afterBalance < 0 ? t("ui.warningTheAvailableBalanceIs") : "" });
+  // The window before the days come off: the employee, the days, the balance
+  // before and after, from the approval's own run on the server.
+  const [leavePreview, setLeavePreview] = useState<{ preview: ImpactPreview; id: string } | null>(null);
+  const [approving, setApproving] = useState(false);
 
-    const ok = await confirmAction({
-      title: t("hr.leaves.approveConfirmTitle"),
-      message: t("ui.p1EmployeeP2P3Leave", { p1: t("hr.leaves.approveConfirmMsg"), p2: empName, p3: empCode, p4: getLeaveTypeLabel(leave.category), p5: fromStr, p6: toStr, p7: leave.daysCount, p8: balanceLine }),
-    });
-    if (!ok) return;
-
+  const approveLeave = async (id: string, previewShown = false) => {
+    setApproving(true);
     try {
+      if (!previewShown) {
+        const previewRes = await fetch("/api/hr/leaves", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          // The preview flag is separate from the action: the route still needs
+          // to know whether this is an approval or a rejection.
+          body: JSON.stringify({ id, action: "approve", preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          throw new Error(previewData?.error || t("hr.leaves.toastApproveFailed"));
+        }
+        setLeavePreview({ preview: previewData, id });
+        return;
+      }
       const res = await fetch("/api/hr/leaves", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: leave.id, action: "approve" }),
+        body: JSON.stringify({ id, action: "approve" }),
       });
-
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || t("hr.leaves.toastApproveFailed"));
       }
-
       toastSuccess(t("hr.leaves.toastApproved"));
       reload();
     } catch (err) {
       toastError(errorMessage(err, t("hr.leaves.toastApproveError")));
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -525,7 +526,7 @@ export default function LeavesPage() {
                       {l.status === "PENDING" && (canEdit || canDelete) ? (
                         <div className="flex items-center justify-center gap-2">
                           {canEdit && <button
-                            onClick={() => handleApprove(l)}
+                            onClick={() => void approveLeave(l.id)}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition-colors"
                           >
                             {t("hr.leaves.actionApprove")}
@@ -721,6 +722,22 @@ export default function LeavesPage() {
           </form>
         </FormModal>
       )}
+
+      <ImpactPreviewDialog
+        open={Boolean(leavePreview)}
+        preview={leavePreview?.preview ?? null}
+        busy={approving}
+        confirmLabel="اعتمد الإجازة"
+        onCancel={() => {
+          if (approving) return;
+          setLeavePreview(null);
+        }}
+        onConfirm={() => {
+          const target = leavePreview?.id;
+          setLeavePreview(null);
+          if (target) void approveLeave(target, true);
+        }}
+      />
 
       <GuardedDeleteDialog
         open={Boolean(leaveDelete)}
