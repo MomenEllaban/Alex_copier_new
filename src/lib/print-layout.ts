@@ -150,7 +150,10 @@ const intlLocale = (_lang: PrintLang) => "en-US";
 /** A figure in the reader's digits, with the grouping both languages use. */
 export function printNumber(value: number | string | null | undefined, lang: PrintLang, decimals = 2): string {
   const n = typeof value === "string" ? Number(value) : value;
-  const safe = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  const raw = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  // A negated zero is still zero: «-0» printed on a financial report reads as a
+  // figure someone computed, not as nothing.
+  const safe = raw === 0 ? 0 : raw;
   return new Intl.NumberFormat(intlLocale(lang), {
     minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
