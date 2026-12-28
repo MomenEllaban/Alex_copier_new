@@ -12,6 +12,7 @@ import { LEAVE_STATUSES } from "@/lib/hr/hr-statuses";
 import { reviewLeave, LEAVE_BALANCE_BY_CATEGORY } from "@/lib/hr/review-leave";
 import { previewReviewLeave } from "@/lib/hr/preview-review-leave";
 import { previewCreateLeave } from "@/lib/hr/preview-create-leave";
+import { createLeaveRequest, LeaveRequestError } from "@/lib/hr/create-leave";
 import { AccountingError } from "@/lib/accounting/journal";
 import {
   crossCompanyResponse,
@@ -101,29 +102,11 @@ async function POST__raw(request: Request) {
 
     const startDate = new Date(startStr);
     const endDate = new Date(endStr);
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) {
-      return NextResponse.json({ error: "تاريخ بداية أو نهاية الإجازة غير صالح" }, { status: 400 });
-    }
-    const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
-    const daysCount = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-
-    // Check overlap
-    const existing = await prisma.leaveRequest.findFirst({
-      where: {
-        employeeId,
-        status: { in: ["PENDING", "APPROVED"] },
-        OR: [
-          { startDate: { lte: endDate }, endDate: { gte: startDate } },
-        ],
-      },
-    });
-
-    if (existing) {
-      return NextResponse.json({ error: "يوجد طلب إجازة متداخل مع هذه الفترة" }, { status: 400 });
-    }
 
     // The window before the request is written: which balance the days come off,
-    // what it reads now, and what it reads once approved.
+    // what it reads now, and what it reads once approved. It runs the same save
+    // in a transaction it throws away, so the period, the day count and the
+    // overlap refusal are the ones the save itself will meet.
     if (body.preview === true) {
       return NextResponse.json(
         await previewCreateLeave({
@@ -131,24 +114,16 @@ async function POST__raw(request: Request) {
           category: category || "ANNUAL",
           startDate,
           endDate,
-          daysCount,
         }),
       );
     }
 
-    const leaveRequest = await prisma.leaveRequest.create({
-      data: {
-        employeeId,
-        category: category || "ANNUAL",
-        startDate,
-        endDate,
-        daysCount,
-        reason: reason || "",
-        status: "PENDING",
-      },
-      include: {
-        Employee: { select: { id: true, fullName: true, fullNameAr: true, userId: true } },
-      },
+    const leaveRequest = await createLeaveRequest({
+      employeeId,
+      category,
+      startDate,
+      endDate,
+      reason,
     });
 
     notifyLeaveRequested({
@@ -157,12 +132,17 @@ async function POST__raw(request: Request) {
       leaveType: category || "ANNUAL",
       startDate: startDate.toISOString().slice(0, 10),
       endDate: endDate.toISOString().slice(0, 10),
-      totalDays: daysCount,
+      totalDays: leaveRequest.daysCount,
       actorId: actor.id,
     }).catch(() => {});
 
     return NextResponse.json(leaveRequest, { status: 201 });
   } catch (error) {
+    // A refusal the save makes (bad dates, a period already booked) is the answer
+    // the screen shows, not a server error.
+    if (error instanceof LeaveRequestError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     console.error("POST /api/hr/leaves error:", error);
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
