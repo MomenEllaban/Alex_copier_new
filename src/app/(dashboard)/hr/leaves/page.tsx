@@ -133,9 +133,9 @@ export default function LeavesPage() {
     setShowAddModal(true);
   };
 
-  const handleAddSubmit = async (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent | null, createPreviewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setFormError("");
 
     setDateError("");
@@ -150,6 +150,17 @@ export default function LeavesPage() {
 
     startTransition(async () => {
       try {
+        if (!createPreviewShown) {
+          const previewRes = await fetch("/api/hr/leaves", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...formData, preview: true }),
+          });
+          const previewData = await previewRes.json().catch(() => null);
+          if (!previewRes.ok) throw new Error(previewData?.error || t("hr.leaves.toastAddFailed"));
+          setCreatePreview(previewData);
+          return;
+        }
         const res = await fetch("/api/hr/leaves", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -167,6 +178,11 @@ export default function LeavesPage() {
       }
     });
   };
+
+  // The window before the request is written: the days it books against the
+  // employee and the balance they will come off. A request moves no balance by
+  // itself, but it is what payroll reads, so it asks first.
+  const [createPreview, setCreatePreview] = useState<ImpactPreview | null>(null);
 
   // The window before the days come off: the employee, the days, the balance
   // before and after, from the approval's own run on the server.
@@ -736,6 +752,17 @@ export default function LeavesPage() {
           const target = leavePreview?.id;
           setLeavePreview(null);
           if (target) void approveLeave(target, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(createPreview)}
+        preview={createPreview}
+        confirmLabel={t("hr.leaves.submitRequest")}
+        onCancel={() => setCreatePreview(null)}
+        onConfirm={() => {
+          setCreatePreview(null);
+          void handleAddSubmit(null, true);
         }}
       />
 

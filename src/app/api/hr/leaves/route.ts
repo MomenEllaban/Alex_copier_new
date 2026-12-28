@@ -11,6 +11,7 @@ import { enumFilter } from "@/lib/enum-filter";
 import { LEAVE_STATUSES } from "@/lib/hr/hr-statuses";
 import { reviewLeave, LEAVE_BALANCE_BY_CATEGORY } from "@/lib/hr/review-leave";
 import { previewReviewLeave } from "@/lib/hr/preview-review-leave";
+import { previewCreateLeave } from "@/lib/hr/preview-create-leave";
 import { AccountingError } from "@/lib/accounting/journal";
 import {
   crossCompanyResponse,
@@ -119,6 +120,20 @@ async function POST__raw(request: Request) {
 
     if (existing) {
       return NextResponse.json({ error: "يوجد طلب إجازة متداخل مع هذه الفترة" }, { status: 400 });
+    }
+
+    // The window before the request is written: which balance the days come off,
+    // what it reads now, and what it reads once approved.
+    if (body.preview === true) {
+      return NextResponse.json(
+        await previewCreateLeave({
+          employeeId,
+          category: category || "ANNUAL",
+          startDate,
+          endDate,
+          daysCount,
+        }),
+      );
     }
 
     const leaveRequest = await prisma.leaveRequest.create({
