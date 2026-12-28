@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   findEmployeeForActor: vi.fn(),
   attendanceFindMany: vi.fn(),
   attendanceUpsert: vi.fn(),
+  // The day that is already there is read before it is replaced, inside the
+  // transaction that writes it: the window shows what the override replaces.
+  attendanceFindUnique: vi.fn(),
+  transaction: vi.fn(),
   employeeFindUnique: vi.fn(),
   hrSettingFindUnique: vi.fn(),
 }));
@@ -25,7 +29,9 @@ vi.mock("@/lib/prisma", () => ({
     dailyAttendanceRecord: {
       findMany: mocks.attendanceFindMany,
       upsert: mocks.attendanceUpsert,
+      findUnique: mocks.attendanceFindUnique,
     },
+    $transaction: mocks.transaction,
     // The shift is read to compute the delay; with no shift on the employee the
     // company's own working day is used (T2).
     employee: { findUnique: mocks.employeeFindUnique },
@@ -48,6 +54,10 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
     mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: null });
     mocks.findEmployeeForActor.mockResolvedValue({ id: "e1", companyId: "c1" });
     mocks.attendanceFindMany.mockResolvedValue([]);
+    mocks.attendanceFindUnique.mockResolvedValue(null);
+    mocks.transaction.mockImplementation(async (run: (tx: unknown) => unknown) =>
+      run({ dailyAttendanceRecord: { findUnique: mocks.attendanceFindUnique, upsert: mocks.attendanceUpsert } }),
+    );
     mocks.attendanceUpsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => create);
     mocks.employeeFindUnique.mockResolvedValue({ companyId: "c1", Shift: null });
     mocks.hrSettingFindUnique.mockResolvedValue({ workStartTime: "09:00", lateGraceMinutes: 15 });

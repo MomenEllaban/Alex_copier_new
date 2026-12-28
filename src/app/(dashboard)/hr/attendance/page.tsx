@@ -22,6 +22,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface Employee {
   id: string;
@@ -157,9 +158,14 @@ export default function AttendancePage() {
     setShowModal(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before the day is written: the hours and the late minutes it
+  // replaces, and the ones it records.
+  const [attendancePreview, setAttendancePreview] = useState<ImpactPreview | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setFormError("");
 
     if (!formData.employeeId || !formData.date) {
@@ -183,23 +189,45 @@ export default function AttendancePage() {
           lastOutIso = new Date(`${formData.date}T${formData.outTime}:00`).toISOString();
         }
 
+        const payload = {
+          employeeId: formData.employeeId,
+          date: formData.date,
+          firstIn: firstInIso,
+          lastOut: lastOutIso,
+          status: formData.status,
+          notes: formData.notes,
+        };
+
+        // A manual entry overrides the day: shown before it does, with the hours
+        // and the late minutes it is about to replace.
+        if (!previewShown) {
+          setPreviewing(true);
+          try {
+            const previewRes = await fetch("/api/hr/attendance", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...payload, preview: true }),
+            });
+            const previewData = await previewRes.json().catch(() => null);
+            if (!previewRes.ok) throw new Error(previewData?.error || t("hr.attendance.toastSubmitFailed"));
+            setAttendancePreview(previewData);
+            return;
+          } finally {
+            setPreviewing(false);
+          }
+        }
+
         const res = await fetch("/api/hr/attendance", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            employeeId: formData.employeeId,
-            date: formData.date,
-            firstIn: firstInIso,
-            lastOut: lastOutIso,
-            status: formData.status,
-            notes: formData.notes,
-          }),
+          body: JSON.stringify(payload),
         });
 
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t("hr.attendance.toastSubmitFailed"));
 
         toastSuccess(t("hr.attendance.toastSaved"));
+        setAttendancePreview(null);
         setShowModal(false);
         reload();
       } catch (err) {
@@ -595,6 +623,18 @@ export default function AttendancePage() {
         busy={recordDeleteBusy}
         onCancel={() => setRecordDelete(null)}
         onConfirm={(reason) => void handleRecordDelete(reason)}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(attendancePreview)}
+        preview={attendancePreview}
+        busy={previewing}
+        confirmLabel="سجّل الحضور"
+        onCancel={() => setAttendancePreview(null)}
+        onConfirm={() => {
+          setAttendancePreview(null);
+          void handleSubmit(null, true);
+        }}
       />
     </div>
   );

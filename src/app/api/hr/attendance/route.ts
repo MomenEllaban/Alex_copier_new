@@ -11,6 +11,8 @@ import {
 import { companyScopeFilter } from "@/lib/company-scope";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { lateMinutesFor } from "@/lib/attendance-late";
+import { recordAttendance } from "@/lib/hr/record-attendance";
+import { previewRecordAttendance } from "@/lib/hr/preview-record-attendance";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}/;
@@ -180,37 +182,26 @@ async function POST__raw(request: Request) {
           .catch(() => null);
     const lateMinutes = nonWorkingStatus ? 0 : lateMinutesFor(inAt, shiftRow?.Shift ?? companyShift ?? null);
 
-    const record = await prisma.dailyAttendanceRecord.upsert({
-      where: { employeeId_date: { employeeId, date } },
-      update: {
-        // A non-working day clears whatever times the row carried before.
-        firstIn: nonWorkingStatus ? null : (inAt ?? undefined),
-        lastOut: nonWorkingStatus ? null : (outAt ?? undefined),
-        ...(workedMinutes !== undefined ? { workedMinutes } : {}),
-        ...(lateMinutes !== null ? { lateMinutes } : {}),
-        status: status || (lateMinutes && lateMinutes > 0 ? "LATE" : "PRESENT"),
-        isManual: true,
-        notes: notes || null,
-      },
-      create: {
-        employeeId,
-        date,
-        firstIn: inAt,
-        lastOut: outAt,
-        workedMinutes: workedMinutes ?? 0,
-        lateMinutes: lateMinutes ?? 0,
-        status: status || (lateMinutes && lateMinutes > 0 ? "LATE" : "PRESENT"),
-        isManual: true,
-        notes: notes || null,
-      },
-      include: {
-        Employee: {
-          select: { id: true, code: true, fullName: true, fullNameAr: true },
-        },
-      },
-    });
+    const draft = {
+      employeeId,
+      date,
+      inAt,
+      outAt,
+      workedMinutes,
+      lateMinutes,
+      status: status || (lateMinutes && lateMinutes > 0 ? "LATE" : "PRESENT"),
+      notes: notes || null,
+    };
 
-    return NextResponse.json(record, { status: 201 });
+    // The window before the day is written: the same upsert inside a transaction
+    // it throws away, so the hours it replaces and the hours it records are the
+    // ones the save writes.
+    if (body.preview === true) {
+      return NextResponse.json(await previewRecordAttendance(draft));
+    }
+
+    const saved = await recordAttendance(draft);
+    return NextResponse.json(saved.record, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/attendance error:", error);
     return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
