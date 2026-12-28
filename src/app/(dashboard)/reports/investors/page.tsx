@@ -14,6 +14,7 @@ import { Plus, Save, Trash2, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import DateField from "@/components/DateField";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface Row {
   id: string;
@@ -128,10 +129,35 @@ function DistributionForm() {
     setNotes("");
   };
 
-  const submit = async () => {
+  /** The window before a distribution: each investor's share of the profit. */
+  const [distributionPreview, setDistributionPreview] = useState<ImpactPreview | null>(null);
+
+  const submit = async (previewShown = false) => {
     if (!canSubmit) return;
     setSaving(true);
     try {
+      // Every investor's share is money the company owes him: shown before it is
+      // recorded, from the save's own arithmetic.
+      if (!previewShown) {
+        const previewRes = await fetch("/api/investors/distributions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            companyId,
+            totalProfit: profit,
+            cycleDate,
+            notes: notes.trim() || null,
+            action: "preview",
+          }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) {
+          toastError(previewData.error || t("common.error"));
+          return;
+        }
+        setDistributionPreview(previewData);
+        return;
+      }
       const res = await fetch("/api/investors/distributions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -149,6 +175,7 @@ function DistributionForm() {
       }
       toastSuccess(t("common.savedSuccessfully"));
       notifyDataChanged(["investors"]);
+      setDistributionPreview(null);
       setOpen(false);
       reset();
     } catch {
@@ -276,7 +303,7 @@ function DistributionForm() {
             </button>
             <button
               type="button"
-              onClick={submit}
+              onClick={() => void submit()}
               disabled={!canSubmit}
               className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -286,6 +313,20 @@ function DistributionForm() {
           </div>
         </div>
       )}
+      <ImpactPreviewDialog
+        open={Boolean(distributionPreview)}
+        preview={distributionPreview}
+        busy={saving}
+        confirmLabel={locale === "en" ? "Record the distribution" : "سجّل التوزيع"}
+        onCancel={() => {
+          if (saving) return;
+          setDistributionPreview(null);
+        }}
+        onConfirm={() => {
+          setDistributionPreview(null);
+          void submit(true);
+        }}
+      />
     </div>
   );
 }

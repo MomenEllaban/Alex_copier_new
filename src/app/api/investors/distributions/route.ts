@@ -2,6 +2,9 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { distributeInvestorProfit } from "@/lib/investors/distribute-profit";
+import { previewDistributeProfit } from "@/lib/investors/preview-distribute-profit";
+import { AccountingError } from "@/lib/accounting/journal";
 import {
   canActInTreasuryCompany,
   reportCompanyIds,
@@ -86,101 +89,54 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "تاريخ التوزيع غير صالح", code: "INVALID_CYCLE_DATE" }, { status: 400 });
     }
 
-    // One distribution per company per cycle date. Saving the same month twice
-    // doubled every investor's owed balance with no warning, and the duplicate
-    // could not be undone from the screen.
-    const dayStart = new Date(Date.UTC(
-      cycleDateValue.getUTCFullYear(),
-      cycleDateValue.getUTCMonth(),
-      cycleDateValue.getUTCDate(),
-    ));
-    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-    const duplicate = await prisma.investorDistributionCycle.findFirst({
-      where: {
-        cycleDate: { gte: dayStart, lt: dayEnd },
-        distributions: { some: { investor: { companyId } } },
-      },
-      select: { id: true },
-    });
-    if (duplicate) {
-      return NextResponse.json(
-        {
-          error: `يوجد توزيع أرباح مسجل بالفعل لهذه الشركة في نفس التاريخ (${cycleDateValue.toISOString().slice(0, 10)}). احذف التوزيع السابق قبل إعادة التوزيع.`,
-          code: "DUPLICATE_CYCLE",
-          cycleId: duplicate.id,
-        },
-        { status: 409 },
-      );
+    const draft = {
+      companyId,
+      cycleDate: cycleDateValue,
+      totalProfit: Number(totalProfit),
+      notes: typeof notes === "string" && notes.trim() ? notes.trim() : null,
+    };
+
+    // The window before the save: the same function inside a transaction it throws
+    // away, so each investor's share is the one the save records.
+    if (body?.action === "preview") {
+      try {
+        return NextResponse.json(await previewDistributeProfit(draft));
+      } catch (error) {
+        if (error instanceof AccountingError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+        }
+        console.error("[investors/distributions] preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة التوزيع. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
+      }
     }
 
-    const investors = await prisma.investor.findMany({
-      where: { isActive: true, companyId },
-    });
-
-    // Profit is split by each investor's agreed monthly profit (the amount the
-    // owner agreed to take each month), never by an ownership percentage. An
-    // investor with no agreed monthly profit takes no share, and when nobody in
-    // the company has one there is nothing to split.
-    const totalMonthlyProfit = round2(
-      investors.reduce((sum, inv) => sum + Math.max(0, Number(inv.monthlyProfit) || 0), 0),
+    const result = await distributeInvestorProfit(draft);
+    return NextResponse.json(
+      {
+        id: result.cycleId,
+        cycleDate: result.cycleDate,
+        totalProfit: result.totalProfit,
+        unallocatedProfit: 0,
+        totalMonthlyProfit: result.totalMonthlyProfit,
+        distributions: result.shares.map((share) => ({
+          investorId: share.investorId,
+          amount: share.amount,
+          investor: { name: share.investorName },
+        })),
+      },
+      { status: 201 },
     );
 
-    if (totalMonthlyProfit <= 0) {
-      return NextResponse.json(
-        {
-          error: "مفيش مستثمر نشط في الشركة دي له ربح شهري أكبر من صفر. حدد الربح الشهري للمستثمرين قبل توزيع الأرباح.",
-          code: "NO_MONTHLY_PROFIT",
-        },
-        { status: 400 }
-      );
-    }
-
-    const shares = investors
-      .map((investor) => ({
-        investorId: investor.id,
-        amount: round2(
-          (totalProfit * Math.max(0, Number(investor.monthlyProfit) || 0)) / totalMonthlyProfit,
-        ),
-      }))
-      .filter((share) => share.amount > 0);
-
-    if (shares.length === 0) {
-      return NextResponse.json(
-        {
-          error: "إجمالي الربح صغير جدًا على نسب الأرباح الشهرية المسجلة، فمفيش حصة تستحق لأي مستثمر.",
-          code: "NO_ALLOCATABLE_SHARE",
-        },
-        { status: 400 }
-      );
-    }
-
-    const allocated = round2(shares.reduce((sum, share) => sum + share.amount, 0));
-    const roundingDifference = round2(totalProfit - allocated);
-    if (roundingDifference !== 0) {
-      // A few piastres of rounding belong to the last investor, not to nobody.
-      shares[shares.length - 1].amount = round2(shares[shares.length - 1].amount + roundingDifference);
-    }
-    const unallocatedProfit = 0;
-
-    const cycle = await prisma.investorDistributionCycle.create({
-      data: {
-        companyId,
-        cycleDate: cycleDateValue,
-        totalProfit,
-        notes,
-        distributions: {
-          create: shares,
-        },
-      },
-      include: {
-        distributions: {
-          include: { investor: true },
-        },
-      },
-    });
-
-    return NextResponse.json({ ...cycle, unallocatedProfit, totalMonthlyProfit }, { status: 201 });
   } catch (error) {
+    // A refusal the save makes on purpose (the same month twice, no investor with
+    // an agreed share) is the useful sentence: it says what to do next, not that
+    // the add failed.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+    }
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
