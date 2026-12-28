@@ -487,7 +487,43 @@ export default function CustomerTestsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <RefreshButton onRefresh={refresh} refreshing={false} />
-          <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="customer-tests" getRows={exportRows} />
+          <TablePrintButton
+            page="copierTests"
+            title={t("copierTests.title")}
+            filename="customer-tests"
+            getRows={exportRows}
+            server={{
+              api: "/api/tests",
+              query: {
+                customerId,
+                q: search,
+                machineId: machineFilter,
+                engineerId: engineerFilter,
+                image: imageFilter,
+                collected: collectedFilter,
+                from: dateFrom,
+                to: dateTo,
+                pageSize: 200,
+              },
+              title: t("copierTests.title"),
+              landscape: true,
+              columns: [
+                { label: t("copierTests.date"), key: "testDate", type: "date", nowrap: true, fallback: "createdAt" },
+                { label: t("copierTests.machine"), key: "machine.serialNumber", fallback: "machine.model" },
+                { label: t("copierTests.engineer"), key: "engineer.name" },
+                { label: t("copierTests.blackCounter"), key: "blackCounter", type: "count", align: "end" },
+                { label: t("copierTests.colorCounter"), key: "colorCounter", type: "count", align: "end" },
+                { label: t("copierTests.repairStatement"), key: "repairStatement" },
+                { label: t("copierTests.spareParts"), key: "spareParts" },
+                { label: t("copierTests.collectedAmount"), key: "collectedAmount", type: "money" },
+                { label: t("copierTests.collectionNote"), key: "collectionNote" },
+                { label: t("copierTests.notes"), key: "notes" },
+              ],
+              totalOf: ["blackCounter", "colorCounter", "collectedAmount"],
+              signatures: true,
+              back: `/customers/${customerId}/tests`,
+            }}
+          />
           <ExportButton filename={`tests-${customerId}`} getExport={exportRows} />
           {canWrite && (
             <button

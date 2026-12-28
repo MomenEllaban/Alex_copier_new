@@ -410,7 +410,25 @@ function EmployeesContent() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={refreshAll} refreshing={loading || fetchingEmployees} />
-          <TablePrintButton page="hrEmployees" title={"الموظفون"} filename="hr-employees" getRows={() => ({
+          <TablePrintButton page="hrEmployees" title={"الموظفون"} filename="hr-employees" server={{
+              api: "/api/hr/employees",
+              query: { companyId: companyFilter },
+              title: "الموظفون",
+              landscape: true,
+              columns: [
+                { label: t("hr.employees.exportCode"), key: "code", nowrap: true },
+                { label: t("hr.employees.exportName"), key: "fullNameAr", fallback: "fullName" },
+                { label: t("hr.employees.exportFingerprint"), key: "fingerprintId", nowrap: true },
+                { label: t("hr.employees.exportJobTitle"), key: "JobTitle.titleAr", fallback: "JobTitle.title" },
+                { label: t("hr.employees.labelPhone"), key: "phone", nowrap: true },
+                { label: t("hr.employees.labelNationalId"), key: "nationalId", nowrap: true },
+                { label: t("hr.employees.exportBaseSalary"), key: "baseSalary", type: "money" },
+                { label: t("hr.employees.exportStatus"), key: "status", labels: { ACTIVE: t("hr.employees.badgeActive"), ON_LEAVE: t("hr.employees.badgeOnLeave"), SUSPENDED: t("hr.employees.badgeSuspended"), TERMINATED: t("hr.employees.badgeTerminated"), RESIGNED: t("hr.employees.badgeResigned") } },
+              ],
+              totalOf: ["baseSalary"],
+              signatures: true,
+              back: "/hr/employees",
+            }} getRows={() => ({
               headers: [t("hr.employees.exportCode"), t("hr.employees.exportName"), t("hr.employees.exportFingerprint"), t("common.company"), t("hr.employees.exportJobTitle"), t("hr.employees.labelPhone"), t("hr.employees.labelNationalId"), t("hr.employees.exportBaseSalary"), t("hr.employees.exportStatus")],
               rows: filtered.map((e) => [
                 e.code,

@@ -222,7 +222,23 @@ export default function ErrorReportsPage() {
                   report.status === "RESOLVED" ? t("common.errorInbox.Resolved") : t("common.errorInbox.New"),
                 ]),
               };
-            }} />
+            }}
+            server={{
+              api: "/api/error-reports",
+              query: { status: filter, kind: kindFilter, pageSize: 200 },
+              title: "تقارير الأخطاء",
+              landscape: true,
+              columns: [
+                { label: t("common.errorInbox.Code"), key: "code", nowrap: true },
+                { label: t("common.errorInbox.Message"), key: "messageAr", fallback: "messageEn" },
+                { label: t("common.page"), key: "path" },
+                { label: t("common.time"), key: "createdAt", type: "date", nowrap: true },
+                { label: t("common.status"), key: "status", labels: { NEW: t("common.errorInbox.New"), RESOLVED: t("common.errorInbox.Resolved") } },
+              ],
+              signatures: false,
+              back: "/error-reports",
+            }}
+          />
           <ExportButton
             filename="error-reports"
             disabled={reports.length === 0}
