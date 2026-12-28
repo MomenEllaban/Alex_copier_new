@@ -48,6 +48,7 @@ import {
 import { formatNumberAr } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface Company {
   id: string;
@@ -472,9 +473,13 @@ export default function InvestorsPage() {
     Number.isFinite(Number(form.investedAmount)) &&
     Number(form.investedAmount) < Number(editingInvestor?.investedAmount ?? 0);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before a new investor is saved: his capital, the receipt it posts
+  // and the treasury the money lands in.
+  const [investorPreview, setInvestorPreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     // 0% is allowed and must save. The warning lives in the form itself, under
     // the field, so the accountant reads it before pressing save; a confirm here
     // silently blocked the save when its provider was not on the page.
@@ -501,6 +506,25 @@ export default function InvestorsPage() {
       const url = editingInvestor ? `/api/investors/${editingInvestor.id}` : "/api/investors";
       const method = editingInvestor ? "PUT" : "POST";
 
+      // A new investor can bring capital, and that capital posts a receipt into a
+      // treasury: shown before the money moves. An edit has no receipt to show.
+      if (!editingInvestor && !previewShown) {
+        const previewRes = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, action: "preview" }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) {
+          const message = previewData.error || t("common.error");
+          setFormError(message);
+          toastError(message);
+          return;
+        }
+        setInvestorPreview(previewData);
+        return;
+      }
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -519,6 +543,7 @@ export default function InvestorsPage() {
 
       toastSuccess(t("common.savedSuccessfully"));
       if (Array.isArray(data?.warnings)) for (const w of data.warnings) if (w?.message) toastError(w.message);
+      setInvestorPreview(null);
       closeForm();
       // Refetch immediately: refresh() waits for the next poll tick, which made
       // a newly saved investor take seconds to appear in the list.
@@ -642,6 +667,21 @@ export default function InvestorsPage() {
             { label: t("investors.totalMonthlyProfit"), value: t("ui.p1Egp", { p1: money(stats.totalMonthlyProfit) }), icon: <TrendingUp size={18} />, tone: "green" },
             { label: t("ui.netProfitsDueToThe"), value: t("ui.p1Egp", { p1: money(stats.totalProfitDue) }), icon: <Receipt size={18} />, tone: "amber" },
           ]}
+        />
+
+        <ImpactPreviewDialog
+          open={Boolean(investorPreview)}
+          preview={investorPreview}
+          busy={saving}
+          confirmLabel="سجّل المستثمر"
+          onCancel={() => {
+            if (saving) return;
+            setInvestorPreview(null);
+          }}
+          onConfirm={() => {
+            setInvestorPreview(null);
+            void handleSubmit(null, true);
+          }}
         />
 
         {/* Add / Edit Modal */}

@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
-import { postTreasuryTransaction } from "@/lib/treasury";
+import { createInvestor } from "@/lib/investors/create-investor";
+import { previewCreateInvestor } from "@/lib/investors/preview-create-investor";
 import { canActInTreasuryCompany, reportCompanyIds, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
@@ -156,38 +157,38 @@ async function POST__raw(request: Request) {
       capitalTreasuryId = capitalTreasury.id;
     }
 
-    const investor = await auditTransaction(async (tx) => {
-      const created = await tx.investor.create({
-        data: {
-          name: body.name.trim(),
-          phone: body.phone != null && String(body.phone).trim() !== "" ? String(body.phone).trim() : null,
-          companyId,
-          investedAmount,
-          monthlyProfit,
-        },
-        include: { distributions: true, company: { select: { id: true, name: true, nameAr: true } } },
-      });
-      // Creating the record with capital posts a receipt voucher so the money
-      // shows in the treasury. Historical capital that never passed through the
-      // treasury can skip it explicitly.
-      if (investedAmount > 0 && postCapitalReceipt && capitalTreasuryId) {
-        await postTreasuryTransaction(tx, {
-          companyId,
-          treasuryId: capitalTreasuryId,
-          direction: "IN",
-          voucherType: "RECEIPT",
-          amount: investedAmount,
-          description: `مساهمة رأس مال (${created.name})`,
-          partyType: "INVESTOR",
-          investorId: created.id,
-          createdBy: actor.id,
-          skipSideEffects: true,
-        });
+    const draft = {
+      name: body.name.trim(),
+      phone: body.phone != null && String(body.phone).trim() !== "" ? String(body.phone).trim() : null,
+      companyId,
+      investedAmount,
+      monthlyProfit,
+      postCapitalReceipt,
+      treasuryId: capitalTreasuryId,
+      actorId: actor.id,
+    };
+
+    // The window before the save: the same record and the same receipt inside a
+    // transaction it throws away, so the treasury and the amount it names are the
+    // ones the money will land as.
+    if (body.action === "preview") {
+      try {
+        return NextResponse.json(await previewCreateInvestor(draft));
+      } catch (error) {
+        console.error("[investors] preview failed:", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة المستثمر. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 }
+        );
       }
-      return created;
-    });
-    const warnings = monthlyProfit <= 0 ? [zeroMonthlyProfitWarning()] : [];
-    return NextResponse.json(warnings.length ? { ...investor, warnings } : investor, { status: 201 });
+    }
+
+    const investor = await createInvestor(draft);
+    // The warning list stays off the response when there is nothing to warn
+    // about: the screen asks for it by name, and an empty array there used to
+    // read as "something is wrong" on older callers.
+    const { warnings, ...record } = investor;
+    return NextResponse.json(warnings.length ? { ...record, warnings } : record, { status: 201 });
   } catch (error) {
     console.error("[investors] POST failed:", error);
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
