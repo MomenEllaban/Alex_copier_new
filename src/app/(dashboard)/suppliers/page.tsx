@@ -902,7 +902,35 @@ export default function SuppliersPage() {
         )}
         <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-          <TablePrintButton page="suppliers" title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} />
+          <TablePrintButton
+            page="suppliers"
+            title={t("suppliers.title")}
+            filename="suppliers"
+            getRows={exportSuppliers}
+            server={{
+              api: "/api/suppliers",
+              query: {
+                page: 1,
+                pageSize: 2000,
+                q: search.trim(),
+                companyId: companyFilter,
+                archived: archivedFilter,
+                sort: sort.field,
+                dir: sort.dir,
+              },
+              title: t("suppliers.title"),
+              columns: [
+                { label: t("suppliers.name"), key: "name" },
+                { label: t("common.company"), key: "company.nameAr", fallback: "company.name" },
+                { label: t("suppliers.contactName"), key: "contactName" },
+                { label: t("suppliers.phone"), key: "phone", nowrap: true },
+                { label: t("suppliers.ordersCount"), key: "ordersCount", type: "count" },
+                { label: t("suppliers.balanceDue"), key: "balance", type: "money" },
+              ],
+              totalOf: ["balance"],
+              back: "/suppliers",
+            }}
+          />
           <ExportButton filename="suppliers" getExport={exportSuppliers} disabled={total === 0} />
           <button
             onClick={() => setShowImport(true)}

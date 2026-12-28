@@ -1478,7 +1478,37 @@ export default function CustomersPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="customers" title={t("customers.title")} filename="customers" getRows={exportCustomers} />
+            <TablePrintButton
+              page="customers"
+              title={t("customers.title")}
+              filename="customers"
+              getRows={exportCustomers}
+              server={{
+                api: "/api/customers",
+                query: {
+                  page: 1,
+                  pageSize: 2000,
+                  sort: sort.field,
+                  dir: sort.dir,
+                  q: search,
+                  type: typeFilter,
+                  company: companyTab,
+                  archived: archivedFilter,
+                },
+                title: t("customers.title"),
+                columns: [
+                  { label: t("customers.name"), key: "name" },
+                  { label: t("customers.phone"), key: "phone", nowrap: true },
+                  { label: t("customers.companies"), key: "companyNames" },
+                  { label: t("customers.engineer"), key: "engineer.name" },
+                  { label: t("ui.totalDebt"), key: "totalDebt", type: "money" },
+                  { label: t("ui.remaining_2"), key: "remainingDebt", type: "money" },
+                  { label: t("ui.lastPayment"), key: "lastPaymentDate", type: "date" },
+                ],
+                totalOf: ["totalDebt", "remainingDebt"],
+                back: "/customers",
+              }}
+            />
             <ExportButton filename="customers" getExport={exportCustomers} disabled={total === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}

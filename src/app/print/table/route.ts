@@ -81,6 +81,11 @@ function asNumber(value: unknown): number | null {
 
 function asText(value: unknown): string {
   if (value === null || value === undefined) return "";
+  // A relation that is a list (a customer's companies) prints as its names,
+  // separated, never as "[object Object]".
+  if (Array.isArray(value)) {
+    return value.map((entry) => asText(entry)).filter((text) => text !== "").join("، ");
+  }
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value instanceof Date) return value.toISOString();
@@ -251,10 +256,19 @@ export async function GET(request: Request) {
     }),
   );
 
+  // A column that is empty on every row is dropped with its header: a printed
+  // list carrying five columns of dashes is what makes an accountant stop
+  // trusting the paper. A dash and an empty cell both count as nothing.
+  const isBlank = (cell: PrintCell) => cell.text.trim() === "" || cell.text.trim() === "—";
+  const keep = columns.map((_, index) => printed.some((row) => !isBlank(row[index] ?? { text: "" })));
+  const shownColumns = columns.filter((_, index) => keep[index]);
+  const shownRows = printed.map((row) => row.filter((_, index) => keep[index]));
+  const shownConfig = config.columns.filter((_, index) => keep[index]);
+
   const totalsKeys = (config.totalOf ?? []).filter(Boolean);
   const totals: PrintCell[] = totalsKeys.length
-    ? columns.map((column, index): PrintCell => {
-        const config_ = config.columns[index];
+    ? shownColumns.map((column, index): PrintCell => {
+        const config_ = shownConfig[index];
         if (index === 0) {
           return { text: config.totalLabel ?? (lang === "ar" ? "الإجمالي" : "Total"), align: "end", strong: true };
         }
@@ -285,8 +299,8 @@ export async function GET(request: Request) {
       { label: lang === "ar" ? "عدد الصفوف" : "Rows", value: total !== null && total > printed.length ? `${printNumber(printed.length, lang, 0)} / ${printNumber(total, lang, 0)}` : printNumber(printed.length, lang, 0) },
       ...(capNote ? [{ label: lang === "ar" ? "ملاحظة" : "Note", value: capNote }] : []),
     ],
-    columns,
-    rows: printed,
+    columns: shownColumns,
+    rows: shownRows,
     totals,
     emptyText: printText(lang, "common.noData"),
     signatures: config.signatures
