@@ -23,6 +23,7 @@ import RowAction from "@/components/RowAction";
 import { formatNumberAr, formatSignedMoneyAr } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface CompanyData {
   id: string;
@@ -212,12 +213,30 @@ export default function CompaniesPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before a company exists: it starts with no chart of accounts, no
+  // treasury and default settings.
+  const [companyPreview, setCompanyPreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setSaving(true);
     setError("");
     try {
+      if (!editingId && !previewShown) {
+        const previewRes = await fetch("/api/companies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...form, preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          setError(apiErrorMessage(previewData, t));
+          return;
+        }
+        setCompanyPreview(previewData);
+        return;
+      }
       const res = await fetch(editingId ? `/api/companies/${editingId}` : "/api/companies", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -812,6 +831,21 @@ export default function CompaniesPage() {
         error={companyDeleteError}
         onCancel={() => { setCompanyDelete(null); setCompanyDeleteError(null); }}
         onConfirm={deleteCompany}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(companyPreview)}
+        preview={companyPreview}
+        busy={saving}
+        confirmLabel="احفظ الشركة"
+        onCancel={() => {
+          if (saving) return;
+          setCompanyPreview(null);
+        }}
+        onConfirm={() => {
+          setCompanyPreview(null);
+          void handleSubmit(null, true);
+        }}
       />
     </div>
   );

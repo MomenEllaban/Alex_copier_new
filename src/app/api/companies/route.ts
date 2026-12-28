@@ -7,6 +7,7 @@ import { reportCompanyIds } from "@/lib/company-scope";
 import { loadCompanyIncomeStatement } from "@/lib/income-statement";
 import { isValidEmail } from "@/lib/validators";
 import { REFERENCE_TAGS, cachedReference, invalidateReference } from "@/lib/reference-cache";
+import { previewCreateCompany } from "@/lib/companies/preview-create-company";
 
 async function GET__raw(request: Request) {
   try {
@@ -164,6 +165,28 @@ async function POST__raw(request: Request) {
         { error: "صيغة البريد الإلكتروني غير صحيحة", code: "INVALID_EMAIL", field: "email" },
         { status: 400 },
       );
+    }
+
+    // The window before the company exists: it starts with no chart of accounts,
+    // no treasury and default settings, and that is said before the save.
+    if (body.preview === true) {
+      try {
+        return NextResponse.json(
+          await previewCreateCompany({
+            name,
+            nameAr: optionalText(body.nameAr),
+            taxNumber: optionalText(body.taxNumber),
+          }),
+        );
+      } catch (error) {
+        return NextResponse.json(
+          {
+            error: error instanceof Error ? error.message : "تعذر تجهيز المعاينة. لم يتغير شيء.",
+            code: "PREVIEW_FAILED",
+          },
+          { status: 409 },
+        );
+      }
     }
 
     const company = await prisma.company.create({
