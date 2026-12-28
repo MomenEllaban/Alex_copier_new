@@ -9,7 +9,6 @@ import Pagination from "@/components/Pagination";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import ExportButton from "@/components/ExportButton";
-import { buildPrintTable, printHtmlPage } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
 import DateField from "@/components/DateField";
@@ -207,16 +206,19 @@ export default function AuditLogPage() {
     ]),
   });
 
-  const printLog = async () => {
-    const rows = await fetchAllRows();
-    const table = logTable(rows);
-    await printHtmlPage(
-      buildPrintTable(t("auditLog.title"), table.headers, table.rows, locale, [
-        { label: t("ui.rowsPrinted"), value: String(rows.length) },
-      ]),
-      t("auditLog.title"),
-    );
-  };
+  // The printed log is the log on screen: the filters travel with the link.
+  const printHref = (() => {
+    const params = new URLSearchParams({ lang: locale === "en" ? "en" : "ar" });
+    if (actorId) params.set("actorId", actorId);
+    if (entity) params.set("entity", entity);
+    if (action) params.set("action", action);
+    if (screen) params.set("screen", screen);
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    if (search) params.set("q", search);
+    return `/print/audit-log?${params.toString()}`;
+  })();
+
 
   const exportLog = async () => logTable(await fetchAllRows());
 
@@ -297,13 +299,14 @@ export default function AuditLogPage() {
           <History size={16} />
           {t("auditLog.total")}: {formatNumberByLocale(data.total, locale)}
           <div className="ms-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void printLog()}
+            <a
+              href={printHref}
+              target="_blank"
+              rel="noopener"
               className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
             >
               <Printer size={15} /> {t("common.print")}
-            </button>
+            </a>
             <ExportButton filename="audit-log" getExport={exportLog} />
           </div>
         </div>
