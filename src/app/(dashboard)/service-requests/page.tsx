@@ -35,6 +35,7 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 import { SERVICE_REQUEST_STATUS_LABELS } from "@/lib/service-request-status";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 const PRIORITY_LABELS = (t: TFn): Record<string, string> => ({
   NORMAL: t("ui.normal"),
@@ -105,7 +106,7 @@ const statusColors: Record<string, string> = {
 
 
 export default function ServiceRequestsPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const sessionUser = useSessionUser();
   const session = sessionUser.user ? { user: sessionUser.user } : null;
   const userRole = (session?.user as { role?: string } | undefined)?.role;
@@ -245,9 +246,12 @@ export default function ServiceRequestsPage() {
 
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
-  const handleCreate = async (e: React.FormEvent) => {
+  /** The window before a request is saved: its number, its machine, its engineer. */
+  const [createPreview, setCreatePreview] = useState<ImpactPreview | null>(null);
+
+  const handleCreate = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     // A refusal names the field it is about, the way the rest of the system does
     // («اختار «العميل»», «اكتب «الوصف»»). The bare «مطلوب» left the reader
     // hunting the form for the empty box, and it was the same word for both.
@@ -260,6 +264,27 @@ export default function ServiceRequestsPage() {
     }
     setSaving(true);
     try {
+      // The number is taken at save time, and a machine can move to «تحت الصيانة»:
+      // both are shown before the press.
+      if (!previewShown) {
+        const res = await fetch("/api/service-requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...form,
+            locationId: form.locationId || undefined,
+            machineId: form.machineId || undefined,
+            action: "preview",
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          toastError(apiErrorMessage(data, t));
+          return;
+        }
+        setCreatePreview(data);
+        return;
+      }
       const res = await fetch("/api/service-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -279,6 +304,7 @@ export default function ServiceRequestsPage() {
         requestRevision.current += 1;
         setRequests((current) => [created, ...current.filter(({ id }) => id !== created.id)]);
       }
+      setCreatePreview(null);
       setForm({ customerId: "", locationId: "", machineId: "", description: "", priority: "NORMAL" });
       setShowForm(false);
       refresh();
@@ -890,6 +916,21 @@ export default function ServiceRequestsPage() {
           </div>
         </div>
       </FormModal>
+
+      <ImpactPreviewDialog
+        open={Boolean(createPreview)}
+        preview={createPreview}
+        busy={saving}
+        confirmLabel={locale === "en" ? "Save the request" : "احفظ الطلب"}
+        onCancel={() => {
+          if (saving) return;
+          setCreatePreview(null);
+        }}
+        onConfirm={() => {
+          setCreatePreview(null);
+          void handleCreate(undefined, true);
+        }}
+      />
       <GuardedDeleteDialog
         open={Boolean(requestDelete)}
         title={t("common.delete")}

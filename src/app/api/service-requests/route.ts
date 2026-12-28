@@ -10,6 +10,8 @@ import { traceError } from "@/lib/prisma-errors";
 import { engineerRequestScope } from "@/lib/engineer-scope";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import type { Priority, RequestStatus } from "@/generated/prisma/client";
+import { createServiceRequest } from "@/lib/service-requests/create-service-request";
+import { previewCreateServiceRequest } from "@/lib/service-requests/preview-create-service-request";
 
 async function GET__raw(request: Request) {
   try {
@@ -193,80 +195,67 @@ async function POST__raw(request: Request) {
       }
     }
 
-    // Sequential SR-YYYY-NNNNNN. Older time-based numbers stay as they are.
-    const requestNumber = await auditTransaction((tx) => nextDocumentNumber(tx, "SERVICE_REQUEST"));
+    const problemsList = Array.isArray(problems)
+      ? (problems as { description: string }[]).filter((problem) => problem?.description)
+      : [];
 
-    // Requests belong to a company; default to the actor's company.
-    let companyId: string | null =
-      typeof data.companyId === "string" && data.companyId !== "" ? data.companyId : null;
-    if (!companyId) {
-      // The request form has no company field, so use the customer's own company
-      // (latest contract, else latest sale) before falling back to the actor's.
-      const [lastContract, lastSale] = await Promise.all([
-        prisma.contract.findFirst({ where: { customerId }, orderBy: { createdAt: "desc" }, select: { companyId: true } }),
-        prisma.salesOrder.findFirst({ where: { customerId }, orderBy: { orderDate: "desc" }, select: { companyId: true } }),
-      ]);
-      companyId = lastContract?.companyId ?? lastSale?.companyId ?? null;
-    }
-    if (!companyId) {
-      companyId = (actor as { companyId?: string | null }).companyId ?? null;
-    }
-    if (!companyId) {
-      const firstCompany = await prisma.company.findFirst({ select: { id: true } });
-      companyId = firstCompany?.id ?? null;
-    }
-    if (!companyId) {
-      return NextResponse.json({ error: "لا توجد شركة مرتبطة بالطلب", code: "COMPANY_REQUIRED" }, { status: 400 });
+    const draft = {
+      actorId: actor.id,
+      customerId,
+      description: String(data.description),
+      priority: data.priority ?? null,
+      locationId: data.locationId ?? null,
+      machineId: data.machineId ?? null,
+      engineerId: data.engineerId ?? null,
+      companyId: typeof data.companyId === "string" && data.companyId !== "" ? data.companyId : null,
+      problems: problemsList,
+    };
+
+    // The window before the save: the same function inside a transaction it
+    // throws away, so the request number it shows is the one the save takes.
+    if ((body as { action?: unknown })?.action === "preview") {
+      try {
+        return NextResponse.json(await previewCreateServiceRequest(draft));
+      } catch (error) {
+        console.error("[service-requests] preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة الطلب. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
+      }
     }
 
-    const serviceRequest = await prisma.serviceRequest.create({
-      data: {
-        customerId,
-        description: String(data.description).trim(),
-        ...(data.priority && { priority: data.priority as "NORMAL" | "IMPORTANT" | "URGENT" | "EMERGENCY" }),
-        ...(data.locationId && { locationId: data.locationId }),
-        ...(data.machineId && { machineId: data.machineId }),
-        ...(data.engineerId && { engineerId: data.engineerId }),
-        companyId,
-        requestNumber,
-        ...(Array.isArray(problems) && problems.length > 0 && {
-          problems: {
-            create: problems.map((p: { description: string }) => ({
-              description: p.description,
-            })),
-          },
-        }),
-      },
-      include: {
-        customer: true,
-        location: true,
-        machine: true,
-        engineer: true,
-        problems: true,
-      },
-    });
-
-    // An open request means the machine is being worked on, not sitting in the
-    // warehouse: the machine list, the workshop filter and the dashboard all
-    // read this status. Only a machine that is still in the warehouse moves; a
-    // sold, rented, scrapped or already-in-service machine keeps its status.
-    if (data.machineId) {
-      await prisma.machine.updateMany({
-        where: { id: data.machineId, currentStatus: "IN_WAREHOUSE" },
-        data: { currentStatus: "UNDER_MAINTENANCE" },
-      });
-    }
+    const created = await createServiceRequest(draft);
+    const serviceRequest = { ...created };
 
     // Business event: maintenance managers (+GM) must know a new request arrived.
     void notifyServiceRequestCreated({
-      requestId: serviceRequest.id,
-      requestNumber: serviceRequest.requestNumber,
-      priority: serviceRequest.priority,
-      customerName: serviceRequest.customer?.name,
+      requestId: created.id,
+      requestNumber: created.requestNumber,
+      priority: created.priority as never,
+      customerName: created.customerName ?? undefined,
       actorId: actor.id,
     }).catch(() => undefined);
 
-    return NextResponse.json(serviceRequest, { status: 201 });
+    return NextResponse.json(
+      {
+        id: created.id,
+        requestNumber: created.requestNumber,
+        status: created.status,
+        priority: created.priority,
+        companyId: created.companyId,
+        customerId,
+        description: created.description,
+        engineerId: data.engineerId ?? null,
+        machineId: data.machineId ?? null,
+        locationId: data.locationId ?? null,
+        customer: created.customerName ? { name: created.customerName } : null,
+        engineer: created.engineerName ? { name: created.engineerName } : null,
+        machine: created.machineName ? { serialNumber: created.machineName } : null,
+        problems: Array.from({ length: created.problems }, (_, index) => ({ id: `${created.id}-p${index}` })),
+      },
+      { status: 201 },
+    );
   } catch (error) {
     const status = traceError("[service-requests:POST] create failed", error);
     return NextResponse.json({ error: "تعذر حفظ طلب الخدمة، راجع البيانات وحاول مرة أخرى", code: "SERVICE_REQUEST_CREATE_FAILED" }, { status });
