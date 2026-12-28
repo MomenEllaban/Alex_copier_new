@@ -1454,7 +1454,41 @@ export default function PurchasesPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="purchases" title={t("purchases.title")} filename="purchases" getRows={exportPurchases} />
+            <TablePrintButton
+              page="purchases"
+              title={t("purchases.title")}
+              filename="purchases"
+              getRows={exportPurchases}
+              server={{
+                api: "/api/purchases",
+                query: {
+                  supplier: supplierFilter,
+                  status: statusFilter,
+                  company: companyFilter,
+                  from: dateFrom,
+                  to: dateTo,
+                  q: search.trim(),
+                  sort: sort.field,
+                  dir: sort.dir,
+                  pageSize: 200,
+                },
+                title: t("purchases.title"),
+                landscape: true,
+                columns: [
+                  { label: t("common.date"), key: "orderDate", type: "date", nowrap: true, fallback: "createdAt" },
+                  { label: t("purchases.orderNumber"), key: "orderNumber", fallback: ["invoiceNumber"] },
+                  { label: t("common.company"), key: "company.name" },
+                  { label: t("purchases.supplier"), key: "supplier.name" },
+                  { label: t("common.status"), key: "status", labels: STATUS_LABELS(t) },
+                  { label: t("purchases.total"), key: "total", type: "money" },
+                  { label: t("purchases.shipping"), key: "shippingCost", type: "money" },
+                  { label: t("purchases.paid"), key: "paidAmount", type: "money" },
+                ],
+                totalOf: ["total", "shippingCost", "paidAmount"],
+                signatures: true,
+                back: "/purchases",
+              }}
+            />
             <ExportButton filename="purchase-orders" columnTypes={["text", "text", "text", "text", "number", "number", "number", "number", "date"]} getExport={exportPurchases} disabled={total === 0} />
           </div>
         </div>

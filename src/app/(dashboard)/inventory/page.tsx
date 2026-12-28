@@ -574,7 +574,35 @@ export default function InventoryPage() {
               })}
             </span>
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="inventory" title={t("inventory.title")} filename="inventory" getRows={exportInventory} />
+            <TablePrintButton
+              page="inventory"
+              title={t("inventory.title")}
+              filename="inventory"
+              getRows={exportInventory}
+              server={{
+                api: "/api/inventory",
+                query: {
+                  catalog: "true",
+                  company: companyFilter,
+                  warehouse: warehouseFilter,
+                  q: search.trim(),
+                  stock: stockFilter,
+                  product: urlParams.product ?? "",
+                  pageSize: 500,
+                },
+                title: t("inventory.title"),
+                landscape: true,
+                columns: [
+                  { label: t("inventory.product"), key: "product.name" },
+                  { label: t("inventory.warehouse"), key: "warehouse.name" },
+                  { label: t("inventory.quantity"), key: "quantity", type: "count", align: "end" },
+                ],
+                totalOf: ["quantity"],
+                totalLabel: t("inventory.quantity"),
+                signatures: true,
+                back: "/inventory",
+              }}
+            />
             <ExportButton filename="inventory" getExport={exportInventory} disabled={total === 0} />
           </div>
         </div>

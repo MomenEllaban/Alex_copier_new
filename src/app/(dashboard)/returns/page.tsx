@@ -1010,7 +1010,39 @@ export default function ReturnsPage() {
               className="lg:w-44"
             />
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="returns" title={t("returns.title")} filename="returns" getRows={exportReturns} />
+            <TablePrintButton
+              page="returns"
+              title={t("returns.title")}
+              filename="returns"
+              getRows={exportReturns}
+              server={{
+                api: "/api/returns",
+                query: {
+                  customer: customerFilter,
+                  supplier: supplierFilter,
+                  type: typeFilter,
+                  status: statusFilter,
+                  q: search.trim(),
+                  pageSize: 200,
+                },
+                title: t("returns.title"),
+                landscape: true,
+                columns: [
+                  { label: t("common.type"), key: "type", labels: RETURN_TYPE_LABELS(t) },
+                  { label: t("common.company"), key: "company.nameAr", fallback: ["company.name"] },
+                  { label: t("common.product"), key: "product.name" },
+                  { label: t("returns.documentNumber"), key: "returnNumber" },
+                  { label: t("returns.customerSupplier"), key: "customer.name", fallback: ["supplier.name"] },
+                  { label: t("returns.quantity"), key: "quantity", type: "count", align: "end" },
+                  { label: t("returns.unitPrice"), key: "unitPrice", type: "money" },
+                  { label: t("returns.total"), key: "total", type: "money" },
+                  { label: t("common.status"), key: "status", labels: RETURN_STATUS_LABELS(t) },
+                ],
+                totalOf: ["quantity", "unitPrice", "total"],
+                signatures: true,
+                back: "/returns",
+              }}
+            />
             <ExportButton filename="returns" getExport={exportReturns} disabled={meta.total === 0} />
             <span className="text-xs leading-4 text-gray-500" title={t("ui.theExportBringsEveryReturn")}>
               {t("ui.theExportBringsEveryStatus")}

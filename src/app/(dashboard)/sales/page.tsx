@@ -2840,7 +2840,43 @@ export default function SalesPage() {
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={Object.entries(ORDER_TYPE_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.typeFilter")} — ${t("common.all")}`} className="md:w-40" />
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setPaymentFilter(""); setTypeFilter(""); setCompanyFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 underline transition hover:text-gray-700">{t("common.resetFilters")}</button>)}
-          <TablePrintButton page="sales" title={t("sales.title")} filename="sales" getRows={exportSales} />
+          <TablePrintButton
+            page="sales"
+            title={t("sales.title")}
+            filename="sales"
+            getRows={exportSales}
+            server={{
+              api: "/api/sales",
+              query: {
+                customer: customerFilter,
+                paymentStatus: paymentFilter,
+                orderType: typeFilter,
+                company: companyFilter,
+                from: dateFrom,
+                to: dateTo,
+                q: search.trim(),
+                sort: sort.field,
+                dir: sort.dir,
+                pageSize: 200,
+              },
+              title: t("sales.title"),
+              landscape: true,
+              columns: [
+                { label: t("common.date"), key: "orderDate", type: "date", nowrap: true, fallback: "createdAt" },
+                { label: t("sales.orderNumber"), key: "orderNumber", fallback: ["invoiceNumber"] },
+                { label: t("common.company"), key: "company.name" },
+                { label: t("sales.customer"), key: "customer.name" },
+                { label: t("sales.orderType"), key: "orderType", labels: ORDER_TYPE_LABELS(t) },
+                { label: t("sales.total"), key: "total", type: "money" },
+                { label: t("sales.discount"), key: "discount", type: "money" },
+                { label: t("sales.paymentMethod"), key: "paymentMethod", labels: PAYMENT_METHOD_LABELS(t) },
+                { label: t("sales.paymentStatus"), key: "paymentStatus", labels: PAYMENT_STATUS_LABELS(t) },
+              ],
+              totalOf: ["total", "discount"],
+              signatures: true,
+              back: "/sales",
+            }}
+          />
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="sales-orders" getExport={exportSales} columnTypes={["text", "text", "text", "text", "text", "number", "number", "number", "number", "number", "number", "number", "number", "text", "text", "date"]} disabled={total === 0} /></div>
         </div>
         {loading ? (
