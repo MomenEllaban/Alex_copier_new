@@ -44,6 +44,10 @@ interface ImportResponse {
   openingTotal?: number;
   /** The part of the file's money that sits on customers who already exist. */
   conflictOpeningTotal?: number;
+  /** Investors: rows that bring capital, and what the file's money adds up to. */
+  withCapital?: number;
+  capitalTotal?: number;
+  monthlyProfitTotal?: number;
   /** Rows the file repeats from the database: the import asks what to do. */
   conflicts?: ImportConflict[];
   /** Balances the file carried for a customer whose card already had money. */
@@ -288,6 +292,26 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                     {locale === "ar"
                       ? "الملف مفيهوش أي رصيد افتتاحي — الصفوف هتتضاف بأرصدة صفر، وتقدر تسجل الأرصدة من شاشة الأرصدة الافتتاحية."
                       : "The file carries no opening balance: the rows land with zero balances, and you can post them from the opening-balances screen."}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {typeof result.withCapital === "number" && (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
+                {locale === "ar"
+                  ? `${result.ready ?? 0} مستثمر هيتسجل · منهم ${result.withCapital ?? 0} برأس مال · إجمالي رأس المال ${formatNumberAr(result.capitalTotal ?? 0)} ج.م. · إجمالي الأرباح الشهرية ${formatNumberAr(result.monthlyProfitTotal ?? 0)} ج.م.`
+                  : `${result.ready ?? 0} investors will be created · ${result.withCapital ?? 0} of them with capital · capital total ${formatNumberAr(result.capitalTotal ?? 0)} EGP · monthly profit total ${formatNumberAr(result.monthlyProfitTotal ?? 0)} EGP.`}
+                <span className="block mt-1 text-xs">
+                  {locale === "ar"
+                    ? "رأس المال ده بيتسجل على المستثمر بس — الاستيراد مش بيعمل سند قبض ومش بيدخل الخزينة. لو الفلوس دخلت الخزينة فعلًا، سجّل السند من شاشة المستثمرين بعد الاستيراد."
+                    : "This capital is recorded on the investor only: the import posts no receipt and moves no cash into a treasury. If the money did come in, record the receipt from the investors screen after the import."}
+                </span>
+                {(result.withCapital ?? 0) === 0 && (
+                  <span className="block mt-1 text-xs">
+                    {locale === "ar"
+                      ? "الملف مفيهوش رأس مال لأي مستثمر — المستثمرين هيتسجلوا بضمان شهري بس من غير رأس مال."
+                      : "The file carries no capital for any investor: the rows land with a monthly share and no capital."}
                   </span>
                 )}
               </div>

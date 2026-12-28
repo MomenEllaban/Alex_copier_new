@@ -28,6 +28,17 @@ async function POST__raw(request: Request) {
     const mode = body?.mode === "commit" ? "commit" : "preview";
     const parsed = parseCsvRecords(body.csv, "investors");
     const total = parsed.records.length;
+    /**
+     * What the file carries in money, counted from the rows that will actually be
+     * written. The investor import never posts a treasury receipt, so this is the
+     * figure that lands on the investors and nowhere else — and the window says so
+     * instead of letting the accountant assume the cash moved.
+     */
+    const money = {
+      withCapital: 0,
+      capitalTotal: 0,
+      monthlyProfitTotal: 0,
+    };
     const summary = (errors: ImportError[], created = 0) => {
       const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
       return {
@@ -38,6 +49,9 @@ async function POST__raw(request: Request) {
         ready: Math.max(0, total - rejectedRows.size),
         rejected: rejectedRows.size,
         preview: mode === "preview",
+        withCapital: money.withCapital,
+        capitalTotal: Math.round(money.capitalTotal * 100) / 100,
+        monthlyProfitTotal: Math.round(money.monthlyProfitTotal * 100) / 100,
       };
     };
     if (parsed.errors.length > 0) return NextResponse.json(summary(parsed.errors));
@@ -75,6 +89,14 @@ async function POST__raw(request: Request) {
       passthroughKeys: ["companyId"],
     });
     if (errors.length > 0 || valid.length === 0) return NextResponse.json(summary(errors));
+
+    for (const row of valid) {
+      const capital = Number((row as Record<string, unknown>).investedAmount) || 0;
+      const monthly = Number((row as Record<string, unknown>).monthlyProfit) || 0;
+      if (capital > 0) money.withCapital += 1;
+      money.capitalTotal += capital;
+      money.monthlyProfitTotal += monthly;
+    }
     if (mode === "preview") return NextResponse.json(summary([]));
 
     const created = await auditTransaction(async (tx) => {
