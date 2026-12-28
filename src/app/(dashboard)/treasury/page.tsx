@@ -1392,7 +1392,6 @@ export default function TreasuryPage() {
     );
     if (!opened) toastError(t("common.printFailed"));
   };
-  };
 
   return (
     <div className="space-y-6">

@@ -715,7 +715,7 @@ export default function JournalPage() {
                   <div className="flex items-center gap-2">
                     <a href={detail ? `/print/journal-entry/${encodeURIComponent(detail.id)}?lang=${locale === "en" ? "en" : "ar"}` : undefined} target="_blank" rel="noopener" aria-disabled={!detail} onClick={(event) => { if (!detail) event.preventDefault(); }} className={`inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 ${!detail ? "pointer-events-none opacity-50" : ""}`}>
                       <Printer size={14} /> طباعة القيد
-                    </button>
+                    </a>
                     {/* For entries nothing answers — a test round's leftover, an
                         archived product's opening entry. Reason first, log first. */}
                     <button
