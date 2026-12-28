@@ -15,7 +15,10 @@ const page = readFileSync("src/app/(dashboard)/engineers/page.tsx", "utf8");
 
 describe("adding an engineer with a login", () => {
   it("asks the server before the engineer and the account exist", () => {
-    expect(route).toContain("body.preview === true");
+    // The flag is taken out of the body before the column guard: left inside it,
+    // the guard refused every preview and no engineer could be added at all.
+    expect(route).toContain("preview, ...data");
+    expect(route).toContain("if (preview === true) {");
     expect(route).toContain("previewCreateEngineer");
     expect(page).toContain("preview: true");
     expect(page).toContain("setEngineerPreview");

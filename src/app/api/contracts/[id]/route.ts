@@ -115,6 +115,10 @@ async function PUT__raw(
       notes,
     } = body;
 
+    // The window's flag, taken out before the column guard: left in the body it
+    // was refused as an unknown field and the preview never ran.
+    const { action } = body as { action?: unknown };
+
     const unknownField = rejectUnknownFields(body, [
       "machineIds",
       "companyId",
@@ -196,7 +200,7 @@ async function PUT__raw(
 
     // The window before the save: the same function inside a transaction it throws
     // away, so the re-posted rent and the receipt it shows are the save's own.
-    if (body?.action === "preview") {
+    if (action === "preview") {
       try {
         return NextResponse.json(await previewUpdateContract(draft));
       } catch (error) {
@@ -260,6 +264,9 @@ async function DELETE__raw(
     // A contract that collected money reverses its receipts, so the delete takes
     // a reason and the reason rides on the reversal and in the change log (T3).
     const body = await request.json().catch(() => ({} as { reason?: string }));
+    // The window's flag for this handler: the delete's preview names the receipts
+    // it reverses, so it is asked for before the reason and read here.
+    const { action: deleteAction } = body as { action?: unknown };
     const reason = String((body as { reason?: string })?.reason ?? "").trim();
     if (reason.length < 3) {
       return NextResponse.json(
@@ -274,7 +281,7 @@ async function DELETE__raw(
 
     // The window before the delete: this one reverses receipts, so it is a money
     // action and the accountant sees how much comes back before he agrees.
-    if ((body as { action?: unknown })?.action === "preview") {
+    if (deleteAction === "preview") {
       const number = await prisma.contract.findUnique({ where: { id }, select: { contractNumber: true } });
       try {
         return NextResponse.json(

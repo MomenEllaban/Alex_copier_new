@@ -63,7 +63,10 @@ async function POST__raw(request: Request) {
       return authFailure(authed);
     }
     const body = await request.json();
-    const { areas, skills, ...data } = body;
+    // `preview` is the window's flag, not a column of the engineer row: left in
+    // `data`, the unknown-field guard refused every preview by name and the
+    // screen stopped there, so no engineer could be added at all.
+    const { areas, skills, preview, ...data } = body;
 
     // Every field of the engineer row used to be writable from the client.
     // The writable ones are named here; anything else is refused by name.
@@ -162,7 +165,7 @@ async function POST__raw(request: Request) {
     // The window before the engineer and his login are written. It never reads,
     // hashes or prints the password: it says an account will be created and what
     // that account's role can reach.
-    if (body.preview === true) {
+    if (preview === true) {
       return NextResponse.json(
         await previewCreateEngineer({
           name,

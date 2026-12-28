@@ -206,6 +206,9 @@ async function POST__raw(request: Request) {
     }
     const body = await request.json();
     const {
+      // The window's flag, taken out before the column guard: left in the body it
+      // was refused as an unknown field and the preview never ran.
+      action,
       machineIds,
       companyId,
       contractType,
@@ -342,7 +345,7 @@ async function POST__raw(request: Request) {
 
     // The window before the save: the same function inside a transaction it throws
     // away, so the contract number and the receipt it shows are the save's own.
-    if (body?.action === "preview") {
+    if (action === "preview") {
       try {
         return NextResponse.json(await previewCreateContract(draft));
       } catch (error) {
