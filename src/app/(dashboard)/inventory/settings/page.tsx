@@ -11,6 +11,7 @@ import { apiErrorMessage, readApiError } from "@/lib/api-client";
 import { AlertTriangle, Cog, ShieldCheck } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface InventorySettings {
   id: string;
@@ -176,9 +177,42 @@ export default function InventorySettingsPage() {
     reload(next);
   };
 
-  const save = async (patch: Partial<InventorySettings>) => {
+  // The window before the policy changes: turning the refusal off lets stock read
+  // below zero, so it is shown with what is already at zero today.
+  const [policyPreview, setPolicyPreview] = useState<ImpactPreview | null>(null);
+  const [pendingPatch, setPendingPatch] = useState<Partial<InventorySettings> | null>(null);
+
+  const save = async (patch: Partial<InventorySettings>, previewShown = false) => {
     if (!settings) return;
     const previous = settings;
+
+    // Only the moment the refusal is switched off is worth stopping for: the other
+    // switch and switching it back are one press either way.
+    if (!previewShown && patch.allowNegativeStock === true && !previous.allowNegativeStock) {
+      setSaving(true);
+      try {
+        const previewRes = await fetch("/api/inventory/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            allowNegativeStock: true,
+            warnOnNegativeStock: patch.warnOnNegativeStock ?? previous.warnOnNegativeStock,
+            companyId: previous.companyId,
+            preview: true,
+          }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          toastError(apiErrorMessage(previewData, t));
+          return;
+        }
+        setPendingPatch(patch);
+        setPolicyPreview(previewData);
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
     // Optimistic: the switch should not lag a round trip behind the click.
     setSettings({ ...settings, ...patch });
     setSaving(true);
@@ -307,6 +341,24 @@ export default function InventorySettingsPage() {
           </div>
         </div>
       )}
+
+      <ImpactPreviewDialog
+        open={Boolean(policyPreview)}
+        preview={policyPreview}
+        busy={saving}
+        confirmLabel="احفظ السياسة"
+        onCancel={() => {
+          if (saving) return;
+          setPolicyPreview(null);
+          setPendingPatch(null);
+        }}
+        onConfirm={() => {
+          const patch = pendingPatch;
+          setPolicyPreview(null);
+          setPendingPatch(null);
+          if (patch) void save(patch, true);
+        }}
+      />
     </div>
   );
 }

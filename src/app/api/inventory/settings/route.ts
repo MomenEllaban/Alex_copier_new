@@ -6,6 +6,7 @@ import {
   updateInventorySettings,
 } from "@/lib/services/inventory/inventory-settings-service";
 import { crossCompanyResponse } from "@/lib/company-guard";
+import { previewInventorySettings } from "@/lib/inventory/preview-inventory-settings";
 
 /**
  * The company's negative-stock policy.
@@ -61,6 +62,20 @@ async function PUT__raw(request: Request) {
     const companyId = actor.companyId ?? body.companyId;
     if (!companyId) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+    }
+
+    // The window before the policy changes: what the switches mean and how many
+    // rows are already at or below zero.
+    if (body.preview === true) {
+      return NextResponse.json(
+        await previewInventorySettings({
+          companyId,
+          allowNegativeStock:
+            typeof body.allowNegativeStock === "boolean" ? body.allowNegativeStock : false,
+          warnOnNegativeStock:
+            typeof body.warnOnNegativeStock === "boolean" ? body.warnOnNegativeStock : false,
+        }),
+      );
     }
 
     const updated = await updateInventorySettings(companyId, {
