@@ -16,7 +16,7 @@ const page = readFileSync("src/app/(dashboard)/machines/page.tsx", "utf8");
 
 describe("adding a machine", () => {
   it("asks the server before it is written", () => {
-    expect(route).toContain("body.preview === true");
+    expect(route).toContain("if (preview === true) {");
     expect(route).toContain("previewCreateMachine");
     expect(page).toContain("preview: true");
     expect(page).toContain("setMachinePreview");
@@ -39,5 +39,15 @@ describe("adding a machine", () => {
     // row, and the reader should see the owner it moves to.
     expect(page).toContain("if (!previewShown)");
     expect(page).toContain('editingMachine ? "احفظ التعديل" : "احفظ الماكينة"');
+  });
+
+  it("does not hand the window's own flag to the column guard", () => {
+    // The guard refuses anything that is not a machine column, and it ran before
+    // the preview branch: every preview came back «الحقل «preview» غير معروف»,
+    // and since the screen posts the preview first, no machine could be added.
+    const route = readFileSync("src/app/api/machines/route.ts", "utf8");
+    expect(route).toContain("const { currentOwnerId, companyId, preview, ...data } = body;");
+    expect(route).toContain("if (preview === true) {");
+    expect(route).not.toContain("if (body.preview === true) {");
   });
 });
