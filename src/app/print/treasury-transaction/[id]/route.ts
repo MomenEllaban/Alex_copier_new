@@ -14,6 +14,13 @@ import { printDate, printMoney, renderPrintDocument, type PrintCell } from "@/li
  *
  * Every refusal and every failure ends on a page in Arabic with the way forward.
  */
+/** The three states a treasury movement can be in, in the reader's language. */
+const STATUS_LABEL: Record<string, { ar: string; en: string }> = {
+  POSTED: { ar: "مرحّل", en: "Posted" },
+  PENDING: { ar: "معلّق", en: "Pending" },
+  CANCELLED: { ar: "ملغي", en: "Cancelled" },
+};
+
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const actor = await requirePageAccess("treasury");
@@ -76,7 +83,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       [{ text: lang === "ar" ? "الطرف" : "Party", align: "start", strong: true }, { text: party || "—", align: "start" }],
       [{ text: lang === "ar" ? "المبلغ" : "Amount", align: "start", strong: true }, { text: printMoney(tx.amount, lang), align: "start" }],
       [{ text: lang === "ar" ? "البيان" : "Description", align: "start", strong: true }, { text: tx.description || "—", align: "start" }],
-      [{ text: lang === "ar" ? "الحالة" : "Status", align: "start", strong: true }, { text: tx.status === "POSTED" ? (lang === "ar" ? "مرحّل" : "Posted") : tx.status === "REVERSED" ? (lang === "ar" ? "معكوس" : "Reversed") : tx.status, align: "start" }],
+      [{ text: lang === "ar" ? "الحالة" : "Status", align: "start", strong: true }, { text: STATUS_LABEL[tx.status]?.[lang] ?? tx.status, align: "start" }],
     ];
 
     const html = renderPrintDocument({
