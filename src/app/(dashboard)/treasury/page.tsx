@@ -1464,7 +1464,57 @@ export default function TreasuryPage() {
               </button>
             </>
           )}
-          <TablePrintButton page="treasury" title={t("treasury.title")} filename="treasury" getRows={getExport} />
+          <TablePrintButton
+            page="treasury"
+            title={t("treasury.title")}
+            filename="treasury"
+            getRows={getExport}
+            server={{
+              api: "/api/treasury/transactions",
+              query: {
+                companyId,
+                beneficiaryOf: companyId,
+                treasuryId: selectedTreasuryId,
+                voucherType: voucherTypeFilter,
+                search: search.trim(),
+                from: fromDate,
+                to: toDate,
+                includeDeleted: includeDeleted ? "true" : "",
+                sort: sort.field,
+                dir: sort.dir,
+                page: 1,
+                pageSize: 2000,
+              },
+              title: t("treasury.title"),
+              landscape: true,
+              columns: [
+                { label: t("treasury.voucherNumber"), key: "voucherNumber", nowrap: true },
+                { label: t("treasury.date"), key: "transactionDate", type: "date" },
+                { label: t("common.company"), key: "company.nameAr", fallback: "company.name" },
+                { label: t("ui.treasury"), key: "treasury.name" },
+                {
+                  label: t("treasury.type"),
+                  key: "voucherType",
+                  labels: {
+                    RECEIPT: t("treasury.receiptVoucher"),
+                    PAYMENT: t("treasury.paymentVoucher"),
+                    TRANSFER: t("ui.transfer"),
+                  },
+                },
+                {
+                  label: t("treasury.party"),
+                  key: "customer.name",
+                  fallback: ["supplier.name", "employee.fullNameAr", "employee.fullName", "investor.name"],
+                },
+                { label: t("treasury.description"), key: "description" },
+                { label: t("ui.status"), key: "status", labels: { POSTED: t("ui.posted"), PENDING: t("ui.pending"), CANCELLED: t("ui.cancelled_3") } },
+                { label: t("treasury.amount"), key: "amount", type: "money" },
+                { label: t("treasury.balanceAfter"), key: "balanceAfter", type: "money" },
+              ],
+              totalOf: ["amount"],
+              back: "/treasury",
+            }}
+          />
           <ExportButton filename="treasury-ledger" getExport={getExport} columnTypes={["text", "date", "text", "text", "text", "text", "number", "number"]} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>

@@ -4780,7 +4780,8 @@
     "lastBatchSaved": "آخر دفعة محفوظة",
     "reversalReason": "سبب العكس *",
     "writeTheReasonHere": "اكتب السبب هنا",
-    "printTheEntry": "طباعة القيد"
+    "printTheEntry": "طباعة القيد",
+    "posted": "مرحّل"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

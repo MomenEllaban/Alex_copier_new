@@ -4780,7 +4780,8 @@
     "lastBatchSaved": "Last saved batch",
     "reversalReason": "Reversal reason *",
     "writeTheReasonHere": "Write the reason here",
-    "printTheEntry": "Print the entry"
+    "printTheEntry": "Print the entry",
+    "posted": "Posted"
   },
   "guides": {
     "contentsNav": "Guides contents",

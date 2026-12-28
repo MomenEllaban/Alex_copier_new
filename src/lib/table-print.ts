@@ -25,8 +25,8 @@ export interface TablePrintColumn {
   nowrap?: boolean;
   /** A fixed word per stored value, e.g. { POSTED: "مرحّل" }. */
   labels?: Record<string, string>;
-  /** Read this path when the first one is empty (a relation, then its text). */
-  fallback?: string;
+  /** Read these paths, in order, when the first one is empty. */
+  fallback?: string | string[];
 }
 
 export interface TablePrintConfig {

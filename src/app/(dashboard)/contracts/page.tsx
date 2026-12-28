@@ -965,7 +965,38 @@ export default function ContractsPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="contracts" title={t("contracts.title")} filename="contracts" getRows={exportContracts} />
+            <TablePrintButton
+              page="contracts"
+              title={t("contracts.title")}
+              filename="contracts"
+              getRows={exportContracts}
+              server={{
+                api: "/api/contracts",
+                query: {
+                  page: 1,
+                  pageSize: 2000,
+                  q: search,
+                  status: statusFilter,
+                  type: typeFilter,
+                  companyId: companyFilter,
+                  filter: urlFilter,
+                },
+                title: t("contracts.title"),
+                columns: [
+                  { label: t("contracts.contractNumber"), key: "contractNumber", nowrap: true },
+                  { label: t("serviceRequests.customer"), key: "customer.name" },
+                  { label: t("common.company"), key: "company.nameAr", fallback: "company.name" },
+                  { label: t("contracts.type"), key: "type" },
+                  { label: t("common.status"), key: "status", labels: STATUS_LABELS(t) },
+                  { label: t("contracts.value"), key: "value", type: "money" },
+                  { label: t("contracts.startDate"), key: "startDate", type: "date" },
+                  { label: t("contracts.endDate"), key: "endDate", type: "date" },
+                  { label: t("contracts.machines"), key: "_count.machines", type: "count" },
+                ],
+                totalOf: ["value"],
+                back: "/contracts",
+              }}
+            />
             <ExportButton filename="contracts" columnTypes={["text", "text", "text", "text", "number", "date", "date", "number"]} getExport={exportContracts} disabled={total === 0} />
           </div>
         </div>
