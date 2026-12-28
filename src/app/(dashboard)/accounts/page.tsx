@@ -12,6 +12,7 @@ import ExportButton from "@/components/ExportButton";
 import Pagination from "@/components/Pagination";
 import { Printer, Scale } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface AccountRow {
   id: string;
@@ -120,13 +121,34 @@ export default function AccountsPage() {
     }
   };
 
-  const addAccount = async () => {
+  // The window before an account is added: its side of the books and what the
+  // chart already carries.
+  const [accountPreview, setAccountPreview] = useState<ImpactPreview | null>(null);
+
+  const addAccount = async (previewShown = false) => {
     if (!companyId || !newCode.trim() || !newName.trim()) {
       toast.error(t("ui.enterTheAccountCodeAnd"));
       return;
     }
     setBusy(true);
     try {
+      if (!previewShown) {
+        const previewRes = await fetch("/api/accounts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            companyId,
+            code: newCode.trim(),
+            name: newName.trim(),
+            accountType: newType,
+            preview: true,
+          }),
+        });
+        const previewData = await previewRes.json().catch(() => ({}));
+        if (!previewRes.ok) throw new Error(previewData?.error || t("ui.couldNotAddTheAccount"));
+        setAccountPreview(previewData);
+        return;
+      }
       const res = await fetch("/api/accounts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -489,6 +511,21 @@ export default function AccountsPage() {
         error={accountDeleteError}
         onCancel={() => { setAccountDelete(null); setAccountDeleteError(null); }}
         onConfirm={deleteAccountConfirmed}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(accountPreview)}
+        preview={accountPreview}
+        busy={busy}
+        confirmLabel="ضيف الحساب"
+        onCancel={() => {
+          if (busy) return;
+          setAccountPreview(null);
+        }}
+        onConfirm={() => {
+          setAccountPreview(null);
+          void addAccount(true);
+        }}
       />
     </div>
   );

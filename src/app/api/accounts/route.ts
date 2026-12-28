@@ -3,6 +3,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ensureStandardAccounts, STANDARD_ACCOUNTS } from "@/lib/chart-of-accounts";
+import { previewCreateAccount } from "@/lib/accounting/preview-create-account";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 
@@ -100,6 +101,21 @@ async function POST__raw(request: Request) {
   }
   if (!["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"].includes(accountType)) {
     return NextResponse.json({ error: "نوع الحساب غير صحيح.", code: "VALIDATION_FAILED" }, { status: 400 });
+  }
+
+  // The window before the account is added: its side of the books, the code and
+  // what is already there.
+  if (body?.preview === true) {
+    try {
+      return NextResponse.json(
+        await previewCreateAccount({ companyId, code, name, accountType }),
+      );
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "تعذر تجهيز المعاينة. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+        { status: 400 },
+      );
+    }
   }
 
   const clash = await prisma.account.findFirst({ where: { companyId, code }, select: { id: true } });
