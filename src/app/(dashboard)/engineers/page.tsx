@@ -25,6 +25,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface EngineerArea {
   id: string;
@@ -317,9 +318,13 @@ export default function EngineersPage() {
     ]),
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before an engineer is written: the account it creates and what
+  // that account's role can reach. The password never appears here.
+  const [engineerPreview, setEngineerPreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setSaving(true);
     setFieldErrors({});
     const body: Record<string, unknown> = {
@@ -350,6 +355,24 @@ export default function EngineersPage() {
         body[field] = raw.trim() !== "" ? Number(raw) : 0;
       }
     }
+    // A new engineer can bring a login account with a role behind it: shown
+    // before it is created. An edit keeps its old path.
+    if (!editingId && !previewShown) {
+      const previewRes = await fetch("/api/engineers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, preview: true }),
+      });
+      const previewData = await previewRes.json().catch(() => null);
+      setSaving(false);
+      if (!previewRes.ok) {
+        toastError(apiErrorMessage(previewData, t));
+        return;
+      }
+      setEngineerPreview(previewData);
+      return;
+    }
+
     const res = await fetch(editingId ? `/api/engineers/${editingId}` : "/api/engineers", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -783,6 +806,21 @@ export default function EngineersPage() {
         error={engineerDeleteError}
         onCancel={() => { setEngineerDelete(null); setEngineerDeleteError(null); }}
         onConfirm={deleteEngineer}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(engineerPreview)}
+        preview={engineerPreview}
+        busy={saving}
+        confirmLabel="احفظ المهندس"
+        onCancel={() => {
+          if (saving) return;
+          setEngineerPreview(null);
+        }}
+        onConfirm={() => {
+          setEngineerPreview(null);
+          void handleSubmit(null, true);
+        }}
       />
     </div>
   );

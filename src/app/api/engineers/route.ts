@@ -9,6 +9,7 @@ import { checkEgyptPhone, normalizePhone, PHONE_ERROR_AR } from "@/lib/phone";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { sealCredential } from "@/lib/credentials";
+import { previewCreateEngineer } from "@/lib/engineers/preview-create-engineer";
 
 const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "REASSIGNED"];
 
@@ -156,6 +157,24 @@ async function POST__raw(request: Request) {
         return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE", field: "accountPhone" }, { status: 409 });
       }
       createAccount = true;
+    }
+
+    // The window before the engineer and his login are written. It never reads,
+    // hashes or prints the password: it says an account will be created and what
+    // that account's role can reach.
+    if (body.preview === true) {
+      return NextResponse.json(
+        await previewCreateEngineer({
+          name,
+          phone: typeof data.phone === "string" ? data.phone : null,
+          commissionRate: data.commissionRate != null ? Number(data.commissionRate) : null,
+          baseSalary: data.baseSalary != null ? Number(data.baseSalary) : null,
+          account: {
+            mode: createAccount ? "new" : linkUserId ? "link" : "none",
+            phone: createAccount ? accountPhone : null,
+          },
+        }),
+      );
     }
 
     const passwordHash = createAccount ? await hash(accountPassword, 10) : null;
