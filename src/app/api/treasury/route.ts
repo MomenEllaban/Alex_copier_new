@@ -3,7 +3,8 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction } from "@/lib/audit";
-import { postTreasuryTransaction } from "@/lib/treasury";
+import { createTreasury } from "@/lib/create-treasury";
+import { previewCreateTreasury } from "@/lib/preview-create-treasury";
 import { postOpeningCashLine } from "@/lib/accounting/opening-cash-line";
 import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -163,70 +164,41 @@ async function POST__raw(request: Request) {
     );
   }
 
-  const created = await auditTransaction(async (tx) => {
-    if (isDefault) {
-      await tx.treasury.updateMany({
-        where: { companyId, isDefault: true },
-        data: { isDefault: false },
-      });
-    }
-
-    // The box opens empty and the money arrives as a receipt: an opening balance
-    // typed onto the card was money the books had never heard of.
-    const treasury = await tx.treasury.create({
-      data: {
+  // The window before the box exists: the receipt it posts, the accounts behind
+  // it and the balance it lands on, from the same write run in a transaction it
+  // throws away.
+  if (body.preview === true) {
+    return NextResponse.json(
+      await previewCreateTreasury({
         companyId,
-        code: finalCode,
         name,
+        code: finalCode,
         type,
         currency,
-        openingBalance: 0,
-        currentBalance: 0,
+        openingBalance,
         allowNegative,
         isDefault,
-        isActive: true,
         notes,
-      },
-      include: {
-        company: { select: { id: true, name: true, nameAr: true } },
-        _count: { select: { transactions: true } },
-      },
-    });
+        actorId: actor.id,
+      }),
+    );
+  }
 
-    if (openingBalance > 0) {
-      if (!companyId) {
-        throw new AccountingError(
-          "الرصيد الافتتاحي محتاج شركة، عشان القيد يتسجل في دليل حساباتها. اختار الشركة الأول.",
-          "COMPANY_REQUIRED",
-          400,
-        );
-      }
-      await postTreasuryTransaction(tx, {
-        companyId,
-        treasuryId: treasury.id,
-        direction: "IN",
-        voucherType: "RECEIPT",
-        amount: openingBalance,
-        description: `رصيد افتتاحي للخزينة ${name}`,
-        partyType: "OTHER",
-        createdBy: actor.id,
-        // The entry below is this receipt's own: cash against «أرصدة افتتاحية»,
-        // not «إيرادات أخرى» the generic receipt would book.
-        accounting: "skip",
-      });
-      await postOpeningCashLine(tx, {
-        companyId,
-        treasuryId: treasury.id,
-        treasuryName: name,
-        amount: openingBalance,
-        date: new Date(),
-      });
-    }
-
-    // The money arrived as a receipt, so the box reads its opening figure from
-    // that movement rather than from a column typed on the card.
-    return openingBalance > 0 ? { ...treasury, currentBalance: openingBalance } : treasury;
-  });
+  const created = await auditTransaction(async (tx) =>
+    createTreasury({
+      companyId,
+      name,
+      code: finalCode,
+      type,
+      currency,
+      openingBalance,
+      allowNegative,
+      isDefault,
+      notes,
+      actorId: actor.id,
+      client: tx as never,
+    }),
+  );
 
   return NextResponse.json(created, { status: 201 });
 }

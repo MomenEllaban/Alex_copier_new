@@ -304,6 +304,9 @@ export default function TreasuryPage() {
   const [voucherDeleteBlocked, setVoucherDeleteBlocked] = useState<{ name: string; message: string } | null>(null);
   // What the voucher about to be saved will change, worked out by the server.
   const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  // The window before a treasury is created: the receipt the opening balance
+  // posts and the balance the box will read.
+  const [treasuryCreatePreview, setTreasuryCreatePreview] = useState<ImpactPreview | null>(null);
   const [impactError, setImpactError] = useState<string | null>(null);
   const [impactLoading, setImpactLoading] = useState(false);
   const [impactBusy, setImpactBusy] = useState(false);
@@ -990,24 +993,41 @@ export default function TreasuryPage() {
     }
   };
 
-  const handleAddTreasury = async (e: React.FormEvent) => {
+  const handleAddTreasury = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setErrorMsg("");
     setSubmitting(true);
     try {
+      const draft = {
+        companyId: formCompanyId || null,
+        name: newTrName,
+        code: newTrCode,
+        type: newTrType,
+        openingBalance: Number(newTrOpening || 0),
+        allowNegative: newTrAllowNegative,
+        isDefault: newTrIsDefault,
+      };
+      // The window before the box exists: an opening balance is a receipt with an
+      // entry, and the accountant sees it before it is written.
+      if (!previewShown) {
+        const previewRes = await fetch("/api/treasury", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...draft, preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          setErrorMsg(previewData?.error || t("ui.couldNotAddTheTreasury"));
+          return;
+        }
+        setTreasuryCreatePreview(previewData);
+        return;
+      }
       const res = await fetch("/api/treasury", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId: formCompanyId || null,
-          name: newTrName,
-          code: newTrCode,
-          type: newTrType,
-          openingBalance: Number(newTrOpening || 0),
-          allowNegative: newTrAllowNegative,
-          isDefault: newTrIsDefault,
-        }),
+        body: JSON.stringify(draft),
       });
       const data = await res.json();
       if (!res.ok) {

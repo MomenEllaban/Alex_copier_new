@@ -11,7 +11,9 @@ import { describe, expect, it } from "vitest";
  * «أرصدة افتتاحية».
  */
 const line = readFileSync("src/lib/accounting/opening-cash-line.ts", "utf8");
-const route = readFileSync("src/app/api/treasury/route.ts", "utf8");
+// The write moved into its own module so the window can run it inside a
+// transaction it throws away; the assertions follow it there.
+const route = readFileSync("src/lib/create-treasury.ts", "utf8");
 
 describe("a treasury opening balance", () => {
   it("is never typed onto the card", () => {
