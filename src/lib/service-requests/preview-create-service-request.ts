@@ -18,7 +18,7 @@ export async function previewCreateServiceRequest(input: {
   locationId: string | null;
   machineId: string | null;
   engineerId: string | null;
-  companyId: string | null;
+  companyId: string;
   problems: { description: string }[];
 }): Promise<ImpactPreview> {
   return previewInRollback<ImpactPreview>(async (tx) => {

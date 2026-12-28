@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { auditTransaction, type AuditTx } from "@/lib/audit";
 import { AccountingError } from "@/lib/accounting/journal";
 
 /**
@@ -34,7 +33,9 @@ export async function updateServiceRequest(input: {
   machineId: string | null;
   client?: typeof prisma;
 }): Promise<ServiceRequestUpdated> {
-  const runOn = async (db: AuditTx): Promise<ServiceRequestUpdated> => {
+  // No transaction of its own, like the route before it; the window passes the
+  // transaction it throws away.
+  const runOn = async (db: typeof prisma): Promise<ServiceRequestUpdated> => {
     const updated = (await db.serviceRequest.update({
       where: { id: input.id },
       data: input.data as never,
@@ -84,8 +85,7 @@ export async function updateServiceRequest(input: {
     };
   };
 
-  if (input.client) return runOn(input.client as unknown as AuditTx);
-  return auditTransaction(runOn, { timeout: 30_000, maxWait: 15_000 });
+  return runOn((input.client ?? prisma) as typeof prisma);
 }
 
 /** The status words the screen prints, so a window speaks the same language. */

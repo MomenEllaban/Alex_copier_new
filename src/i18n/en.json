@@ -729,6 +729,7 @@
     "rateSaved": "Rating saved",
     "rateClear": "Clear rating",
     "deleteConsequenceVisits": "The service visits recorded on this request are removed with it.",
+    "deleteConsequenceNothingRecorded": "The request has no visits and no money on it - deleting affects no entry or record, and the machine goes back to the warehouse if nothing else is open on it.",
     "deleteConsequenceEngineer": "The engineer assigned to it is released, and the request leaves their list."
   },
   "contracts": {

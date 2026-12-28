@@ -1019,6 +1019,9 @@ export default function ServiceRequestsPage() {
         title={t("common.delete")}
         subject={requestDelete?.title || requestDelete?.id}
         consequences={[
+          // Main's condition (28/12): a delete may only reach something that
+          // recorded nothing, and the dialog says so before the press.
+          t("serviceRequests.deleteConsequenceNothingRecorded"),
           t("serviceRequests.deleteConsequenceVisits"),
           t("serviceRequests.deleteConsequenceEngineer"),
         ]}

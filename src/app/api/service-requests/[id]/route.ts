@@ -297,7 +297,10 @@ async function DELETE__raw(
       );
     }
     const { id } = await params;
-    const existing = await prisma.serviceRequest.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    const existing = await prisma.serviceRequest.findUnique({
+      where: { id },
+      select: { id: true, companyId: true, machineId: true },
+    });
     if (!existing) {
       return NextResponse.json({ error: "طلب الصيانة غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
@@ -317,21 +320,51 @@ async function DELETE__raw(
       );
     }
 
+    // A request with a recorded visit is not "nothing happened": the visit is
+    // the engineer's own account of the work, and the engineer-performance report
+    // is built from those rows. Deleting it would erase a record the system
+    // already keeps, so the delete refuses and names the way out — close it.
+    const visitsBefore = await prisma.visit.count({ where: { serviceRequestId: id } });
+    if (visitsBefore > 0) {
+      return NextResponse.json(
+        {
+          error: "الطلب ده عليه زيارات مسجلة — مينفعش يتمسح. اقفله بدل ما تمسحه، عشان شغل المهندس يفضل في السجلات.",
+          code: "HAS_VISITS",
+          visits: visitsBefore,
+        },
+        { status: 409 },
+      );
+    }
+
+    const machineId = existing.machineId ?? null;
+    let machineReturned = false;
     await auditTransaction(async (tx) => {
-      const visits = await tx.visit.count({ where: { serviceRequestId: id } });
       await tx.problemDetail.deleteMany({ where: { serviceRequestId: id } });
-      await tx.visit.deleteMany({ where: { serviceRequestId: id } });
       claimAudit("ServiceRequest");
       await tx.serviceRequest.delete({ where: { id } });
+      // The machine was taken out of the warehouse by this request; with the
+      // request gone and nothing else open on it, it goes back.
+      if (machineId) {
+        const stillOpen = await tx.serviceRequest.count({
+          where: { machineId, status: { notIn: ["CLOSED", "RESOLVED"] } },
+        });
+        if (stillOpen === 0) {
+          const moved = await tx.machine.updateMany({
+            where: { id: machineId, currentStatus: "UNDER_MAINTENANCE" },
+            data: { currentStatus: "IN_WAREHOUSE" },
+          });
+          machineReturned = moved.count > 0;
+        }
+      }
       await recordAudit(tx, {
         entity: "ServiceRequest",
         entityId: id,
         action: "DELETE",
         before: existing,
-        after: { reason, visitsRemoved: visits },
+        after: { reason, visitsRemoved: 0, machineReturned },
       });
     });
-    return NextResponse.json({ message: "تم حذف طلب الصيانة" });
+    return NextResponse.json({ message: "تم حذف طلب الصيانة", machineReturned });
   } catch (error) {
     traceError("service-requests.delete", error);
     return NextResponse.json({ error: "تعذر حذف طلب الخدمة بسبب خطأ في الخادم", code: "DELETE_FAILED" }, { status: 500 });

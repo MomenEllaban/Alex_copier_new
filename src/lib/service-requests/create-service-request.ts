@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { auditTransaction, type AuditTx } from "@/lib/audit";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { AccountingError } from "@/lib/accounting/journal";
 
@@ -38,31 +37,16 @@ export async function createServiceRequest(input: {
   locationId: string | null;
   machineId: string | null;
   engineerId: string | null;
-  companyId: string | null;
+  companyId: string;
   problems: { description: string }[];
   client?: typeof prisma;
 }): Promise<ServiceRequestCreated> {
-  const runOn = async (db: AuditTx): Promise<ServiceRequestCreated> => {
-    const requestNumber = await nextDocumentNumber(db, "SERVICE_REQUEST");
+  // No transaction of its own: the route's own behaviour, and the window passes
+  // the transaction it throws away. A transaction here would be a second one.
+  const runOn = async (db: typeof prisma): Promise<ServiceRequestCreated> => {
+    const requestNumber = await nextDocumentNumber(db as never, "SERVICE_REQUEST");
 
-    // Requests belong to a company; the customer's own company comes before the
-    // actor's, so a request filed for a customer lands in the right books.
-    let companyId = input.companyId;
-    if (!companyId) {
-      const [lastContract, lastSale] = await Promise.all([
-        db.contract.findFirst({
-          where: { customerId: input.customerId },
-          orderBy: { createdAt: "desc" },
-          select: { companyId: true },
-        }),
-        db.salesOrder.findFirst({
-          where: { customerId: input.customerId },
-          orderBy: { orderDate: "desc" },
-          select: { companyId: true },
-        }),
-      ]);
-      companyId = lastContract?.companyId ?? lastSale?.companyId ?? null;
-    }
+    const companyId = input.companyId;
     if (!companyId) {
       throw new AccountingError("لا توجد شركة مرتبطة بالطلب", "COMPANY_REQUIRED", 400);
     }
@@ -122,10 +106,9 @@ export async function createServiceRequest(input: {
         ? `${created.machine.serialNumber}${created.machine.model ? ` — ${created.machine.model}` : ""}`
         : null,
       machineMoved,
-      problems: created.problems.length,
+      problems: (created.problems ?? []).length,
     };
   };
 
-  if (input.client) return runOn(input.client as unknown as AuditTx);
-  return auditTransaction(runOn, { timeout: 30_000, maxWait: 15_000 });
+  return runOn((input.client ?? prisma) as typeof prisma);
 }

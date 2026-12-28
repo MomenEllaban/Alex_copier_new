@@ -195,6 +195,26 @@ async function POST__raw(request: Request) {
       }
     }
 
+    // Requests belong to a company; the customer's own company comes before the
+    // actor's, so a request filed for a customer lands in the right books.
+    let resolvedCompanyId =
+      typeof data.companyId === "string" && data.companyId !== "" ? data.companyId : null;
+    if (!resolvedCompanyId) {
+      const [lastContract, lastSale] = await Promise.all([
+        prisma.contract.findFirst({ where: { customerId }, orderBy: { createdAt: "desc" }, select: { companyId: true } }),
+        prisma.salesOrder.findFirst({ where: { customerId }, orderBy: { orderDate: "desc" }, select: { companyId: true } }),
+      ]);
+      resolvedCompanyId = lastContract?.companyId ?? lastSale?.companyId ?? null;
+    }
+    if (!resolvedCompanyId) resolvedCompanyId = (actor as { companyId?: string | null }).companyId ?? null;
+    if (!resolvedCompanyId) {
+      const firstCompany = await prisma.company.findFirst({ select: { id: true } });
+      resolvedCompanyId = firstCompany?.id ?? null;
+    }
+    if (!resolvedCompanyId) {
+      return NextResponse.json({ error: "لا توجد شركة مرتبطة بالطلب", code: "COMPANY_REQUIRED" }, { status: 400 });
+    }
+
     const problemsList = Array.isArray(problems)
       ? (problems as { description: string }[]).filter((problem) => problem?.description)
       : [];
@@ -207,7 +227,7 @@ async function POST__raw(request: Request) {
       locationId: data.locationId ?? null,
       machineId: data.machineId ?? null,
       engineerId: data.engineerId ?? null,
-      companyId: typeof data.companyId === "string" && data.companyId !== "" ? data.companyId : null,
+      companyId: resolvedCompanyId,
       problems: problemsList,
     };
 
