@@ -1644,6 +1644,10 @@ model Settlement {
   companyId        String
   /// One id per save attempt, so a repeated submit returns the same settlement.
   clientRequestId  String?
+  /// The machine test that collected this money, when the settlement came from a
+  /// test. Nullable: every settlement before this column has no link, and guessing
+  /// one would be worse than leaving it empty.
+  copierTestId     String?             @unique
   treasuryId       String?
   returnTransactionId String?            @unique
   customerId       String?
@@ -1666,6 +1670,7 @@ model Settlement {
   verifier            User?                @relation("SettlementVerifiedBy", fields: [verifiedBy], references: [id])
   treasuryTransaction TreasuryTransaction?
   returnTransaction   ReturnTransaction?   @relation(fields: [returnTransactionId], references: [id], onDelete: SetNull)
+  copierTest          CopierTest?          @relation(fields: [copierTestId], references: [id], onDelete: SetNull)
 
   @@unique([companyId, clientRequestId])
 }
@@ -2111,6 +2116,10 @@ model CopierTest {
   customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   engineer Engineer? @relation(fields: [engineerId], references: [id], onDelete: Restrict)
   machine  Machine?  @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  /// The settlement this test created when it collected money. The link is what
+  /// lets an edit follow a pending settlement, and refuse the field once the
+  /// accountant has processed it.
+  settlement Settlement?
 
   @@index([customerId, testDate])
 }

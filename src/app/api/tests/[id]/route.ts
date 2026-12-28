@@ -10,6 +10,7 @@ import { crossCompanyResponse } from "@/lib/company-guard";
 import type { CompanyScopedActor } from "@/lib/company-scope";
 import { updateCopierTest } from "@/lib/copier-tests/update-copier-test";
 import { previewUpdateCopierTest } from "@/lib/copier-tests/preview-update-copier-test";
+import { AccountingError } from "@/lib/accounting/journal";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
@@ -207,6 +208,9 @@ async function PUT__raw(
       id,
       updateData,
       machineId: (updateData.machineId as string | null | undefined) ?? existing.machineId ?? null,
+      // The settlement follows a real change of the amount, so the edit knows what
+      // the test held before it.
+      before: { collectedAmount: existing.collectedAmount ?? null },
     };
 
     // The window before the save: the counters are the machine's own meter, so the
@@ -250,7 +254,11 @@ async function PUT__raw(
       collectedAmount: updated.collectedAmount,
       machine: updated.machineLabel ? { serialNumber: updated.machineLabel } : null,
     });
-  } catch {
+  } catch (error) {
+    // A processed settlement refuses the amount in words the accountant can act on.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 409 });
+    }
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }

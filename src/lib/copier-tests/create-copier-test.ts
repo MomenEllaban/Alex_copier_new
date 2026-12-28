@@ -114,6 +114,7 @@ export async function createCopierTest(input: {
             status: "INITIAL",
             collectedBy: input.actorId,
             settlementNumber: settlementNumberValue,
+            copierTestId: test.id,
             createdAt: input.testDate ?? undefined,
           },
           select: { id: true, settlementNumber: true },

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { syncMachineMeterFromTest } from "@/lib/copier-test-meter";
+import { AccountingError } from "@/lib/accounting/journal";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
@@ -28,9 +29,50 @@ export async function updateCopierTest(input: {
   id: string;
   updateData: Record<string, unknown>;
   machineId: string | null;
+  /** What the test held before the edit, so the settlement follows a real change. */
+  before?: { collectedAmount: number | null };
   client?: typeof prisma;
 }): Promise<CopierTestUpdated> {
   const db = (input.client ?? prisma) as typeof prisma;
+
+  // The money the test recorded lives in a settlement. Changing the amount here has
+  // to move that settlement with it, or the queue and the test stop agreeing — and
+  // once the accountant has processed it, the test may not change the figure behind
+  // his back at all.
+  const amountChanged =
+    "collectedAmount" in input.updateData &&
+    Math.round(Number(input.updateData.collectedAmount ?? 0) * 100) / 100 !==
+      Math.round(Number(input.before?.collectedAmount ?? 0) * 100) / 100;
+
+  // A narrow client (a preview double, a test double) may not carry the settlement
+  // delegate at all; in the app it always does.
+  const settlements = (
+    db as unknown as {
+      settlement?: { findFirst?: unknown; update?: unknown };
+    }
+  ).settlement;
+  const canFollowSettlement =
+    typeof settlements?.findFirst === "function" && typeof settlements?.update === "function";
+
+  if (amountChanged && canFollowSettlement) {
+    const settlement = await db.settlement.findFirst({
+      where: { copierTestId: input.id },
+      select: { id: true, status: true },
+    });
+    if (settlement) {
+      if (settlement.status !== "INITIAL") {
+        throw new AccountingError(
+          "التسوية اتعملت خلاص — عدّل التسوية الأول أو سيب المبلغ زى ما هو",
+          "SETTLEMENT_ALREADY_PROCESSED",
+          409,
+        );
+      }
+      await db.settlement.update({
+        where: { id: settlement.id },
+        data: { amount: Number(input.updateData.collectedAmount ?? 0) },
+      });
+    }
+  }
 
   const test = (await db.copierTest.update({
     where: { id: input.id },
