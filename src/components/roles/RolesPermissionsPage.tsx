@@ -18,6 +18,7 @@ import { isIrreducibleRole, roleLabel } from "@/lib/permissions";
 import PrinterLoader from "@/components/PrinterLoader";
 import CompanyAccessSection from "@/components/roles/CompanyAccessSection";
 import FormModal from "@/components/FormModal";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { SectionIcon } from "@/components/design/PageSurface";
 
 interface Diff {
@@ -65,6 +66,11 @@ export default function RolesPermissionsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [newRole, setNewRole] = useState({ name: "", key: "", description: "", copyFromKey: "" });
   const [createBusy, setCreateBusy] = useState(false);
+  // The window before a role exists: what it inherits and whether that reaches
+  // the screens where money moves. The route had the preview branch; the screen
+  // never asked for it, so the role was created straight through and the
+  // accountant saw nothing.
+  const [rolePreview, setRolePreview] = useState<ImpactPreview | null>(null);
   const [createError, setCreateError] = useState("");
 
   // Renaming and deleting a custom role. The API already refuses both for the
@@ -255,7 +261,7 @@ export default function RolesPermissionsPage() {
     setShowCreate(true);
   };
 
-  const handleCreateRole = async () => {
+  const handleCreateRole = async (previewShown = false) => {
     if (createBusy) return;
     const name = newRole.name.trim();
     const key = newRole.key.trim().toLowerCase();
@@ -270,6 +276,28 @@ export default function RolesPermissionsPage() {
     setCreateBusy(true);
     setCreateError("");
     try {
+      const draft = {
+        name,
+        key,
+        description: newRole.description.trim(),
+        copyFromKey: newRole.copyFromKey || undefined,
+      };
+      if (!previewShown) {
+        const previewRes = await fetch("/api/roles", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...draft, preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          const message = (previewData && typeof previewData.error === "string" && previewData.error) || t("ui.couldNotCreateTheRole");
+          setCreateError(message);
+          toast.error(message);
+          return;
+        }
+        setRolePreview(previewData);
+        return;
+      }
       const res = await fetch("/api/roles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -752,6 +780,21 @@ export default function RolesPermissionsPage() {
         error={roleDeleteError}
         onCancel={() => { setRoleDeleteOpen(false); setRoleDeleteError(null); }}
         onConfirm={deleteRole}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(rolePreview)}
+        preview={rolePreview}
+        busy={createBusy}
+        confirmLabel={t("ui.createTheRole")}
+        onCancel={() => {
+          if (createBusy) return;
+          setRolePreview(null);
+        }}
+        onConfirm={() => {
+          setRolePreview(null);
+          void handleCreateRole(true);
+        }}
       />
     </div>
   );
