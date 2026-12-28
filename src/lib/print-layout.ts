@@ -180,6 +180,30 @@ export function printDate(value: string | Date | null | undefined, lang: PrintLa
   return `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${year}`;
 }
 
+/**
+ * A date and a time, in Cairo time with the reader's digits.
+ *
+ * Attendance, a copier test and a return all record the hour as well as the day,
+ * and a sheet that drops the hour says nothing useful about them.
+ */
+export function printDateTime(value: string | Date | null | undefined, lang: PrintLang): string {
+  if (!value) return "—";
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return typeof value === "string" ? value : "—";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const digits = (text: string) => text.replace(/[0-9]/g, (digit) => printInteger(Number(digit), lang));
+  return `${digits(get("day"))}/${digits(get("month"))}/${digits(get("year"))} ${digits(get("hour"))}:${digits(get("minute"))}`;
+}
+
 /** A month and a year, as a period is named on a payroll sheet. */
 export function printPeriod(month: number | null | undefined, year: number | null | undefined, lang: PrintLang): string {
   return `${printInteger(month, lang)} / ${printInteger(year, lang)}`;

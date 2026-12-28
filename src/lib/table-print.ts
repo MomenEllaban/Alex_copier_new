@@ -11,7 +11,7 @@
  * statement printed after filtering to a month says that month on its caption.
  */
 
-export type TablePrintColumnType = "text" | "money" | "count" | "date";
+export type TablePrintColumnType = "text" | "money" | "count" | "date" | "datetime";
 
 export interface TablePrintColumn {
   /** The header as printed. */

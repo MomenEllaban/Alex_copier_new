@@ -303,7 +303,25 @@ export default function AttendancePage() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
-          <TablePrintButton page="hrAttendance" title={"الحضور والانصراف"} filename="hr-attendance" getRows={() => ({
+          <TablePrintButton page="hrAttendance" title={"الحضور والانصراف"} filename="hr-attendance" server={{
+              api: "/api/hr/attendance",
+              query: { date },
+              title: "الحضور والانصراف",
+              subtitle: date,
+              landscape: true,
+              columns: [
+                { label: t("hr.attendance.exportCode"), key: "Employee.code", nowrap: true },
+                { label: t("hr.attendance.exportName"), key: "Employee.fullNameAr", fallback: "Employee.fullName" },
+                { label: t("hr.attendance.exportIn"), key: "firstIn", type: "datetime" },
+                { label: t("hr.attendance.exportOut"), key: "lastOut", type: "datetime" },
+                { label: t("hr.attendance.thWorkHours"), key: "workedMinutes", type: "count", align: "end" },
+                { label: t("hr.attendance.exportLateMinutes"), key: "lateMinutes", type: "count", align: "end" },
+                { label: t("hr.attendance.exportStatus"), key: "status", labels: { PRESENT: t("hr.attendance.badgePresent"), LATE: t("hr.attendance.badgeLate"), ABSENT: t("hr.attendance.badgeAbsent"), ON_LEAVE: t("hr.attendance.badgeOnLeave"), HOLIDAY: t("hr.attendance.badgeHoliday") } },
+              ],
+              totalOf: ["workedMinutes", "lateMinutes"],
+              signatures: true,
+              back: "/hr/attendance",
+            }} getRows={() => ({
               headers: [t("hr.attendance.exportCode"), t("hr.attendance.exportName"), t("hr.attendance.exportIn"), t("hr.attendance.exportOut"), t("hr.attendance.exportLateMinutes"), t("hr.attendance.exportStatus")],
               rows: filtered.map((r) => [
                 r.Employee?.code || "",

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-helpers";
 import {
   printDate,
+  printDateTime,
   printInteger,
   printMoney,
   printNumber,
@@ -28,7 +29,7 @@ import {
  * way forward, never a blank tab.
  */
 
-type ColumnType = "text" | "money" | "count" | "date";
+type ColumnType = "text" | "money" | "count" | "date" | "datetime";
 
 interface ColumnConfig {
   /** The header as printed. */
@@ -223,7 +224,7 @@ export async function GET(request: Request) {
     label: column.label,
     align: column.align ?? (column.type === "money" || column.type === "count" ? "end" : "start"),
     width: column.width,
-    nowrap: column.nowrap ?? (column.type === "money" || column.type === "count" || column.type === "date"),
+    nowrap: column.nowrap ?? (column.type === "money" || column.type === "count" || column.type === "date" || column.type === "datetime"),
   }));
 
   const printed = rows.slice(0, MAX_ROWS).map((row) =>
@@ -251,6 +252,10 @@ export async function GET(request: Request) {
         case "date": {
           const text = asText(value);
           return { text: text ? printDate(text, lang) : "—", align };
+        }
+        case "datetime": {
+          const text = asText(value);
+          return { text: text ? printDateTime(text, lang) : "—", align };
         }
         default:
           return { text: asText(value), align };

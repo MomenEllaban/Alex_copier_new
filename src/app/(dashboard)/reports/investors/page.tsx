@@ -588,6 +588,22 @@ export default function InvestorDistributionPage() {
           title={t("reports.investorsRegister")}
           filename="investors-register"
           getRows={registerExport}
+          server={{
+            api: "/api/investors",
+            title: t("reports.investorsRegister"),
+            columns: [
+              { label: t("reports.investor"), key: "name" },
+              { label: t("common.company"), key: "company.nameAr", fallback: "company.name" },
+              { label: t("investors.investedAmount"), key: "investedAmount", type: "money" },
+              { label: t("ui.monthlyProfit"), key: "monthlyProfit", type: "money" },
+              { label: t("ui.totalProfits"), key: "totalProfits", type: "money" },
+              { label: t("ui.totalPaid"), key: "totalPaid", type: "money" },
+              { label: t("common.status"), key: "isActive", labels: { true: t("ui.active"), false: t("ui.inactive") } },
+            ],
+            totalOf: ["investedAmount", "monthlyProfit", "totalProfits", "totalPaid"],
+            signatures: true,
+            back: "/reports/investors",
+          }}
         />
         <ExportButton
           filename="investors-register"

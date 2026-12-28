@@ -393,7 +393,23 @@ export default function LeavesPage() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
-          <TablePrintButton page="hrLeaves" title={"الإجازات"} filename="hr-leaves" getRows={() => ({
+          <TablePrintButton page="hrLeaves" title={"الإجازات"} filename="hr-leaves" server={{
+              api: "/api/hr/leaves",
+              title: "الإجازات",
+              columns: [
+                { label: t("hr.leaves.exportCode"), key: "Employee.code", nowrap: true },
+                { label: t("hr.leaves.exportName"), key: "Employee.fullNameAr", fallback: "Employee.fullName" },
+                { label: t("hr.leaves.exportType"), key: "category", labels: { ANNUAL: t("hr.leaves.typeAnnual"), SICK: t("hr.leaves.typeSick"), UNPAID: t("hr.leaves.typeUnpaid"), EMERGENCY: t("hr.leaves.typeEmergency"), MATERNITY: t("hr.leaves.typeMaternity"), OTHER: t("hr.leaves.typeOther") } },
+                { label: t("hr.leaves.exportFrom"), key: "startDate", type: "date", nowrap: true },
+                { label: t("hr.leaves.exportTo"), key: "endDate", type: "date", nowrap: true },
+                { label: t("hr.leaves.exportDays"), key: "daysCount", type: "count", align: "end" },
+                { label: t("hr.leaves.thReason"), key: "reason" },
+                { label: t("hr.leaves.exportStatus"), key: "status", labels: { PENDING: t("hr.leaves.badgePending"), APPROVED: t("hr.leaves.badgeApproved"), REJECTED: t("hr.leaves.badgeRejected"), CANCELLED: t("hr.leaves.badgeCancelled") } },
+              ],
+              totalOf: ["daysCount"],
+              signatures: true,
+              back: "/hr/leaves",
+            }} getRows={() => ({
               headers: [t("hr.leaves.exportCode"), t("hr.leaves.exportName"), t("hr.leaves.exportType"), t("hr.leaves.exportFrom"), t("hr.leaves.exportTo"), t("hr.leaves.exportDays"), t("hr.leaves.exportStatus")],
               rows: filtered.map((l) => [
                 l.Employee?.code || "",
