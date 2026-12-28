@@ -27,24 +27,26 @@ describe("the opening-stock question reaches the screen", () => {
 
   it("the form catches the code instead of printing and stopping", () => {
     expect(page).toContain('data?.code === "OPENING_STOCK_CONFIRMATION_REQUIRED"');
-    expect(page).toContain('t("ui.openingStockConfirm"');
-    expect(page).toContain('t("ui.openingStockConfirmAction")');
+    expect(page).toContain("setOpeningPreview(impact)");
+    expect(page).toContain("<ImpactPreviewDialog");
   });
 
   it("it sends the same request again with the confirmation", () => {
-    expect(page).toContain("res = await send({ confirmOpeningStock: true });");
+    expect(page).toContain('send(openingConfirmed ? { confirmOpeningStock: true } : {})');
+    expect(page).toContain("handleSubmit(null, true)");
   });
 
   it("the numbers shown are the server's, not the form's", () => {
-    expect(page).toContain("const opening = (data.openingStock ?? {}) as { quantity?: number; unitCost?: number; value?: number };");
-    expect(page).toContain("formatNumberAr(Number(opening.value ?? 0))");
+    // The server sends the same figures in the shared window's shape.
+    expect(api).toContain("impact: {");
+    expect(api).toContain("قيمة المخزون الداخلة");
+    expect(page).toContain("const impact = data?.impact as ImpactPreview | undefined;");
   });
 
   it("the save button is not left spinning behind the question", () => {
-    // setSaving(false) before the dialog, true again only for the retry, and a
-    // finally that always puts it back.
-    expect(page).toContain("setSaving(false);\n        const confirmed = await confirmAction({");
-    expect(page).toContain("setSaving(true);\n        res = await send({ confirmOpeningStock: true });");
+    // setSaving(false) before the window opens, and a finally that always puts
+    // it back.
+    expect(page).toContain("setSaving(false);\n        // The server sends the same numbers");
     expect(page).toContain("} finally {\n      setSaving(false);\n    }");
   });
 

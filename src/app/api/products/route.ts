@@ -323,6 +323,49 @@ async function POST__raw(request: Request) {
             error: `الصنف هيتسجل بكمية ابتدائية ${quantityValue} × ${unitCost} = ${openingStockValue} ج.م.، وهتترحّل كرصيد افتتاحي: مدين حساب المخزون ودائن «3900 أرصدة افتتاحية». لازم تأكيد قبل الحفظ.`,
             code: "OPENING_STOCK_CONFIRMATION_REQUIRED",
             openingStock: { quantity: quantityValue, unitCost, value: openingStockValue },
+            // The same numbers, in the shape the shared window draws: the screen
+            // no longer has to build the question itself.
+            impact: {
+              kind: "صنف جديد بكمية ابتدائية",
+              reference: name,
+              party: null,
+              amounts: [
+                { label: "الكمية الابتدائية", value: quantityValue, format: "count", emphasis: true },
+                { label: "قيمة المخزون الداخلة", value: openingStockValue, format: "money" },
+              ],
+              effects: [
+                {
+                  label: "الصنف",
+                  before: "—",
+                  after: name,
+                  note: "هيتسجل في المستودع الرئيسي للشركة بالكمية دي",
+                },
+                {
+                  label: "سعر الشراء للوحدة",
+                  before: "—",
+                  after: unitCost,
+                  format: "money",
+                  note: "القيمة الداخلة = الكمية × سعر الشراء",
+                },
+                {
+                  label: "حركة المخزون",
+                  before: "—",
+                  after: "رصيد افتتاحي",
+                  note: "حركة واحدة بتربط الصنف بالمستودع",
+                },
+              ],
+              journal: {
+                label: "القيد اللي هيتسجل",
+                lines: [
+                  { account: "1200 المخزون", debit: openingStockValue, credit: 0 },
+                  { account: "3900 أرصدة افتتاحية", debit: 0, credit: openingStockValue },
+                ],
+                total: openingStockValue,
+              },
+              warnings: [
+                "الرصيد الافتتاحي بيتسجل مرة واحدة. لو الشركة قفلت أرصدتها الافتتاحية، سجّل الكمية بفاتورة شراء بدل كده.",
+              ],
+            },
           },
           { status: 409 },
         );

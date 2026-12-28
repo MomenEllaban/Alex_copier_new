@@ -32,6 +32,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import { collectAllPages, shortExportNote } from "@/lib/export-pages";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface Company {
   id: string;
@@ -121,6 +122,9 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** The opening-stock question, in the app's shared window. */
+  const [openingPreview, setOpeningPreview] = useState<ImpactPreview | null>(null);
+  const [pendingOpeningSave, setPendingOpeningSave] = useState(false);
   const [error, setError] = useState("");
   const [viewProduct, setViewProduct] = useState<Product | null>(null);
   const [page, setPage] = useState(1);
@@ -320,9 +324,9 @@ export default function ProductsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent | null, openingConfirmed = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     // Name the field: «مطلوب» alone was the same word for both.
     const refusal =
       arabicFieldError({ required: true, type: "text", label: t("products.name"), value: form.name }) ??
@@ -348,39 +352,33 @@ export default function ProductsPage() {
           body: JSON.stringify({ ...payload, ...extra }),
         });
 
-      let res = await send();
+      let res = await send(openingConfirmed ? { confirmOpeningStock: true } : {});
       let data = await res.json().catch(() => null);
       // An opening quantity is an opening entry: the server asks first, and the
       // screen used to just print the refusal and stop — the product could
       // never be saved with a quantity. Now the numbers are put in front of the
       // person and the same request goes again with the confirmation.
       if (!res.ok && data?.code === "OPENING_STOCK_CONFIRMATION_REQUIRED") {
-        const opening = (data.openingStock ?? {}) as { quantity?: number; unitCost?: number; value?: number };
         // The save is not running while the question is open: the button used
         // to sit on «جارٍ الحفظ...» behind the dialog.
         setSaving(false);
-        const confirmed = await confirmAction({
-          title: t("ui.openingStockTitle"),
-          message: t("ui.openingStockConfirm", {
-            p1: formatNumberAr(Number(opening.quantity ?? 0)),
-            p2: formatNumberAr(Number(opening.unitCost ?? 0)),
-            p3: formatNumberAr(Number(opening.value ?? 0)),
-          }),
-          confirmLabel: t("ui.openingStockConfirmAction"),
-          dismissOnBackdrop: false,
-        });
-        if (!confirmed) {
+        // The server sends the same numbers in the shape the shared window draws,
+        // so the question is the app's one window and not a second pattern.
+        const impact = data?.impact as ImpactPreview | undefined;
+        if (!impact) {
           setError(apiErrorMessage(data, t));
           return;
         }
-        setSaving(true);
-        res = await send({ confirmOpeningStock: true });
-        data = await res.json().catch(() => null);
+        setPendingOpeningSave(true);
+        setOpeningPreview(impact);
+        return;
       }
       if (!res.ok) {
         setError(apiErrorMessage(data, t));
         return;
       }
+      setOpeningPreview(null);
+      setPendingOpeningSave(false);
       setShowForm(false);
       setForm({ ...emptyForm, pricingTiers: { ...emptyPricingTiers } });
       setEditingId(null);
@@ -807,6 +805,23 @@ export default function ProductsPage() {
         entity="products"
         title={`${t("common.import")} — ${t("products.title")}`}
         onImported={refresh}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(openingPreview)}
+        preview={openingPreview}
+        busy={saving}
+        confirmLabel="احفظ الصنف"
+        onCancel={() => {
+          if (saving) return;
+          setOpeningPreview(null);
+          setPendingOpeningSave(false);
+        }}
+        onConfirm={() => {
+          if (!pendingOpeningSave) return;
+          setOpeningPreview(null);
+          void handleSubmit(null, true);
+        }}
       />
     </div>
   );
