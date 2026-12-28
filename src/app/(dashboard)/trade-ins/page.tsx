@@ -435,7 +435,29 @@ export default function TradeInsPage() {
           )}
           <div className="flex flex-wrap items-center gap-2 md:ms-auto">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="tradeIns" title={t("tradeIns.title")} filename="trade-ins" getRows={exportData} />
+            <TablePrintButton
+              page="tradeIns"
+              title={t("tradeIns.title")}
+              filename="trade-ins"
+              getRows={exportData}
+              server={{
+                api: "/api/trade-ins",
+                title: t("tradeIns.title"),
+                landscape: true,
+                columns: [
+                  { label: t("tradeIns.product"), key: "name" },
+                  { label: t("warehouses.sku"), key: "sku", nowrap: true },
+                  { label: t("machines.manufacturer"), key: "brand" },
+                  { label: t("tradeIns.condition"), key: "condition" },
+                  { label: t("tradeIns.tradeInValue"), key: "tradeInValue", type: "money" },
+                  { label: t("common.company"), key: "company.name" },
+                  { label: t("tradeIns.receivedAt"), key: "createdAt", type: "date", nowrap: true },
+                ],
+                totalOf: ["tradeInValue"],
+                signatures: true,
+                back: "/trade-ins",
+              }}
+            />
             <ExportButton filename="products-trade-in" columnTypes={["text", "text", "text", "number", "text", "number", "text", "text", "text", "text", "datetime"]} getExport={exportData} disabled={filtered.length === 0} />
           </div>
         </div>

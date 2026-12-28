@@ -547,7 +547,25 @@ export default function WarehousesPage() {
               {t("common.resetFilters")}
             </button>
           )}
-          <TablePrintButton page="warehouses" title={t("warehouses.title")} filename="warehouses" getRows={exportWarehouses} />
+          <TablePrintButton
+            page="warehouses"
+            title={t("warehouses.title")}
+            filename="warehouses"
+            getRows={exportWarehouses}
+            server={{
+              api: "/api/warehouses",
+              title: t("warehouses.title"),
+              columns: [
+                { label: t("warehouses.name"), key: "name" },
+                { label: t("warehouses.company"), key: "company.nameAr", fallback: "company.name" },
+                { label: t("warehouses.isMain"), key: "isMain", labels: { true: t("common.yes"), false: t("common.no") } },
+                { label: t("warehouses.itemsCount"), key: "_count.inventory", type: "count", align: "end" },
+              ],
+              totalOf: ["_count.inventory"],
+              signatures: true,
+              back: "/warehouses",
+            }}
+          />
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="warehouses" getExport={exportWarehouses} disabled={filtered.length === 0} /></div>
         </div>
 

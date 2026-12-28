@@ -641,7 +641,40 @@ export default function WorkshopPage() {
                 )}
                 <div className="flex flex-wrap gap-2 ms-auto">
                   <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-                  <TablePrintButton page="workshop" title={t("workshop.title")} filename="workshop" getRows={exportMovements} />
+                  <TablePrintButton
+                    page="workshop"
+                    title={t("workshop.title")}
+                    filename="workshop"
+                    getRows={exportMovements}
+                    server={{
+                      api: "/api/workshop/movements",
+                      query: {
+                        search,
+                        movementType: movementTypeFilter,
+                        engineerId: engineerFilter,
+                        customerId: customerFilter,
+                        dateFrom,
+                        dateTo,
+                        receiptStatus: receiptFilter,
+                        pageSize: 200,
+                      },
+                      title: t("workshop.title"),
+                      landscape: true,
+                      columns: [
+                        { label: t("workshop.movements.date"), key: "date", type: "datetime" },
+                        { label: t("workshop.movements.engineer"), key: "engineerName", fallback: "engineer.name" },
+                        { label: t("workshop.movements.customer"), key: "customerName", fallback: "customer.name" },
+                        { label: t("workshop.movements.description"), key: "description" },
+                        { label: t("workshop.movements.requestedBy"), key: "requestedBy" },
+                        { label: t("workshop.movements.movementType"), key: "movementType", labels: MOVEMENT_TYPE_LABELS(t) },
+                        { label: t("workshop.movements.performedBy"), key: "performedByName" },
+                        { label: t("workshop.movements.receivedBy"), key: "receivedByName" },
+                        { label: t("workshop.movements.receivedAt"), key: "receivedAt", type: "datetime" },
+                      ],
+                      signatures: true,
+                      back: "/workshop",
+                    }}
+                  />
                   <ExportButton filename="workshop-movements" getExport={exportMovements} columnTypes={["date", "text", "text", "text", "text", "number", "number", "number", "text", "text", "datetime"]} disabled={filteredMovements.length === 0} />
                 </div>
               </div>

@@ -1057,7 +1057,22 @@ export default function WorkshopDailyPage() {
                 </button>
               )}
               <div className="ms-auto">
-                <TablePrintButton page="workshopDaily" title={t("workshopDaily.title")} filename="workshop-daily" getRows={() => ({
+                <TablePrintButton page="workshopDaily" title={t("workshopDaily.title")} filename="workshop-daily" server={{
+                    api: "/api/workshop-daily",
+                    query: { weekIndex: weekIndexRef.current },
+                    title: t("workshopDaily.title"),
+                    columns: [
+                      { label: t("common.date"), key: "bookDate", type: "date", nowrap: true },
+                      { label: t("workshopDaily.status"), key: "status", labels: { OPEN: t("workshopDaily.openBadge"), CLOSED: t("workshopDaily.closedBadge") } },
+                      { label: t("workshopDaily.totalIn"), key: "totals.inTotal", type: "money" },
+                      { label: t("workshopDaily.totalOut"), key: "totals.outTotal", type: "money" },
+                      { label: t("workshopDaily.handoverAmount"), key: "handoverAmount", type: "money" },
+                      { label: t("workshopDaily.handoverTo"), key: "handoverTo" },
+                    ],
+                    totalOf: ["totals.inTotal", "totals.outTotal", "handoverAmount"],
+                    signatures: true,
+                    back: "/workshop-daily",
+                  }} getRows={() => ({
                     headers: [t("workshopDaily.time"), t("workshopDaily.direction"), t("workshopDaily.category"), t("workshopDaily.reason"), t("workshopDaily.amount"), t("workshopDaily.status"), t("workshopDaily.createdBy")],
                     rows: filtered.map((tx) => [
                       fmtTime(tx.createdAt),
