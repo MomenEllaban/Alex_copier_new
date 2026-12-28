@@ -289,7 +289,11 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                       : `${formatNumberAr((result.conflictOpeningTotal ?? 0))} EGP of it belongs to customers that already exist: it lands only after you choose update or skip below.`}
                   </span>
                 )}
-                {typeof result.openingPostedTotal === "number" && (
+                {/* Only after an import has run. The preview returns the field as
+                    0, and the line then read «0 ج.م. اتسجل عليهم قيد افتتاحي»
+                    right under a card saying 1,500 ج.م. will be posted: the
+                    accountant reads a contradiction before pressing anything. */}
+                {typeof result.openingPostedTotal === "number" && result.openingPostedTotal > 0 && (
                   <span className="block mt-1 text-xs font-semibold">
                     {locale === "ar"
                       ? `${formatNumberAr(result.openingPostedTotal)} ج.م. اتسجل عليهم قيد افتتاحي في دفتر الشركة (مدين 1100 / دائن 3900).`

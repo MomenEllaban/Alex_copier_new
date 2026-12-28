@@ -36,3 +36,12 @@ describe("importing customers with balances", () => {
     expect(route).toContain("مفيش شركة — الرصيد مش هيوصل لدفتر أي شركة");
   });
 });
+
+describe("the preview card", () => {
+  it("does not claim an entry was posted before the import runs", () => {
+    // The preview returns openingPostedTotal as 0; rendering it printed
+    // «0 ج.م. اتسجل عليهم قيد افتتاحي» directly under «إجمالي 1,500 ج.م.».
+    const dialog = readFileSync("src/components/ImportDialog.tsx", "utf8");
+    expect(dialog).toContain('typeof result.openingPostedTotal === "number" && result.openingPostedTotal > 0');
+  });
+});
