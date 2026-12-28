@@ -659,7 +659,38 @@ export default function ServiceRequestsPage() {
           )}
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="serviceRequests" title={t("serviceRequests.title")} filename="service-requests" getRows={exportRequests} />
+            <TablePrintButton
+              page="serviceRequests"
+              title={t("serviceRequests.title")}
+              filename="service-requests"
+              getRows={exportRequests}
+              server={{
+                api: "/api/service-requests",
+                query: {
+                  status: statusFilter,
+                  priority: priorityFilter,
+                  engineer: engineerFilter,
+                  q: search,
+                  from: dateFrom,
+                  to: dateTo,
+                  pageSize: 200,
+                },
+                title: t("serviceRequests.title"),
+                landscape: true,
+                columns: [
+                  { label: t("serviceRequests.requestNumber"), key: "requestNumber", nowrap: true },
+                  { label: t("serviceRequests.customer"), key: "customer.name" },
+                  { label: t("serviceRequests.machine"), key: "machine.serialNumber" },
+                  { label: t("serviceRequests.priority"), key: "priority", labels: PRIORITY_LABELS(t) },
+                  { label: t("serviceRequests.status"), key: "status", labels: STATUS_LABELS },
+                  { label: t("serviceRequests.engineer"), key: "engineer.name" },
+                  { label: t("common.date"), key: "createdAt", type: "date", nowrap: true },
+                  { label: t("serviceRequests.rating"), key: "customerRating", type: "count", align: "end" },
+                ],
+                signatures: true,
+                back: "/service-requests",
+              }}
+            />
             <ExportButton filename="service-requests" getExport={exportRequests} disabled={total === 0} />
           </div>
         </div>

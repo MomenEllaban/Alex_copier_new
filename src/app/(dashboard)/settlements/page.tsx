@@ -718,7 +718,37 @@ export default function SettlementsPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="settlements" title={t("settlements.title")} filename="settlements" getRows={exportSettlements} />
+            <TablePrintButton
+              page="settlements"
+              title={t("settlements.title")}
+              filename="settlements"
+              getRows={exportSettlements}
+              server={{
+                api: "/api/settlements",
+                query: {
+                  status: statusFilter,
+                  companyId: companyFilter,
+                  from: dateFrom,
+                  to: dateTo,
+                  q: search.trim(),
+                },
+                title: t("settlements.title"),
+                landscape: true,
+                columns: [
+                  { label: t("common.company"), key: "company.name" },
+                  { label: t("settlements.direction"), key: "direction", labels: { SUBTRACTION: t("ui.subtraction"), ADDITION: t("ui.addition") } },
+                  { label: t("settlements.amount"), key: "amount", type: "money" },
+                  { label: t("settlements.paymentMethod"), key: "paymentMethod", labels: PAYMENT_METHOD_LABELS(t) },
+                  { label: t("settlements.reason"), key: "reason" },
+                  { label: t("settlements.status"), key: "status", labels: STATUS_LABELS(t) },
+                  { label: t("settlements.collectedBy"), key: "collector.name" },
+                  { label: t("common.date"), key: "createdAt", type: "date", nowrap: true },
+                ],
+                totalOf: ["amount"],
+                signatures: true,
+                back: "/settlements",
+              }}
+            />
             <ExportButton filename="settlements" getExport={exportSettlements} columnTypes={["text", "text", "text", "number", "text", "text", "text", "text", "date"]} disabled={filtered.length === 0} />
           </div>
         </div>

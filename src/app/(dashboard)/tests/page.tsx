@@ -752,7 +752,41 @@ export default function CopierTestsPage() {
           )}
           <div className="flex gap-2 md:ms-auto">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="tests" getRows={exportTests} />
+            <TablePrintButton
+              page="copierTests"
+              title={t("copierTests.title")}
+              filename="tests"
+              getRows={exportTests}
+              server={{
+                api: "/api/tests",
+                query: {
+                  q: search,
+                  customerId: customerFilter,
+                  engineerId: engineerFilter,
+                  image: imageFilter,
+                  collected: collectedFilter,
+                  from: dateFrom,
+                  to: dateTo,
+                  pageSize: 200,
+                },
+                title: t("copierTests.title"),
+                landscape: true,
+                columns: [
+                  { label: t("copierTests.date"), key: "testDate", type: "date", nowrap: true, fallback: "createdAt" },
+                  { label: t("common.customer"), key: "customer.name" },
+                  { label: t("copierTests.engineer"), key: "engineer.name" },
+                  { label: t("copierTests.machine"), key: "machine.serialNumber", fallback: "machine.model" },
+                  { label: t("copierTests.blackCounter"), key: "blackCounter", type: "count", align: "end" },
+                  { label: t("copierTests.colorCounter"), key: "colorCounter", type: "count", align: "end" },
+                  { label: t("copierTests.repairStatement"), key: "repairStatement" },
+                  { label: t("copierTests.collectedAmount"), key: "collectedAmount", type: "money" },
+                  { label: t("copierTests.collectionNote"), key: "collectionNote" },
+                ],
+                totalOf: ["blackCounter", "colorCounter", "collectedAmount"],
+                signatures: true,
+                back: "/tests",
+              }}
+            />
             <ExportButton
               filename={t("copierTests.exportFilename")}
               columnTypes={["datetime", "text", "text", "text", "number", "number", "text", "text", "number", "text", "text", "text"]}
