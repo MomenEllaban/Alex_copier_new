@@ -563,6 +563,43 @@ export default function InvestorsPage() {
     }
   };
 
+  // Removing one distribution takes owed money off the investor's statement. The
+  // dialog says what it does and what it leaves alone, and the reason rides on the
+  // change log — the route already reads it.
+  const [profitDelete, setProfitDelete] = useState<{ id: string; amount: number; investorId: string } | null>(null);
+  const [profitDeleteBusy, setProfitDeleteBusy] = useState(false);
+  const [profitDeleteError, setProfitDeleteError] = useState<string | null>(null);
+
+  const deleteProfitDistribution = async (reason: string) => {
+    const target = profitDelete;
+    if (!target) return;
+    setProfitDeleteBusy(true);
+    setProfitDeleteError(null);
+    try {
+      const res = await fetch(`/api/investors/${target.investorId}/profits/${target.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setProfitDeleteError(data?.error || t("common.error"));
+        return;
+      }
+      setProfitDelete(null);
+      toastSuccess(t("ui.theDistributionWasDeleted"));
+      notifyDataChanged(["investors"]);
+      await fetchAll();
+      const inv = investors.find((x) => x.id === target.investorId) ?? viewingInvestor;
+      if (inv) await openViewModal(inv);
+      await refreshStatementIfOpen(target.investorId);
+    } catch {
+      setProfitDeleteError(t("common.error"));
+    } finally {
+      setProfitDeleteBusy(false);
+    }
+  };
+
   // A guarded delete: say what goes and what is undone, take a reason, and let
   // the server reverse the money before the record disappears.
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; postedCount: number; postedTotal: number } | null>(null);
@@ -915,25 +952,9 @@ export default function InvestorsPage() {
                               type="button"
                               title={t("ui.deleteTheDistribution")}
                               aria-label={t("ui.deleteTheDistribution")}
-                              onClick={async () => {
+                              onClick={() => {
                                 if (!viewingInvestor) return;
-                                const ok = await confirmAction({
-                                  title: t("ui.deleteTheProfitDistribution"),
-                                  message: t("ui.areYouSureYouWant_13", { p1: money(d.amount) }),
-                                  confirmLabel: t("common.delete"),
-                                });
-                                if (!ok) return;
-                                const res = await fetch(`/api/investors/${viewingInvestor.id}/profits/${d.id}`, { method: "DELETE" });
-                                const data = await res.json().catch(() => null);
-                                if (!res.ok) {
-                                  toastError(data?.error || t("common.error"));
-                                  return;
-                                }
-                                toastSuccess(t("ui.theDistributionWasDeleted"));
-                                notifyDataChanged(["investors"]);
-                                await fetchAll();
-                                await openViewModal(viewingInvestor);
-                                await refreshStatementIfOpen(viewingInvestor.id);
+                                setProfitDelete({ id: d.id, amount: d.amount, investorId: viewingInvestor.id });
                               }}
                               className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
                             >
@@ -1051,6 +1072,25 @@ export default function InvestorsPage() {
       {/* The delete dialog lives at page level. It used to sit inside the view
           modal, so the row's «حذف» set a target that had nowhere to render: the
           button looked dead. */}
+          <GuardedDeleteDialog
+        open={Boolean(profitDelete)}
+        title={t("ui.deleteTheProfitDistribution")}
+        subject={profitDelete ? t("ui.p1Egp_2", { p1: money(profitDelete.amount) }) : undefined}
+        consequences={[
+          "التوزيعة بتتشال من سجل المستثمر، ورصيده المستحق بيقل بالمبلغ ده.",
+          "الخزينة ما بتتأثرش — مفيش فلوس بتتحرك ولا سند بيتسجل.",
+          "لو كانت آخر توزيعة في الشهر ده، دورة التوزيع بتتشال معاها.",
+          "لو المستثمر صرف من التوزيعة دي بالفعل، الحذف بيترفض وبتظهر له السبب.",
+        ]}
+        confirmLabel={t("common.delete")}
+        busyLabel={t("ui.deleting")}
+        placeholder="اكتب سبب حذف التوزيعة"
+        busy={profitDeleteBusy}
+        error={profitDeleteError}
+        onCancel={() => { setProfitDelete(null); setProfitDeleteError(null); }}
+        onConfirm={deleteProfitDistribution}
+      />
+
           <GuardedDeleteDialog
         open={Boolean(deleteTarget)}
         title={t("ui.deleteTheInvestorP1", { p1: deleteTarget?.name || "" })}
