@@ -463,6 +463,9 @@ export default function OpeningBalancesPage() {
             kind: adjusting.kind,
             refId: adjusting.refId,
             newAmount: Number(adjustAmount),
+            // The window asks for the reason before it opens, and the route
+            // guards it the same way for both calls, so send it here too.
+            reason: adjustReason.trim(),
             expectedCurrent: adjusting.current,
             action: "preview",
           }),

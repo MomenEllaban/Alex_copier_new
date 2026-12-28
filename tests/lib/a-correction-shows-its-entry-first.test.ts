@@ -22,6 +22,8 @@ describe("correcting an opening line", () => {
     expect(page).toContain('action: "preview"');
     expect(page).toContain('setPreviewKind("adjust")');
     expect(page).toContain("void submitAdjust(true)");
+    // The route guards the reason on both calls, so the preview carries it.
+    expect(page).toContain("reason: adjustReason.trim(),");
   });
 
   it("runs the save's own correction inside a transaction it throws away", () => {
