@@ -731,7 +731,29 @@ export default function MachinesPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="machines" title={t("machines.title")} filename="machines" getRows={exportMachines} />
+            <TablePrintButton
+              page="machines"
+              title={t("machines.title")}
+              filename="machines"
+              getRows={exportMachines}
+              server={{
+                api: "/api/machines",
+                query: { page: 1, pageSize: 2000, q: search, status: statusFilter },
+                title: t("machines.title"),
+                columns: [
+                  { label: t("machines.serialNumber"), key: "serialNumber", nowrap: true },
+                  { label: t("machines.manufacturer"), key: "manufacturer" },
+                  { label: t("machines.model"), key: "model" },
+                  { label: `${t("machines.deliveryCounters")} — أسود`, key: "deliveryBlack", type: "count" },
+                  { label: `${t("machines.deliveryCounters")} — ألوان`, key: "deliveryColor", type: "count" },
+                  { label: t("machines.status"), key: "currentStatus" },
+                  { label: t("ui.paperSize"), key: "paperSize" },
+                  { label: t("ui.currentOwner"), key: "currentOwner.name" },
+                  { label: t("common.date"), key: "purchaseDate", type: "date" },
+                ],
+                back: "/machines",
+              }}
+            />
             <ExportButton filename="machines" getExport={exportMachines} disabled={total === 0} />
             <button
               onClick={() => setShowImport(true)}

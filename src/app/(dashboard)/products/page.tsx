@@ -718,7 +718,38 @@ export default function ProductsPage() {
             </button>
           )}
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setTypeFilter(""); setCompanyFilter(""); setActiveFilter(""); }} className="text-sm text-slate-500 underline transition hover:text-slate-700">{t("common.resetFilters")}</button>)}
-          <TablePrintButton page="products" title={t("products.title")} filename="products" getRows={exportPayload} />
+          {/* الكمية المتاحة على الشاشة بتيجي من استعلام مخزون تاني، مش من /api/products،
+              فمش داخلة في الورقة العامة لحد ما تنضم على السيرفر — والعمود الفاضي بيتشال
+              بدل ما يطبع عمود شرطات. */}
+          <TablePrintButton
+            page="products"
+            title={t("products.title")}
+            filename="products"
+            getRows={exportPayload}
+            server={{
+              api: "/api/products",
+              query: {
+                page: 1,
+                pageSize: 2000,
+                sort: sort.field,
+                dir: sort.dir,
+                q: search.trim(),
+                type: typeFilter,
+                filterCompanyId: companyFilter,
+                active: activeFilter,
+              },
+              title: t("products.title"),
+              columns: [
+                { label: t("products.name"), key: "name" },
+                { label: t("products.type"), key: "type", labels: { MACHINE: "ماكينة", SPARE_PART: "قطعة غيار", PART: "قطعة غيار" } },
+                { label: t("warehouses.company"), key: "company.nameAr", fallback: "company.name" },
+                { label: t("products.sku"), key: "sku", nowrap: true },
+                { label: t("products.purchasePrice"), key: "purchasePrice", type: "money" },
+                { label: t("common.status"), key: "isActive", labels: { true: t("common.active"), false: t("common.inactive") } },
+              ],
+              back: "/products",
+            }}
+          />
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" getExport={exportPayload} disabled={meta.total === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
