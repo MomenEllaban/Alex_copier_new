@@ -77,6 +77,12 @@ export interface PrintDocumentInput {
   /** The party or subject the document is about, under the title. */
   subtitle?: string;
   meta?: PrintMetaField[];
+  /**
+   * One short line printed above the column headers, inside the table head, so it
+   * repeats on every page the table runs onto: what the paper is, whose it is, and
+   * the period or filter it covers. Defaults to the title and subtitle.
+   */
+  caption?: string;
   summary?: PrintSummaryField[];
   columns: PrintColumn[];
   rows: PrintCell[][];
@@ -246,8 +252,14 @@ function summaryBlock(fields: PrintSummaryField[] | undefined): string {
     .join("")}</div>`;
 }
 
-function tableHead(columns: PrintColumn[]): string {
-  return `<thead><tr>${columns
+function tableHead(columns: PrintColumn[], caption?: string): string {
+  // The caption sits in the head, not above the table: a thead repeats on every
+  // printed page, so a sheet that lands on a desk away from page one still says
+  // what it is and which period it covers.
+  const captionRow = caption
+    ? `<tr class="cap"><th scope="colgroup" colspan="${columns.length}" dir="${cellDir(caption)}">${esc(caption)}</th></tr>`
+    : "";
+  return `<thead>${captionRow}<tr>${columns
     .map((c) => {
       const style = [
         c.width ? `width:${c.width}` : "",
@@ -342,6 +354,7 @@ table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead { display: table-header-group; }
 th, td { border-bottom: 1px solid #666; padding: 1.1mm 1.6mm; vertical-align: middle; }
 td { overflow-wrap: anywhere; }
+th.cap { background: #fff; border-bottom: 0; padding: 0 2mm 1.2mm; font-size: 8.4pt; font-weight: 600; color: #1a1a1a; white-space: normal; text-align: start; }
 th { background: #e8e8e8; font-size: 7.6pt; font-weight: 700; border-bottom: 1.5px solid #000; line-height: 1.2; hyphens: manual; overflow-wrap: normal; white-space: nowrap; }
 td { font-size: 9pt; }
 td.num { font-variant-numeric: tabular-nums; }
@@ -373,9 +386,14 @@ function documentHtml(input: PrintDocumentInput, labels: PrintLabels, first: boo
     ? totalsRow(input.columns, input.totals)
     : "";
 
+  // A one-page sheet already says what it is at the top; the repeating line is for
+  // the sheets that run onto a second page, where the top of page one is far away.
+  const fitsOnePage = input.rows.length <= (input.landscape ? 20 : 30);
+  const caption = input.caption ?? (fitsOnePage ? "" : [input.title, input.subtitle].filter(Boolean).join(" — "));
+
   const body = input.rows.length === 0
     ? `<div class="empty">${esc(input.emptyText)}</div>`
-    : `<table class="grid">${colgroup}${tableHead(input.columns)}<tbody>${input.rows.map((row) => tableRow(input.columns, row)).join("")}${totals}</tbody></table>`;
+    : `<table class="grid">${colgroup}${tableHead(input.columns, caption || undefined)}<tbody>${input.rows.map((row) => tableRow(input.columns, row)).join("")}${totals}</tbody></table>`;
 
   const signatures = input.signatures && input.signatures.length > 0
     ? `<div class="signatures">${input.signatures.map((s) => `<div class="sign">${esc(s)}</div>`).join("")}</div>`

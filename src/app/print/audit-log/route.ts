@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { ACTION_LABELS, ENTITY_LABELS, screenLabel } from "@/lib/audit-readability";
-import { printText, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
+import { printNumber, printText, renderPrintDocument, type PrintCell } from "@/lib/print-layout";
 
 /**
  * The audit log (سجل التغييرات) as its own printable page.
@@ -61,6 +61,11 @@ export async function GET(request: Request) {
     }
     const body = await response.json().catch(() => null);
     const rows: AuditRow[] = Array.isArray(body?.rows) ? body.rows : [];
+    // The screen's endpoint caps a page at 200 rows and returns the real total.
+    // A printed log that quietly stops at the screen's page size is a sheet that
+    // argues with the client's accountant, so the paper says how much it holds.
+    const total = Number(body?.total) > 0 ? Number(body.total) : rows.length;
+    const capped = total > rows.length;
 
     const when = (value: string) => {
       try {
@@ -101,14 +106,42 @@ export async function GET(request: Request) {
       { text: changeText(row) || "—", align: "start" },
     ]);
 
+    const from = url.searchParams.get("from") ?? "";
+    const to = url.searchParams.get("to") ?? "";
+    const period = from || to
+      ? `${lang === "ar" ? "من" : "from"} ${from || "—"} ${lang === "ar" ? "إلى" : "to"} ${to || "—"}`
+      : lang === "ar" ? "حسب فلتر الشاشة" : "as filtered on the screen";
+    const capShort = capped
+      ? (lang === "ar"
+        ? `أول ${printNumber(rows.length, lang, 0)} من ${printNumber(total, lang, 0)}`
+        : `first ${printNumber(rows.length, lang, 0)} of ${printNumber(total, lang, 0)}`)
+      : "";
+    const capNote = capped
+      ? (lang === "ar"
+        ? `أول ${printNumber(rows.length, lang, 0)} صف من إجمالي ${printNumber(total, lang, 0)} — اضيّق الفترة عشان تطبع الكل`
+        : `first ${printNumber(rows.length, lang, 0)} of ${printNumber(total, lang, 0)} rows — narrow the period to print them all`)
+      : "";
+
     const html = renderPrintDocument({
       lang,
       landscape: true,
       company: null,
       title: lang === "ar" ? "سجل التغييرات" : "Audit log",
+      // Repeats on every page the table runs onto, with the cap stated on it.
+      caption: [
+        lang === "ar" ? "سجل التغييرات" : "Audit log",
+        `${lang === "ar" ? "الفترة" : "Period"}: ${period}`,
+        capShort,
+      ].filter(Boolean).join(" — "),
       meta: [
-        { label: lang === "ar" ? "عدد الصفوف" : "Rows", value: String(cells.length) },
-        { label: lang === "ar" ? "الفترة" : "Period", value: lang === "ar" ? "حسب فلتر الشاشة" : "As filtered on the screen" },
+        {
+          label: lang === "ar" ? "عدد الصفوف" : "Rows",
+          value: capped
+            ? `${printNumber(rows.length, lang, 0)} / ${printNumber(total, lang, 0)}`
+            : printNumber(total, lang, 0),
+        },
+        { label: lang === "ar" ? "الفترة" : "Period", value: period },
+        ...(capNote ? [{ label: lang === "ar" ? "ملاحظة" : "Note", value: capNote }] : []),
       ],
       columns: [
         { label: lang === "ar" ? "التاريخ" : "When", nowrap: true, width: "34mm" },
