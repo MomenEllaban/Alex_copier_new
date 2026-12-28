@@ -3,6 +3,9 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { nameTooLong } from "@/lib/name-length";
 import { auditTransaction } from "@/lib/audit";
+import { postTreasuryTransaction } from "@/lib/treasury";
+import { postOpeningCashLine } from "@/lib/accounting/opening-cash-line";
+import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
   canAccessSharedTreasury,
@@ -168,15 +171,17 @@ async function POST__raw(request: Request) {
       });
     }
 
-    return tx.treasury.create({
+    // The box opens empty and the money arrives as a receipt: an opening balance
+    // typed onto the card was money the books had never heard of.
+    const treasury = await tx.treasury.create({
       data: {
         companyId,
         code: finalCode,
         name,
         type,
         currency,
-        openingBalance,
-        currentBalance: openingBalance,
+        openingBalance: 0,
+        currentBalance: 0,
         allowNegative,
         isDefault,
         isActive: true,
@@ -187,6 +192,40 @@ async function POST__raw(request: Request) {
         _count: { select: { transactions: true } },
       },
     });
+
+    if (openingBalance > 0) {
+      if (!companyId) {
+        throw new AccountingError(
+          "الرصيد الافتتاحي محتاج شركة، عشان القيد يتسجل في دليل حساباتها. اختار الشركة الأول.",
+          "COMPANY_REQUIRED",
+          400,
+        );
+      }
+      await postTreasuryTransaction(tx, {
+        companyId,
+        treasuryId: treasury.id,
+        direction: "IN",
+        voucherType: "RECEIPT",
+        amount: openingBalance,
+        description: `رصيد افتتاحي للخزينة ${name}`,
+        partyType: "OTHER",
+        createdBy: actor.id,
+        // The entry below is this receipt's own: cash against «أرصدة افتتاحية»,
+        // not «إيرادات أخرى» the generic receipt would book.
+        accounting: "skip",
+      });
+      await postOpeningCashLine(tx, {
+        companyId,
+        treasuryId: treasury.id,
+        treasuryName: name,
+        amount: openingBalance,
+        date: new Date(),
+      });
+    }
+
+    // The money arrived as a receipt, so the box reads its opening figure from
+    // that movement rather than from a column typed on the card.
+    return openingBalance > 0 ? { ...treasury, currentBalance: openingBalance } : treasury;
   });
 
   return NextResponse.json(created, { status: 201 });

@@ -7,6 +7,8 @@ import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
 import { MIN_PHONE_KEY_LENGTH, phoneKey } from "@/lib/phone-duplicate";
 import type { Prisma } from "@/generated/prisma/client";
+import { postJournalEntry } from "@/lib/accounting/journal";
+import { resolveCustomerOpeningAccounts } from "@/lib/accounting/customer-opening-line";
 
 /**
  * The opening balance a row carries: «المديونية المتبقية» when the file has it,
@@ -74,6 +76,8 @@ async function POST__raw(request: Request) {
     let updated = 0;
     let conflicts: CustomerImportConflict[] = [];
     let moneyKept: string[] = [];
+    /** What actually reached a company's books, per company. */
+    let openingPostedTotal = 0;
     const summary = (errors: ImportError[], created = 0) => {
       const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
       return {
@@ -92,6 +96,7 @@ async function POST__raw(request: Request) {
         // figure the dialog shows is the figure the ledgers receive.
         withOpeningBalance: openingRows,
         openingTotal: Math.round(openingTotal * 100) / 100,
+        openingPostedTotal: Math.round(openingPostedTotal * 100) / 100,
         conflictOpeningTotal: Math.round(conflictOpeningTotal * 100) / 100,
         conflicts,
         moneyKept,
@@ -252,6 +257,13 @@ async function POST__raw(request: Request) {
       );
     }
 
+    // The file's balances are opening balances, so they need an entry as well as
+    // the card and the ledger row: without it 1100 never carries the import and
+    // the balance sheet is short by the file's total. One entry per company for
+    // the whole import is enough — a hundred customers are not a hundred entries.
+    const openingByCompany = new Map<string, number>();
+    const importRef = `import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
     // createMany cannot return ids, and each row may need a ledger per company,
     // so the rows are written one by one inside a transaction.
     const created = await auditTransaction(async (tx) => {
@@ -292,6 +304,8 @@ async function POST__raw(request: Request) {
               data: companyIds.map((companyId) => ({ customerId: conflict.existingId, companyId, balance: opening })),
               skipDuplicates: true,
             });
+            const bookedTo = companyIds[0];
+            openingByCompany.set(bookedTo, (openingByCompany.get(bookedTo) ?? 0) + opening);
           }
           if (moneyUntouched && opening !== 0) {
             moneyKept.push(
@@ -317,9 +331,32 @@ async function POST__raw(request: Request) {
             data: companyIds.map((companyId) => ({ customerId: customer.id, companyId, balance: opening })),
             skipDuplicates: true,
           });
+          if (opening !== 0) {
+            const bookedTo = companyIds[0];
+            openingByCompany.set(bookedTo, (openingByCompany.get(bookedTo) ?? 0) + opening);
+          }
         }
         count += 1;
       }
+
+      for (const [companyId, amount] of openingByCompany) {
+        const rounded = Math.round(amount * 100) / 100;
+        if (Math.abs(rounded) < 0.005) continue;
+        const accounts = await resolveCustomerOpeningAccounts(tx, companyId);
+        await postJournalEntry(tx, {
+          companyId,
+          date: new Date(),
+          description: "أرصدة افتتاحية — استيراد عملاء",
+          referenceType: "CUSTOMER_IMPORT_OPENING",
+          referenceId: importRef,
+          lines: [
+            { accountId: accounts.receivableAccountId, debit: rounded, credit: 0 },
+            { accountId: accounts.equityAccountId, debit: 0, credit: rounded },
+          ],
+        });
+        openingPostedTotal += rounded;
+      }
+
       return count;
     });
 

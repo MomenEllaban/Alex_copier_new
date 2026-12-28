@@ -48,6 +48,8 @@ interface ImportResponse {
   withCapital?: number;
   capitalTotal?: number;
   monthlyProfitTotal?: number;
+  /** Customers: the part of the file's balance that actually reached the books. */
+  openingPostedTotal?: number;
   /** Rows the file repeats from the database: the import asks what to do. */
   conflicts?: ImportConflict[];
   /** Balances the file carried for a customer whose card already had money. */
@@ -285,6 +287,13 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                     {locale === "ar"
                       ? `منهم ${formatNumberAr((result.conflictOpeningTotal ?? 0))} ج.م. على عملاء موجودين بالفعل — بتتحدد بالقرار اللي تحت (تحديث/تجاهل)، ومش هتتسجل غير بعد ما تختار.`
                       : `${formatNumberAr((result.conflictOpeningTotal ?? 0))} EGP of it belongs to customers that already exist: it lands only after you choose update or skip below.`}
+                  </span>
+                )}
+                {typeof result.openingPostedTotal === "number" && (
+                  <span className="block mt-1 text-xs font-semibold">
+                    {locale === "ar"
+                      ? `${formatNumberAr(result.openingPostedTotal)} ج.م. اتسجل عليهم قيد افتتاحي في دفتر الشركة (مدين 1100 / دائن 3900).`
+                      : `${formatNumberAr(result.openingPostedTotal)} EGP posted as an opening entry in the company's books (debit 1100 / credit 3900).`}
                   </span>
                 )}
                 {(result.withOpeningBalance ?? 0) === 0 && (
