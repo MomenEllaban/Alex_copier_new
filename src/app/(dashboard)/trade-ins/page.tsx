@@ -448,7 +448,7 @@ export default function TradeInsPage() {
                   { label: t("tradeIns.product"), key: "name" },
                   { label: t("warehouses.sku"), key: "sku", nowrap: true },
                   { label: t("machines.manufacturer"), key: "brand" },
-                  { label: t("tradeIns.condition"), key: "condition" },
+                  { label: t("tradeIns.condition"), key: "condition", labels: conditionText },
                   { label: t("tradeIns.tradeInValue"), key: "tradeInValue", type: "money" },
                   { label: t("common.company"), key: "company.name" },
                   { label: t("tradeIns.receivedAt"), key: "createdAt", type: "date", nowrap: true },
