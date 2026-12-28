@@ -36,10 +36,15 @@ async function GET__raw(request: Request) {
 
     const titles = await prisma.jobTitle.findMany({
       where,
-      orderBy: { title: "asc" },
+      // Title first, then id: equal titles (the same name in several companies)
+      // have no guaranteed order from Postgres, and without the id the row that
+      // survives dedupe changed between two reads of the same data.
+      orderBy: [{ title: "asc" }, { id: "asc" }],
       include: {
         _count: { select: { Employees: true } },
         Department: { select: { id: true, name: true, nameAr: true } },
+        // A caller that did not name a company still gets told whose row it is.
+        Company: { select: { id: true, name: true, nameAr: true } },
       },
     });
 
