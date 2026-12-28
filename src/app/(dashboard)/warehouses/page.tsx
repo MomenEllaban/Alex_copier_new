@@ -26,6 +26,7 @@ import { formatNumberAr, signPrefixAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 interface Company {
   id: string;
@@ -201,12 +202,29 @@ export default function WarehousesPage() {
     setShowForm(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before a new store is written: which store loses the «main» flag.
+  const [warehousePreview, setWarehousePreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setSaving(true);
     setError("");
     try {
+      if (!editingId && !previewShown) {
+        const previewRes = await fetch("/api/warehouses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...form, preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          setError(apiErrorMessage(previewData, t));
+          return;
+        }
+        setWarehousePreview(previewData);
+        return;
+      }
       const res = await fetch(editingId ? `/api/warehouses/${editingId}` : "/api/warehouses", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -642,6 +660,21 @@ export default function WarehousesPage() {
         error={warehouseDeleteError}
         onCancel={() => { setWarehouseDelete(null); setWarehouseDeleteError(null); }}
         onConfirm={deleteWarehouse}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(warehousePreview)}
+        preview={warehousePreview}
+        busy={saving}
+        confirmLabel="احفظ المستودع"
+        onCancel={() => {
+          if (saving) return;
+          setWarehousePreview(null);
+        }}
+        onConfirm={() => {
+          setWarehousePreview(null);
+          void handleSubmit(null, true);
+        }}
       />
     </div>
   );

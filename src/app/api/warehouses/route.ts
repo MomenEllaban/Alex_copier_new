@@ -5,6 +5,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { crossCompanyResponse } from "@/lib/company-guard";
+import { previewCreateWarehouse } from "@/lib/inventory/preview-create-warehouse";
 
 async function GET__raw(request?: Request) {
   try {
@@ -82,6 +83,12 @@ async function POST__raw(request: Request) {
     // to leave two of them main in the same company, and every screen that
     // picks "the main warehouse" then picked one at random.
     const isMain = body.isMain === true;
+
+    // The window before the store is written: which one loses the «main» flag and
+    // that a new store starts with no stock at all.
+    if (body.preview === true) {
+      return NextResponse.json(await previewCreateWarehouse({ name, companyId, isMain }));
+    }
     const warehouse = await auditTransaction(async (tx) => {
       if (isMain) {
         await tx.warehouse.updateMany({
