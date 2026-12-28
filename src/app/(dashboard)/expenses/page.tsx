@@ -829,7 +829,39 @@ export default function FinancePage() {
             )}
             <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
               <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-              <TablePrintButton page="finance" title={"المصروفات"} filename="expenses" getRows={exportExpenses} />
+              {/* The sheet is built on the server from this list's own API and the
+                  filters on screen, so the paper carries the same rows the screen
+                  shows — including the month the accountant filtered to. */}
+              <TablePrintButton
+                page="finance"
+                title={"المصروفات"}
+                filename="expenses"
+                getRows={exportExpenses}
+                server={{
+                  api: "/api/expenses",
+                  query: {
+                    from: dateFrom,
+                    to: dateTo,
+                    filterCompanyId: companyFilter,
+                    categoryId: categoryFilter,
+                    q: search.trim(),
+                    pageSize: 2000,
+                  },
+                  title: "المصروفات",
+                  columns: [
+                    { label: t("common.date"), key: "date", type: "date", nowrap: true },
+                    { label: t("finance.category"), key: "expenseCategory.name" },
+                    { label: t("common.description"), key: "description" },
+                    { label: t("common.company"), key: "company.name" },
+                    { label: t("common.amount"), key: "amount", type: "money" },
+                    { label: t("ui.treasury"), key: "treasury.name" },
+                    { label: t("finance.paidBy"), key: "payer.name" },
+                  ],
+                  totalOf: ["amount"],
+                  signatures: true,
+                  back: "/expenses",
+                }}
+              />
               <ExportButton filename="expenses" getExport={exportExpenses} columnTypes={["date", "text", "text", "text", "number", "text"]} disabled={meta.total === 0} />
             </div>
           </div>

@@ -5,6 +5,8 @@ import { useI18n } from "@/i18n/context";
 import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import type { PrintMetaField } from "@/lib/print-document";
 import type { Page } from "@/lib/permissions";
+import { Printer } from "lucide-react";
+import { tablePrintHref, type TablePrintConfig } from "@/lib/table-print";
 
 /** Cells and rows the paper should never carry: action buttons, hidden ids. */
 const SKIP = "[data-print-skip], .no-print, [aria-hidden='true']";
@@ -78,6 +80,7 @@ export default function TablePrintButton({
   tableSelector,
   count,
   disabled,
+  server,
 }: {
   /** The RBAC page key the print permission is checked against. */
   page: Page;
@@ -96,6 +99,13 @@ export default function TablePrintButton({
   /** The page's own filtered total, when it is larger than the rows on screen. */
   count?: number;
   disabled?: boolean;
+  /**
+   * The list as the server should print it: the API the screen reads, the
+   * filters it is showing, and the columns declared next to its table. When this
+   * is given the button is a plain link to /print/table and nothing is read out
+   * of the DOM — the sheet is built from the same data the screen shows.
+   */
+  server?: TablePrintConfig;
 }) {
   const { t, locale } = useI18n();
 
@@ -131,6 +141,28 @@ export default function TablePrintButton({
     }
     return { headers, rows, meta };
   }, [getRows, tableSelector, count, locale]);
+
+  if (server) {
+    const href = tablePrintHref({ ...server, title: server.title || title }, locale === "en" ? "en" : "ar");
+    const label = t("ui.print");
+    const className =
+      "inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50";
+    if (disabled) {
+      return (
+        <span className={`${className} pointer-events-none opacity-50`} aria-disabled="true">
+          <Printer size={14} />
+          {label}
+        </span>
+      );
+    }
+    return (
+      <a href={href} target="_blank" rel="noopener" className={className}>
+        <Printer size={14} />
+        {label}
+      </a>
+    );
+  }
+
 
   return (
     <ReportPrintButton
