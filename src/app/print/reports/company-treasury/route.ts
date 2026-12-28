@@ -88,7 +88,7 @@ export async function GET(request: Request) {
         { label: lang === "ar" ? "مصروفات" : "Expenses", align: "end", width: "20mm", nowrap: true },
       ],
       rows: cells,
-      emptyText: printText(lang, "noData"),
+      emptyText: printText(lang, "common.noData"),
     });
 
     return new NextResponse(html, {

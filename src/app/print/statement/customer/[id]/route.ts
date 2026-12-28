@@ -60,14 +60,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   });
   const money = (value: number) => printMoney(value, lang);
   const typeLabel: Record<string, string> = {
-    SALE: printText(lang, "invoice"),
-    CASH_RECEIPT: printText(lang, "cashCollection"),
-    PAYMENT: printText(lang, "payment"),
-    RETURN: printText(lang, "return"),
-    TRADE_IN: printText(lang, "tradeIn"),
-    CONTRACT_COLLECTION: printText(lang, "contractCollection"),
-    SALE_COLLECTION: printText(lang, "saleCollection"),
-    SETTLEMENT: printText(lang, "settlement"),
+    SALE: printText(lang, "statement.invoice"),
+    CASH_RECEIPT: printText(lang, "statement.cashReceipt"),
+    PAYMENT: printText(lang, "statement.payment"),
+    RETURN: printText(lang, "statement.saleReturn"),
+    TRADE_IN: printText(lang, "statement.tradeIn"),
+    CONTRACT_COLLECTION: printText(lang, "statement.contractCollection"),
+    SALE_COLLECTION: printText(lang, "statement.saleCollection"),
+    SETTLEMENT: printText(lang, "ui.settlement"),
   };
 
   const cell = (text: string, align?: "start" | "center" | "end"): PrintCell => (align ? { text, align } : { text });

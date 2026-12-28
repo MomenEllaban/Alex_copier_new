@@ -87,7 +87,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         { label: ar ? "المبلغ (ج.م)" : "Amount (EGP)", align: "end", width: "45mm", nowrap: true },
       ],
       rows,
-      emptyText: printText(lang, "noData"),
+      emptyText: printText(lang, "common.noData"),
     });
 
     return new NextResponse(html, {

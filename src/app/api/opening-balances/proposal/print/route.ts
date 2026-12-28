@@ -19,7 +19,7 @@ type Body = { companyName?: string; date?: string; stockValue?: number; lang?: s
 
 export async function POST(request: Request) {
   try {
-    const actor = await requirePageAccess("opening-balances");
+    const actor = await requirePageAccess("companies");
     if (!actor) {
       const authed = await requireAuth();
       return messagePage(
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
           ? "ليس لديك صلاحية لعرض الأرصدة الافتتاحية."
           : "انتهت جلستك أو لم تسجل الدخول.",
         authed
-          ? "اطلب من المدير العام أن يضيف صلاحية الأرصدة الافتتاحية لدورك، ثم اطبع الصفحة مرة أخرى."
+          ? "اطلب من المدير العام أن يضيف صلاحية الشركات لدورك، ثم اطبع الصفحة مرة أخرى."
           : "سجّل الدخول من جديد ثم اضغط زر الطباعة مرة أخرى.",
         authed ? 403 : 401,
       );

@@ -112,7 +112,7 @@ export async function GET(request: Request) {
         ...perRole.map((role) => ({ label: role.name, align: "center" as const, width: "21mm", nowrap: true })),
       ],
       rows,
-      emptyText: printText(lang, "noData"),
+      emptyText: printText(lang, "common.noData"),
     });
 
     return new NextResponse(html, {

@@ -79,7 +79,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         lang === "ar" ? "المراجع" : "Reviewed",
         lang === "ar" ? "الاعتماد" : "Approved",
       ],
-      emptyText: printText(lang, "noData"),
+      emptyText: printText(lang, "common.noData"),
     });
 
     return new NextResponse(html, {

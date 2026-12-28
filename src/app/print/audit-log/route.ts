@@ -119,7 +119,7 @@ export async function GET(request: Request) {
         { label: lang === "ar" ? "التغيير" : "Changed" },
       ],
       rows: cells,
-      emptyText: printText(lang, "noData"),
+      emptyText: printText(lang, "common.noData"),
     });
 
     return new NextResponse(html, {
