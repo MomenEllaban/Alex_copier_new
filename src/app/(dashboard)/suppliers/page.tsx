@@ -32,6 +32,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import SupplierStatementModal from "@/components/SupplierStatementModal";
 import RecordSupplierPaymentModal, { type SupplierForPayment } from "@/components/RecordSupplierPaymentModal";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import {
   buildSupplierStatement,
   buildSupplierStatementPrintHtml,
@@ -310,9 +311,12 @@ export default function SuppliersPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // The window before a new supplier is written.
+  const [supplierPreview, setSupplierPreview] = useState<ImpactPreview | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent | null, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     // Name the field: «مطلوب» alone was the same word for both.
     const refusal =
       arabicFieldError({ required: true, type: "text", label: t("suppliers.name"), value: form.name }) ??
@@ -339,6 +343,22 @@ export default function SuppliersPage() {
     setSaving(true);
     setFormError("");
     try {
+      // The window before a new supplier is written: no balance on the card, and
+      // where an opening balance really comes from.
+      if (!editingId && !previewShown) {
+        const previewRes = await fetch("/api/suppliers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...form, preview: true }),
+        });
+        const previewData = await previewRes.json().catch(() => null);
+        if (!previewRes.ok) {
+          setFormError(apiErrorMessage(previewData, t));
+          return;
+        }
+        setSupplierPreview(previewData);
+        return;
+      }
       const res = await fetch(editingId ? `/api/suppliers/${editingId}` : "/api/suppliers", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -1070,6 +1090,21 @@ export default function SuppliersPage() {
         supplier={paymentSupplier}
         companies={companies}
         onSuccess={refresh}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(supplierPreview)}
+        preview={supplierPreview}
+        busy={saving}
+        confirmLabel="احفظ المورد"
+        onCancel={() => {
+          if (saving) return;
+          setSupplierPreview(null);
+        }}
+        onConfirm={() => {
+          setSupplierPreview(null);
+          void handleSubmit(null, true);
+        }}
       />
     </div>
   );

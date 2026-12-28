@@ -15,6 +15,7 @@ import {
   type PurchaseReturnLite,
   type SupplierPaymentLite,
 } from "@/lib/supplier-statement";
+import { previewCreateSupplier } from "@/lib/suppliers/preview-create-supplier";
 
 async function GET__raw(request?: Request) {
   try {
@@ -257,6 +258,18 @@ async function POST__raw(request: Request) {
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
     if (!company) {
       return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 400 });
+    }
+
+    // The window before the supplier is written: no balance on the card, and
+    // where an opening balance really comes from.
+    if (body.preview === true) {
+      return NextResponse.json(
+        await previewCreateSupplier({
+          name,
+          companyId,
+          phone: phoneCheck.value || null,
+        }),
+      );
     }
 
     const supplier = await prisma.supplier.create({
