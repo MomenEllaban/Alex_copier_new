@@ -144,21 +144,20 @@ export default function TablePrintButton({
 
   if (server) {
     const href = tablePrintHref({ ...server, title: server.title || title }, locale === "en" ? "en" : "ar");
-    const label = t("ui.print");
     const className =
       "inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50";
     if (disabled) {
       return (
         <span className={`${className} pointer-events-none opacity-50`} aria-disabled="true">
           <Printer size={14} />
-          {label}
+          {t("ui.print")}
         </span>
       );
     }
     return (
       <a href={href} target="_blank" rel="noopener" className={className}>
         <Printer size={14} />
-        {label}
+        {t("ui.print")}
       </a>
     );
   }
