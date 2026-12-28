@@ -10,6 +10,8 @@ import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { canViewCompanyReport } from "@/lib/company-scope";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { CONTRACT_RECEIVABLE_REFERENCE, allocateCollections, postContractReceivable } from "@/lib/contract-receivables";
+import { deleteContract } from "@/lib/contracts/delete-contract";
+import { previewDeleteContract } from "@/lib/contracts/preview-delete-contract";
 
 async function GET__raw(
   request: Request,
@@ -332,45 +334,45 @@ async function DELETE__raw(
       );
     }
 
-    await auditTransaction(async (tx) => {
-      const original = await tx.contract.findUnique({ where: { id }, select: { contractNumber: true } });
-      if (!original) throw Object.assign(new Error("العقد غير موجود"), { code: "P2025" });
-      const receipts = await tx.treasuryTransaction.findMany({
-        where: { contractId: id, partyType: { in: ["MAINTENANCE_CONTRACT", "RENTAL"] }, voucherType: "RECEIPT", status: "POSTED", isDeleted: false, reversedTransactionId: null },
-        select: { id: true },
-      });
-      for (const receipt of receipts) {
-        await reverseTreasuryTransaction(tx, receipt.id, actor.id, `حذف العقد ${original.contractNumber} — ${reason}`);
+    // The window before the delete: this one reverses receipts, so it is a money
+    // action and the accountant sees how much comes back before he agrees.
+    if ((body as { action?: unknown })?.action === "preview") {
+      const number = await prisma.contract.findUnique({ where: { id }, select: { contractNumber: true } });
+      try {
+        return NextResponse.json(
+          await previewDeleteContract({
+            id,
+            companyId: before.companyId ?? "",
+            actorId: (actor as { id?: string }).id ?? "",
+            reason,
+            contractNumber: number?.contractNumber ?? "",
+          }),
+        );
+      } catch (error) {
+        if (error instanceof TreasuryError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+        }
+        console.error("[contracts] delete preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة الحذف. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
       }
-      // The contract's recognition entry does not die with the row: it is closed
-      // out with a reversal carrying the reason, so the receivable it created
-      // leaves the books the same way every other document's does.
-      await closeOutJournalEntries(tx, {
-        referenceTypes: [CONTRACT_RECEIVABLE_REFERENCE],
-        referenceId: id,
-        companyId: before.companyId ?? "",
-        reason: `حذف العقد — ${reason}`,
-        reversalReferenceType: "CONTRACT_RECEIVABLE_REVERSAL",
-      });
-      // The receipt and its reversal stay in the treasury as history. Detach
-      // them (and other soft links) explicitly so the delete never depends on
-      // how the foreign key was created in an older migration.
-      await tx.treasuryTransaction.updateMany({ where: { contractId: id }, data: { contractId: null } });
-      await tx.visit.updateMany({ where: { contractId: id }, data: { contractId: null } });
-      // Claimed before the delete: the hook logs a write the moment it runs, so
-      // claiming afterwards left two DELETE rows for one contract — one from the
-      // hook, one from the line below.
-      claimAudit("Contract");
-      await tx.contract.delete({ where: { id } });
-      await recordAudit(tx, {
-        entity: "Contract",
-        entityId: id,
-        action: "DELETE",
-        before,
-        after: { reason, receiptsReversed: receipts.length },
-      });
+    }
+
+    const removed = await deleteContract({
+      id,
+      companyId: before.companyId ?? "",
+      actorId: (actor as { id?: string }).id ?? "",
+      reason,
     });
-    return NextResponse.json({ message: "تم حذف العقد" });
+    return NextResponse.json({
+      message: "تم حذف العقد",
+      contractNumber: removed.contractNumber,
+      receiptsReversed: removed.receiptsReversed,
+      receiptsTotal: removed.receiptsTotal,
+      receivableClosed: removed.receivableClosed,
+    });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });

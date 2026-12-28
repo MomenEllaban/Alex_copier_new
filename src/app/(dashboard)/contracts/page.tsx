@@ -533,9 +533,29 @@ export default function ContractsPage() {
     });
   };
 
-  const handleContractDelete = async (reason: string) => {
+  /** The window before a delete that reverses receipts: the money that comes back. */
+  const [deletePreview, setDeletePreview] = useState<ImpactPreview | null>(null);
+  const [deletePreviewReason, setDeletePreviewReason] = useState("");
+
+  const handleContractDelete = async (reason: string, previewShown = false) => {
     const target = contractDelete;
     if (!target) return;
+    // A contract with collections reverses them on delete, so it is a money
+    // action: the receipts and the amount are shown before the press.
+    if (!previewShown) {
+      setContractDeleteBusy(true);
+      const res = await fetch(`/api/contracts/${target.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason, action: "preview" }),
+      });
+      const data = await res.json().catch(() => null);
+      setContractDeleteBusy(false);
+      if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+      setDeletePreviewReason(reason);
+      setDeletePreview(data);
+      return;
+    }
     setContractDeleteBusy(true);
     const res = await fetch(`/api/contracts/${target.id}`, {
       method: "DELETE",
@@ -544,6 +564,7 @@ export default function ContractsPage() {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); setContractDeleteBusy(false); return; }
+    setDeletePreview(null);
     setContractDelete(null);
     setContractDeleteBusy(false);
     setViewingContract(null);
@@ -1127,6 +1148,21 @@ export default function ContractsPage() {
         onConfirm={() => {
           setCreatePreview(null);
           void handleCreate(undefined, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(deletePreview)}
+        preview={deletePreview}
+        busy={contractDeleteBusy}
+        confirmLabel={locale === "en" ? "Delete the contract" : "امسح العقد"}
+        onCancel={() => {
+          if (contractDeleteBusy) return;
+          setDeletePreview(null);
+        }}
+        onConfirm={() => {
+          setDeletePreview(null);
+          void handleContractDelete(deletePreviewReason, true);
         }}
       />
       <GuardedDeleteDialog
