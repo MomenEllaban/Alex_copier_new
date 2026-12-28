@@ -15,6 +15,10 @@ import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPrev
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// The card sits above the form in a portal on document.body, so it is not a
+// child of the test's container: reading the container found an empty string and
+// called a working window broken. Read the body the portal lands in.
+
 // The house style: Arabic words, Latin digits.
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -76,7 +80,10 @@ function render(props: Partial<Parameters<typeof ImpactPreviewDialog>[0]>) {
 }
 
 function button(label: string) {
-  return Array.from(container.querySelectorAll("button")).find((element) =>
+  // The card is portalled onto document.body, so its buttons are not inside the
+  // test container: asking the container for «تأكيد الحفظ» found nothing and the
+  // click silently did nothing.
+  return Array.from(document.body.querySelectorAll("button")).find((element) =>
     (element.textContent ?? "").includes(label),
   ) as HTMLButtonElement | undefined;
 }
@@ -84,7 +91,7 @@ function button(label: string) {
 describe("ImpactPreviewDialog", () => {
   it("shows the document, the party, the amounts and every record that moves", async () => {
     await render({});
-    const shown = container.textContent ?? "";
+    const shown = document.body.textContent ?? "";
     expect(shown).toContain("سند صرف نقدية");
     expect(shown).toContain("PAY-2026-0021");
     expect(shown).toContain("شركة النور");
@@ -103,7 +110,7 @@ describe("ImpactPreviewDialog", () => {
 
   it("calls a number the sequence will hand out «الرقم المتوقع», not the document's number", async () => {
     await render({ preview: { ...preview, reference: "PO-2026-000058", referenceIsAllocated: true } });
-    const shown = container.textContent ?? "";
+    const shown = document.body.textContent ?? "";
     expect(shown).toContain("الرقم المتوقع");
     expect(shown).toContain("PO-2026-000058");
     // One line saying the figure is fixed at save and can move if someone saves first.
@@ -112,7 +119,7 @@ describe("ImpactPreviewDialog", () => {
 
   it("leaves a number the person typed as it is", async () => {
     await render({ preview: { ...preview, reference: "INV-8891", referenceIsAllocated: false } });
-    const shown = container.textContent ?? "";
+    const shown = document.body.textContent ?? "";
     expect(shown).toContain("INV-8891");
     expect(shown).not.toContain("الرقم المتوقع");
   });
@@ -130,7 +137,7 @@ describe("ImpactPreviewDialog", () => {
   it("keeps the save shut when the server could not work the effect out", async () => {
     const calls: string[] = [];
     await render({ preview: null, error: "تعذر حساب الأثر", onConfirm: () => calls.push("confirm") });
-    expect(container.textContent ?? "").toContain("تعذر حساب الأثر");
+    expect(document.body.textContent ?? "").toContain("تعذر حساب الأثر");
     expect(button("تأكيد الحفظ")?.disabled).toBe(true);
     await act(async () => {
       button("تأكيد الحفظ")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -140,7 +147,7 @@ describe("ImpactPreviewDialog", () => {
 
   it("says it is still working instead of showing a half-filled window", async () => {
     await render({ preview: null, loading: true });
-    expect(container.textContent ?? "").toContain("بنحسب أثر العملية");
+    expect(document.body.textContent ?? "").toContain("بنحسب أثر العملية");
     expect(button("تأكيد الحفظ")?.disabled).toBe(true);
   });
 
@@ -154,7 +161,7 @@ describe("ImpactPreviewDialog", () => {
         ],
       },
     });
-    const shown = container.textContent ?? "";
+    const shown = document.body.textContent ?? "";
     // «عدد الأسطر 1.00 ج.م» read as a price for a line.
     expect(shown).toContain("عدد الأسطر");
     expect(shown).toContain("1");
@@ -163,7 +170,7 @@ describe("ImpactPreviewDialog", () => {
 
   it("prints Latin digits, never Arabic-Indic ones", async () => {
     await render({});
-    const shown = container.textContent ?? "";
+    const shown = document.body.textContent ?? "";
     // ١٢٣ is a defect here: the reader's bank statements and keyboard use 123.
     expect(/[\u0660-\u0669\u06F0-\u06F9]/.test(shown)).toBe(false);
     expect(shown).toContain(money.format(5000));

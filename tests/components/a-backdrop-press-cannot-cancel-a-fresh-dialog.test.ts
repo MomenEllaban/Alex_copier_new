@@ -46,7 +46,13 @@ const render = (props: { busy?: boolean; onCancel: () => void }) => {
   });
 };
 
-const backdrop = () => container.firstElementChild as HTMLElement;
+// The window renders in a portal on document.body (so it can never sit under the
+// form it belongs to), which means its backdrop is not inside the test container.
+const backdrop = () => {
+  const el = document.body.querySelector<HTMLElement>("div.fixed.inset-0");
+  if (!el) throw new Error("the dialog's backdrop is not on the page");
+  return el;
+};
 
 const pressBackdrop = () => {
   act(() => {
