@@ -12,6 +12,8 @@ import { postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { expiringContractWhere } from "@/lib/dashboard";
 import { postContractReceivable } from "@/lib/contract-receivables";
+import { createContract } from "@/lib/contracts/create-contract";
+import { previewCreateContract } from "@/lib/contracts/preview-create-contract";
 
 /**
  * Arabic type labels the contracts screen has always searched on. A search for
@@ -315,86 +317,64 @@ async function POST__raw(request: Request) {
           { status: 400 },
         );
       }
-      // A machine with no company yet joins the contract's company, so it stops
-      // being an unowned machine the moment it is put under a contract.
-      const unowned = machines.filter((m) => !m.companyId).map((m) => m.id);
-      if (unowned.length > 0) {
-        await prisma.machine.updateMany({ where: { id: { in: unowned } }, data: { companyId } });
+      // The machines that belong to no company join the contract's company inside
+      // the save itself, so the window shows that move too.
+    }
+
+    const draft = {
+      actorId: actor.id,
+      companyId,
+      customerId,
+      contractType,
+      billingCycle,
+      start,
+      end,
+      value: normalizedValue,
+      paid: normalizedPaid,
+      paymentMethod: normalizedPaymentMethod,
+      treasuryId: typeof treasuryId === "string" && treasuryId.trim() ? treasuryId.trim() : null,
+      visitLimit: visitLimit ?? null,
+      costPerCopy: costPerCopy ?? null,
+      earlyTerminationFee: earlyTerminationFee ?? null,
+      notes: typeof notes === "string" && notes.trim() ? notes.trim() : null,
+      machineIds: Array.isArray(machineIds) && machineIds.length ? (machineIds as string[]) : null,
+    };
+
+    // The window before the save: the same function inside a transaction it throws
+    // away, so the contract number and the receipt it shows are the save's own.
+    if (body?.action === "preview") {
+      try {
+        return NextResponse.json(await previewCreateContract(draft));
+      } catch (error) {
+        if (error instanceof TreasuryError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+        }
+        console.error("[contracts] preview failed", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة العقد. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
       }
     }
 
     try {
-      const contract = await auditTransaction(async (tx) => {
-      const contractNumber = await nextContractNumber(tx as never);
-      const created = await tx.contract.create({
-        data: {
-          contractType,
-          billingCycle,
+      const contract = await createContract(draft);
+      // Named fields, never the row itself: a spread is how secret columns leak.
+      return NextResponse.json(
+        {
+          id: contract.id,
+          contractNumber: contract.contractNumber,
+          contractType: contract.contractType,
+          paymentMethod: contract.paymentMethod,
+          companyId: contract.companyId,
           customerId,
-          companyId,
-          startDate: start,
-          endDate: end,
-          value: normalizedValue,
-          amountPaid: 0,
-          paymentMethod: normalizedPaymentMethod,
-          visitLimit: visitLimit != null ? Number(visitLimit) : undefined,
-          costPerCopy: costPerCopy != null ? Number(costPerCopy) : undefined,
-          earlyTerminationFee: earlyTerminationFee != null ? Number(earlyTerminationFee) : undefined,
-          notes: notes ?? undefined,
-          contractNumber,
-          ...(machineIds && {
-            machines: {
-              create: machineIds.map((machineId: string) => ({
-                machineId,
-              })),
-            },
-          }),
+          value: contract.value,
+          amountPaid: contract.paid,
+          machineCount: contract.machineCount,
+          customer: contract.customerName ? { name: contract.customerName } : null,
         },
-      include: {
-        customer: true,
-        machines: {
-          include: { machine: true },
-        },
-      },
-      });
-
-      // A deferred («آجل») rent contract owes its rent from the day it starts:
-      // the value is recognised on the customer and falls due over the contract's
-      // cycles, instead of appearing only when the money is collected (T15).
-      await postContractReceivable(tx, {
-        id: created.id,
-        contractNumber,
-        companyId,
-        contractType: created.contractType,
-        paymentMethod: created.paymentMethod,
-        startDate: created.startDate,
-        endDate: created.endDate,
-        billingCycle: created.billingCycle as "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY",
-        value: Number(created.value),
-      });
-
-      if (normalizedPaid > 0) {
-          const requestedTreasuryId =
-            typeof treasuryId === "string" && treasuryId.trim() ? treasuryId.trim() : undefined;
-          await postTreasuryTransaction(tx, {
-            companyId,
-            treasuryId: requestedTreasuryId,
-            direction: "IN",
-            voucherType: "RECEIPT",
-            amount: normalizedPaid,
-            transactionDate: new Date(),
-            description: `تحصيل عقد ${contractNumber}`,
-            partyType: created.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
-            contractId: created.id,
-            // The customer is carried on the collection so it can be shown on
-            // their statement; the party type stays the contract's own.
-            customerId: created.customerId,
-            createdBy: actor.id,
-          });
-      }
-      return created;
-      });
-      return NextResponse.json(contract, { status: 201 });
+        { status: 201 },
+      );
     } catch (e: unknown) {
       if (e && typeof e === "object" && "code" in e && e.code === "P2002") {
         return NextResponse.json({ error: "رقم العقد مكرر، يرجى المحاولة مرة أخرى", code: "DUPLICATE_CONTRACT_NUMBER" }, { status: 409 });

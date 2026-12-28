@@ -36,6 +36,7 @@ import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
 import { collectAllPages, shortExportNote } from "@/lib/export-pages";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 const CONTRACT_TYPE_OPTIONS = (t: TFn) => ([
   { value: "ARCHIVE", label: t("reports.contractTypes.ARCHIVE") },
@@ -417,9 +418,12 @@ export default function ContractsPage() {
 
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
-  const handleCreate = async (e: React.FormEvent) => {
+  /** The window before a contract is saved: its number, its rent and its receipt. */
+  const [createPreview, setCreatePreview] = useState<ImpactPreview | null>(null);
+
+  const handleCreate = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     // A refusal names the field it is about («اختار «الشركة»») instead of a bare
     // «مطلوب» that leaves the reader hunting the form for the empty box.
     const refusal =
@@ -431,6 +435,24 @@ export default function ContractsPage() {
     }
     setSaving(true);
     try {
+      // The contract number, the rent recognised on the customer and the receipt
+      // are all written by the save; they are shown before the press.
+      if (!previewShown) {
+        const res = await fetch("/api/contracts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...form,
+            value: parseFloat(form.value) || 0,
+            amountPaid: parseFloat(form.amountPaid) || 0,
+            action: "preview",
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+        setCreatePreview(data);
+        return;
+      }
       const res = await fetch("/api/contracts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -438,6 +460,7 @@ export default function ContractsPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+      setCreatePreview(null);
       setShowForm(false);
       setForm(makeBlankContractForm());
       await refresh();
@@ -1090,6 +1113,21 @@ export default function ContractsPage() {
         entity="contracts"
         title={`${t("common.import")} — ${t("contracts.title")}`}
         onImported={() => { void refresh(); }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(createPreview)}
+        preview={createPreview}
+        busy={saving}
+        confirmLabel={locale === "en" ? "Save the contract" : "احفظ العقد"}
+        onCancel={() => {
+          if (saving) return;
+          setCreatePreview(null);
+        }}
+        onConfirm={() => {
+          setCreatePreview(null);
+          void handleCreate(undefined, true);
+        }}
       />
       <GuardedDeleteDialog
         open={Boolean(contractDelete)}
