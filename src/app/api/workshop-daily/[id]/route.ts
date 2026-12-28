@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { setAuditReason } from "@/lib/audit-context";
 import { requireAuth, requireAction, type ActionKey } from "@/lib/auth-helpers";
+import { editWorkshopMovement } from "@/lib/workshop/daily-edit-service";
+import { previewDailyEdit } from "@/lib/workshop/preview-daily-edit";
+import { AccountingError } from "@/lib/accounting/journal";
 
 const FINANCE_ROLES = ["ACCOUNTANT", "GENERAL_MANAGER", "COMPANY_MANAGER"] as const;
 
@@ -162,29 +165,57 @@ async function PUT__raw(
     const resolved = await resolveCategoryId(target.companyId, direction, body, target.categoryId);
     if (resolved instanceof NextResponse) return resolved;
 
-    // Guard the write with the same conditions checked above so a concurrent
-    // confirm/reject cannot be overwritten between the read and the update.
-    const changed = await prisma.workshopTransaction.updateMany({
-      where: { id, status: "PENDING", book: { status: "OPEN" } },
-      data: {
-        direction,
-        amount,
-        revenueType,
-        customerId,
-        categoryId: resolved.categoryId,
-        reason,
-      },
-    });
-    if (changed.count !== 1) {
-      return NextResponse.json(
-        { error: "لا يمكن تعديل أو حذف حركة تم التعامل معها", code: "ALREADY_HANDLED" },
-        { status: 409 },
-      );
+    const draft = {
+      id,
+      direction: direction as "IN" | "OUT",
+      amount,
+      reason,
+      revenueType,
+      customerId,
+      categoryId: resolved.categoryId,
+    };
+
+    // The window before the edit: the same save inside a transaction it throws
+    // away, showing what the confirmation will book after the change.
+    if (body?.action === "preview") {
+      const current = await prisma.workshopTransaction.findUnique({
+        where: { id },
+        select: {
+          direction: true,
+          amount: true,
+          reason: true,
+          category: { select: { name: true } },
+        },
+      });
+      try {
+        return NextResponse.json(
+          await previewDailyEdit({
+            ...draft,
+            before: {
+              direction: String(current?.direction ?? direction),
+              amount: Math.round(Number(current?.amount ?? 0) * 100) / 100,
+              reason: current?.reason ?? reason,
+              categoryName: current?.category?.name ?? null,
+            },
+          }),
+        );
+      } catch (error) {
+        console.error("[workshop-daily/[id]] preview failed:", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة التعديل. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
+      }
     }
 
-    const updated = await prisma.workshopTransaction.findUnique({ where: { id }, include: TX_INCLUDE });
+    const updated = await editWorkshopMovement(draft);
     return NextResponse.json(updated);
-  } catch {
+  } catch (error) {
+    // The service refuses a movement that was confirmed or rejected under the
+    // accountant's hands; that refusal is an answer, not a server failure.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 409 });
+    }
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }

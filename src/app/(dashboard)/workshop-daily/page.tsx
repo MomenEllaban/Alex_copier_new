@@ -364,12 +364,13 @@ export default function WorkshopDailyPage() {
     }
     const editing = editingTx;
     // A new movement is not in the books yet, and a backdated one may reopen a
-    // closed day: both are worth showing before the save, not after.
-    if (!editing && !previewShown) {
+    // closed day: both are worth showing before the save, not after. An edit is
+    // the same promise the other way round: what the confirmation will book.
+    if (!previewShown) {
       setSaving(true);
       try {
-        const res = await fetch("/api/workshop-daily", {
-          method: "POST",
+        const res = await fetch(editing ? `/api/workshop-daily/${editing.id}` : "/api/workshop-daily", {
+          method: editing ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             direction,
@@ -377,7 +378,7 @@ export default function WorkshopDailyPage() {
             reason: reason.trim(),
             ...(direction === "IN" ? { revenueType } : { categoryId }),
             ...(revenueType === "CASH_COLLECTION" ? { customerId } : {}),
-            bookDate: txDate,
+            ...(editing ? {} : { bookDate: txDate }),
             action: "preview",
           }),
         });
@@ -1688,7 +1689,15 @@ export default function WorkshopDailyPage() {
         open={Boolean(createPreview)}
         preview={createPreview}
         busy={saving}
-        confirmLabel={locale === "en" ? "Save the movement" : "احفظ الحركة"}
+        confirmLabel={
+          editingTx
+            ? locale === "en"
+              ? "Save the changes"
+              : "احفظ التعديل"
+            : locale === "en"
+              ? "Save the movement"
+              : "احفظ الحركة"
+        }
         onCancel={() => {
           if (saving) return;
           setCreatePreview(null);
