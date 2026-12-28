@@ -24,9 +24,11 @@ describe("reversing a confirmed workshop-daily movement", () => {
     expect(source).toContain("سبب عكس الحركة مطلوب");
   });
 
+  // The save moved into the service when the window before it was added; the
+  // route now guards and delegates, so these rules are read from the service.
   it("keeps the original row and links the reversal to it", () => {
     const source = readFileSync(
-      join(process.cwd(), "src/app/api/workshop-daily/[id]/reverse/route.ts"),
+      join(process.cwd(), "src/lib/workshop/daily-reverse-service.ts"),
       "utf8",
     );
     expect(source).not.toContain("workshopTransaction.delete");
@@ -36,7 +38,7 @@ describe("reversing a confirmed workshop-daily movement", () => {
 
   it("takes the expense off with an outgoing movement", () => {
     const source = readFileSync(
-      join(process.cwd(), "src/app/api/workshop-daily/[id]/reverse/route.ts"),
+      join(process.cwd(), "src/lib/workshop/daily-reverse-service.ts"),
       "utf8",
     );
     expect(source).toContain("expense.deleteMany");

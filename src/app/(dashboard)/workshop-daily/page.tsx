@@ -519,13 +519,37 @@ export default function WorkshopDailyPage() {
     }
   };
 
-  const handleReverse = async (e: React.FormEvent) => {
+  /** The window before a cancellation: the cancelling row and the reversed entry. */
+  const [reversePreview, setReversePreview] = useState<ImpactPreview | null>(null);
+
+  const handleReverse = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     if (!reverseTarget) return;
     setReverseError("");
     if (!reverseReason.trim()) {
       setReverseError(t("ui.p1Question", { p1: t("workshopDaily.reverseReason") }));
+      return;
+    }
+    // Nothing is deleted by a cancellation, so the accountant sees the row that
+    // will be added and the entry that will be reversed before it happens.
+    if (!previewShown) {
+      setReversing(true);
+      try {
+        const res = await fetch(`/api/workshop-daily/${reverseTarget.id}/reverse`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: reverseReason.trim(), action: "preview" }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          setReverseError(apiErrorMessage(json, t));
+          return;
+        }
+        setReversePreview(json);
+      } finally {
+        setReversing(false);
+      }
       return;
     }
     setReversing(true);
@@ -540,6 +564,7 @@ export default function WorkshopDailyPage() {
         setReverseError(apiErrorMessage(json, t));
         return;
       }
+      setReversePreview(null);
       setReverseTarget(null);
       setReverseReason("");
       refresh();
@@ -1570,6 +1595,21 @@ export default function WorkshopDailyPage() {
           const target = confirmTarget;
           setConfirmPreview(null);
           if (target) void handleConfirm(target, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(reversePreview)}
+        preview={reversePreview}
+        busy={reversing}
+        confirmLabel={locale === "en" ? "Cancel the movement" : "الغي الحركة"}
+        onCancel={() => {
+          if (reversing) return;
+          setReversePreview(null);
+        }}
+        onConfirm={() => {
+          setReversePreview(null);
+          void handleReverse(undefined, true);
         }}
       />
       <GuardedDeleteDialog

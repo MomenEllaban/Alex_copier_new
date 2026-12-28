@@ -1,9 +1,9 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
-import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
-import { oppositeDirection } from "@/lib/workshop-daily";
-import { reverseWorkshopMovementEntry } from "@/lib/workshop-ledger";
+import { AccountingError } from "@/lib/accounting/journal";
+import { reverseWorkshopMovement } from "@/lib/workshop/daily-reverse-service";
+import { previewDailyReverse } from "@/lib/workshop/preview-daily-reverse";
 
 const FINANCE_ROLES = ["ACCOUNTANT", "GENERAL_MANAGER", "COMPANY_MANAGER"] as const;
 
@@ -38,84 +38,35 @@ async function POST__raw(
       );
     }
 
-    return await auditTransaction(async (db) => {
-      const tx = await db.workshopTransaction.findUnique({
-        where: { id },
-        include: { book: true, category: true },
-      });
-      if (!tx) {
-        return NextResponse.json({ error: "الحركة غير موجودة", code: "WORKSHOP_TX_NOT_FOUND" }, { status: 404 });
-      }
-      if (tx.status !== "CONFIRMED") {
+    const who = actor as { id: string; name?: string | null };
+
+    // The window before the cancellation: the same save, run inside a
+    // transaction it throws away, so the cancelling row and the reversed entry
+    // it shows are the ones the save writes.
+    if ((body as { action?: unknown })?.action === "preview") {
+      try {
+        return NextResponse.json(await previewDailyReverse({ id, reason, actor: who }));
+      } catch (error) {
+        if (error instanceof AccountingError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 409 });
+        }
+        console.error("[workshop-daily/reverse] preview failed:", error);
         return NextResponse.json(
-          { error: "الحركة المؤكدة فقط هي اللي تتلغي", code: "NOT_CONFIRMED" },
-          { status: 409 },
+          { error: "تعذر تجهيز معاينة الإلغاء. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
         );
       }
-      if (tx.book.status !== "OPEN") {
-        return NextResponse.json({ error: "اليوم مقفول — لا يمكن العكس", code: "BOOK_CLOSED" }, { status: 409 });
+    }
+
+    try {
+      const result = await reverseWorkshopMovement({ id, reason, actor: who });
+      return NextResponse.json(result);
+    } catch (error) {
+      if (error instanceof AccountingError) {
+        return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 409 });
       }
-
-      const already = await db.workshopTransaction.findFirst({
-        where: { reversesTransactionId: id },
-        select: { id: true },
-      });
-      if (already) {
-        return NextResponse.json(
-          { error: "الحركة دي اتلغت قبل كده", code: "ALREADY_REVERSED" },
-          { status: 409 },
-        );
-      }
-
-      // The expense the confirmation posted has to go with it, otherwise the
-      // reversal would leave the company's expenses carrying a movement the
-      // workshop no longer shows.
-      if (tx.direction === "OUT" && tx.expenseId) {
-        await db.expense.deleteMany({ where: { id: tx.expenseId } });
-      }
-
-      const reversal = await db.workshopTransaction.create({
-        data: {
-          bookId: tx.bookId,
-          companyId: tx.companyId,
-          direction: oppositeDirection(tx.direction),
-          amount: tx.amount,
-          categoryId: tx.categoryId,
-          reason: `عكس حركة — ${reason}`,
-          revenueType: tx.revenueType,
-          customerId: tx.customerId,
-          status: "CONFIRMED",
-          createdBy: actor.id,
-          confirmedBy: actor.id,
-          confirmedAt: new Date(),
-          reversesTransactionId: tx.id,
-        },
-        include: { category: { select: { id: true, name: true } } },
-      });
-
-      // The cancelling row carries no entry of its own: the entry to undo is the
-      // one the confirmed movement posted, and undoing it means crediting back
-      // the very account that was debited. Posting the cancelling row as if it
-      // were a fresh movement turned a reversed expense into revenue — a
-      // cancelled 40 of workshop expense came back as 40 of workshop income.
-      await reverseWorkshopMovementEntry(db as never, {
-        companyId: tx.companyId,
-        movementId: tx.id,
-        reason: reversal.reason,
-      });
-
-      await db.approvalLog.create({
-        data: {
-          userId: actor.id,
-          action: "REVERSE_WORKSHOP_TX",
-          entityType: "WorkshopTransaction",
-          entityId: tx.id,
-          notes: reason,
-        },
-      });
-
-      return NextResponse.json({ ...reversal, reversedTransactionId: tx.id });
-    });
+      throw error;
+    }
   } catch {
     return NextResponse.json({ error: "تعذر عكس الحركة. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
