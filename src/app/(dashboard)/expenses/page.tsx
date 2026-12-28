@@ -855,7 +855,7 @@ export default function FinancePage() {
                     { label: t("common.company"), key: "company.name" },
                     { label: t("common.amount"), key: "amount", type: "money" },
                     { label: t("ui.treasury"), key: "treasury.name" },
-                    { label: t("finance.paidBy"), key: "payer.name" },
+                    { label: t("finance.paidBy"), key: "payer.name", fallback: "paidBy" },
                   ],
                   totalOf: ["amount"],
                   signatures: true,

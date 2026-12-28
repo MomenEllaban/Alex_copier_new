@@ -41,6 +41,8 @@ interface ColumnConfig {
   nowrap?: boolean;
   /** A fixed word per stored value, e.g. {"POSTED":"مرحّل"}. */
   labels?: Record<string, string>;
+  /** Read this path when the first one is empty (a relation, then its text). */
+  fallback?: string;
 }
 
 interface TableConfig {
@@ -221,7 +223,10 @@ export async function GET(request: Request) {
 
   const printed = rows.slice(0, MAX_ROWS).map((row) =>
     config.columns.map((column): PrintCell => {
-      const value = readPath(row, column.key);
+      const primary = readPath(row, column.key);
+      const value = column.fallback && (primary === null || primary === undefined || asText(primary) === "")
+        ? readPath(row, column.fallback)
+        : primary;
       const align = column.align ?? (column.type === "money" || column.type === "count" ? "end" : "start");
       if (column.labels) {
         const key = asText(value);
