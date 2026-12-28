@@ -28,7 +28,12 @@ export async function previewCreateTreasury(input: CreateTreasuryInput): Promise
 
     return {
       kind: "خزينة جديدة",
+      // The code is minted per request (type + a slice of the clock + two random
+      // characters), so the number this card prints is not the one the save will
+      // keep: the save is a second request and mints its own. The card says so
+      // instead of promising a code that changes a second later.
       reference: created.code,
+      referenceIsAllocated: true,
       party: { label: "الخزينة", name: input.name },
       amounts: [
         { label: "الرصيد الافتتاحي", value: money, emphasis: true },
