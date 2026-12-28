@@ -257,7 +257,12 @@ describe("RBAC — every mutating endpoint is action-guarded", () => {
         // A batch reversal is the same lifecycle action as reversing one voucher:
         // the money goes back and the rows go, so it is guarded as "delete" even
         // though the request is a POST to a sub-resource.
-        if (/(scrap|close|confirm(-receipt)?|reject|reset-transactions|statement-token|import|replace|archive|readings|opening-balances(\/(reverse|adjust|stock))?|batch\/\[batchId\]\/reverse)$/.test(handler.route)) {
+        // Printing the opening-balances proposal is an "edit", not an "add": the
+        // sheet hands over the company's opening figures, and it shipped once
+        // guarded at page level only, so anyone who could open the screen could
+        // render it. The stricter action is the right side to err on, so the
+        // route keeps "edit" and this list learns the route. Do not flip it back.
+        if (/(scrap|close|confirm(-receipt)?|reject|reset-transactions|statement-token|import|replace|archive|readings|opening-balances(\/(reverse|adjust|stock|proposal\/print))?|batch\/\[batchId\]\/reverse)$/.test(handler.route)) {
           continue;
         }
 
