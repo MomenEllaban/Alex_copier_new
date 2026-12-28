@@ -5,7 +5,9 @@ import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { calcTotals, getWorkshopCompany, startOfDay } from "@/lib/workshop-daily";
 import { postTreasuryTransaction } from "@/lib/treasury";
 import { postWorkshopHandoverEntry } from "@/lib/workshop-ledger";
-import { resolveAccountId } from "@/lib/accounting/journal";
+import { AccountingError, resolveAccountId } from "@/lib/accounting/journal";
+import { closeWorkshopDay } from "@/lib/workshop/daily-close-service";
+import { previewDailyClose } from "@/lib/workshop/preview-daily-close";
 
 async function POST__raw(request: Request) {
   try {
@@ -85,69 +87,52 @@ async function POST__raw(request: Request) {
     const bookDateValue = book.bookDate ? new Date(book.bookDate) : null;
     const bookDateLabel =
       bookDateValue && !Number.isNaN(bookDateValue.getTime()) ? bookDateValue.toISOString().slice(0, 10) : "";
-    const closed = await prisma.$transaction(async (tx) => {
-      let receivingTreasuryId: string | null = null;
-      if (bookBalance > 0) {
-        const receiving = handoverTreasuryId
-          ? await tx.treasury.findUnique({ where: { id: handoverTreasuryId }, select: { id: true, companyId: true } })
-          : await tx.treasury.findFirst({
-              // The workshop belongs to شركة القطاعي, so its day is handed over
-              // to that company's treasury — not to the shared group treasury.
-              where: { companyId: company.id },
-              orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-              select: { id: true, companyId: true },
-            });
-        if (!receiving) {
-          throw new Error("HANDOVER_TREASURY_NOT_FOUND");
+    const draft = {
+      companyId: company.id,
+      actorId,
+      bookId: book.id,
+      bookDate: bookDateValue,
+      bookBalance,
+      actualBalance,
+      variance,
+      varianceType,
+      varianceNote: varianceNoteRaw,
+      handoverTo,
+      handoverNote,
+      handoverTreasuryId,
+    };
+
+    // The window before the close: the same save inside a transaction it throws
+    // away. Closing hands real cash to a treasury, so it is shown first.
+    if (body?.action === "preview") {
+      try {
+        return NextResponse.json(await previewDailyClose(draft));
+      } catch (error) {
+        if (error instanceof AccountingError) {
+          return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 409 });
         }
-        receivingTreasuryId = receiving.id;
-        const handoverDescription = `تسليم خزنة الورشة${bookDateLabel ? ` — ${bookDateLabel}` : ""} — إلى ${handoverTo}`;
-        // The voucher itself must not post revenue: the income and expense were
-        // booked when each movement was confirmed. The entry below is the plain
-        // transfer Dr treasury cash / Cr workshop cash.
-        await postTreasuryTransaction(tx, {
-          companyId: company.id,
-          treasuryId: receiving.id,
-          direction: "IN",
-          voucherType: "RECEIPT",
-          amount: bookBalance,
-          transactionDate: new Date(),
-          description: handoverDescription,
-          partyType: "WORKSHOP",
-          workshopBookId: book.id,
-          createdBy: actorId,
-          accounting: "skip",
-        });
-        const cashAccountId = await resolveAccountId(tx as never, company.id, "CASH");
-        await postWorkshopHandoverEntry(tx as never, {
-          companyId: company.id,
-          bookId: book.id,
-          amount: bookBalance,
-          description: handoverDescription,
-          date: new Date(),
-          cashAccountId,
-        });
+        console.error("[workshop-daily/close] preview failed:", error);
+        return NextResponse.json(
+          { error: "تعذر تجهيز معاينة الإقفال. لم يتغير شيء.", code: "PREVIEW_FAILED" },
+          { status: 500 },
+        );
       }
-      return tx.workshopDailyBook.update({
-        where: { id: book.id },
-        data: {
-          status: "CLOSED",
-          closedBy: actorId,
-          closedAt: new Date(),
-          bookBalance,
-          actualBalance,
-          variance,
-          varianceType,
-          varianceNote: varianceType === "MATCH" ? null : varianceNoteRaw,
-          handoverAmount: bookBalance,
-          handoverTo,
-          handoverNote: handoverNote || null,
-        },
-      });
-    });
+    }
+
+    const closed = await closeWorkshopDay(draft);
 
     return NextResponse.json({
-      ...closed,
+      id: closed.bookId,
+      bookDate: closed.bookDate,
+      status: closed.status,
+      bookBalance: closed.bookBalance,
+      actualBalance: closed.actualBalance,
+      variance: closed.variance,
+      varianceType: closed.varianceType,
+      handoverAmount: closed.bookBalance,
+      handoverTo: closed.handoverTo,
+      handoverTreasuryId: closed.receivingTreasuryId,
+      handoverTreasuryName: closed.receivingTreasuryName,
       totals: { ...totals, bookBalance, actualBalance, variance, varianceType },
       openingBalanceForNextDay: bookBalance,
     });

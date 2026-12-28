@@ -671,12 +671,45 @@ export default function WorkshopDailyPage() {
     setShowClose(true);
   };
 
-  const handleClose = async (e: React.FormEvent) => {
+  /** The window before a day is closed: the cash it hands over and where. */
+  const [closePreview, setClosePreview] = useState<ImpactPreview | null>(null);
+
+  const handleClose = async (e?: React.FormEvent, previewShown = false) => {
     if (e?.defaultPrevented) return;
-    e.preventDefault();
+    e?.preventDefault();
     setCloseError("");
     if (!handoverTo.trim()) {
       setCloseError(t("ui.p1Question", { p1: t("workshopDaily.handoverTo") }));
+      return;
+    }
+    // Closing hands real cash to a treasury: the amount, the treasury and the
+    // entry are shown before the press, never after.
+    if (!previewShown) {
+      setClosing(true);
+      try {
+        const res = await fetch("/api/workshop-daily/close", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handoverTo: handoverTo.trim(),
+            handoverNote: handoverNote.trim() || undefined,
+            ...(closeBookId ? { bookId: closeBookId } : {}),
+            action: "preview",
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          const msg = apiErrorMessage(json, t);
+          setCloseError(msg);
+          if (json?.code === "PENDING_EXIST") toastInfo(t("workshopDaily.closeBlockedPending"));
+          return;
+        }
+        setClosePreview(json);
+      } catch {
+        setCloseError(t("ui.anErrorOccurredWhileContacting"));
+      } finally {
+        setClosing(false);
+      }
       return;
     }
     setClosing(true);
@@ -697,6 +730,7 @@ export default function WorkshopDailyPage() {
         if (json?.code === "PENDING_EXIST") toastInfo(t("workshopDaily.closeBlockedPending"));
         return;
       }
+      setClosePreview(null);
       setShowClose(false);
       setCloseBookId("");
       setCloseTotalsOverride(null);
@@ -1707,6 +1741,21 @@ export default function WorkshopDailyPage() {
         onConfirm={() => {
           setCreatePreview(null);
           void handleSubmit(undefined, true);
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={Boolean(closePreview)}
+        preview={closePreview}
+        busy={closing}
+        confirmLabel={locale === "en" ? "Close the day and hand over" : "اقفل اليوم وسلّم"}
+        onCancel={() => {
+          if (closing) return;
+          setClosePreview(null);
+        }}
+        onConfirm={() => {
+          setClosePreview(null);
+          void handleClose(undefined, true);
         }}
       />
       <GuardedDeleteDialog
