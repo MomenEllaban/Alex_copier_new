@@ -15,6 +15,16 @@ export async function previewCreateTreasury(input: CreateTreasuryInput): Promise
   return previewInRollback<ImpactPreview>(async (tx) => {
     const created = await createTreasury({ ...input, client: tx as never });
     const money = input.openingBalance;
+    // «الشركة المختارة» says nothing: the line names the company whose chart the
+    // entry lands in, because that is the thing the accountant is checking.
+    const company = input.companyId
+      ? await (tx as unknown as {
+          company: { findUnique: (a: unknown) => Promise<{ name?: string | null; nameAr?: string | null } | null> };
+        }).company.findUnique({ where: { id: input.companyId }, select: { name: true, nameAr: true } })
+      : null;
+    const companyLabel = input.companyId
+      ? (company?.nameAr || company?.name || "الشركة المختارة")
+      : "بدون شركة";
 
     return {
       kind: "خزينة جديدة",
@@ -44,7 +54,7 @@ export async function previewCreateTreasury(input: CreateTreasuryInput): Promise
         {
           label: "الشركة",
           before: "—",
-          after: input.companyId ? "الشركة المختارة" : "بدون شركة",
+          after: companyLabel,
         },
       ],
       warnings:
