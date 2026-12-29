@@ -805,6 +805,30 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "الأرصدة الافتتاحية بتتسجل مرة واحدة في عمر الشركة. لو الشركة شغالة على النظام بالفعل وعايز تعدّل رصيد افتتاحي، اعكس القيد القديم الأول. المحاسب والمدير العام يقدروا يعكسوا القيد على كل الشركات. ولو ظهرت رسالة إن حساب «3900» أو «1200» ناقص، اضغط «إنشاء الحسابات القياسية» في دليل الحسابات وأعد المحاولة.",
       },
       {
+        id: "customer-opening-balance",
+        category: "المحاسبة",
+        title: "رصيد العميل: تسجيله كرصيد افتتاحي وتصحيحه — ومفيش تعديل من كارت العميل",
+        summary:
+          "رصيد العميل مش رقم مكتوب على الكارت — هو مديونية وراها قيد في الدفاتر. عشان كده بيتسجل من شاشة «الأرصدة الافتتاحية»، وبيتصحح من كارت «تصحيح سطر مسجّل» بسبب مكتوب، ومش بيتعدل من كارت العميل.",
+        screens: ["دليل الحسابات ← الأرصدة الافتتاحية", "العملاء ← كارت العميل ← تعديل"],
+        steps: [
+          "افتح «دليل الحسابات» ← «الأرصدة الافتتاحية»، واختار الشركة من التابات اللي فوق.",
+          "انزل لقسم «العملاء — عميل لكل سطر» واكتب «الرصيد الافتتاحي» جنب كل عميل. الإجمالي بيتجمع لوحده ومش بيتكتب بالإيد.",
+          "راجع «القيد اللي هيتسجل» تحت (العملاء مدين، والفرق على 3900)، وبعدها اضغط «تسجيل الأرصدة الافتتاحية» وأكّد.",
+          "لو رقم اتكتب غلط: انزل لكارت «تصحيح سطر مسجّل»، اضغط «تصحيح» جنب العميل، اكتب «الرصيد الصحيح» و«السبب»، وبعدها «تسجيل التصحيح».",
+          "لو محتاج تعيد التسجيل من الأول: اضغط «اعكس وأعد الترحيل» — بيتسجل قيد عكسي بسبب، والقيد الأصلي بيفضل في الدفاتر، وبعدها الشاشة بتفتح تاني عشان تسجل الأرقام المصححة.",
+        ],
+        effects: [
+          "رصيد العميل في النظام = سطر في دفتر العملاء + قيد يومية. «الدين الكلي» و«المتبقي من الدين» على الكارت للعرض والمتابعة بس.",
+          "كارت العميل: خانتا «الدين الكلي (ج.م)» و«المتبقي من الدين (ج.م)» موجودتين، لكن لو غيّرت الرقم وضغطت «حفظ» بيرفض ويقولك إن الرصيد وراه قيد، وأنه بيتعدل بسند أو من شاشة الأرصدة الافتتاحية. يعني مفيش رقم بيتغير لوحده، ومفيش قيد بيتعمل من الكارت.",
+          "«تصحيح سطر مسجّل» بيسجّل قيد بالفرق بس (مدين/دائن على 1100 مقابل 3900)، والقيد الأصلي ما بيتلمسش ولا بيتمسح.",
+          "الشركة اللي عندها أرصدة افتتاحية مسجلة بترفض «تسجيل الأرصدة الافتتاحية» مرة تانية وتقولك تصحح السطر أو تعكس الأول — يعني مستحيل الرصيد يتضاعف بالغلط.",
+          "«استيراد» العملاء من شاشة العملاء بيسجّل العميل ورصيده في الدفاتر، لكنه مش أرصدة افتتاحية بالنظام: شاشة الأرصدة الافتتاحية مش بتعرفه ومفيش كارت تصحيح ليه. فبعد أي استيراد فيه أرصدة، سجّل الأرصدة الافتتاحية من الشاشة (أو استورد الأسماء بس من غير أرصدة، وبعدها اكتب الأرصدة من الشاشة).",
+        ],
+        note:
+          "القاعدة واحدة: الرقم في النظام = قيد في الدفاتر. لو حد قالك «غيّر الرقم من كارت العميل» — مش هينفع، والطريق الصح هو «تصحيح سطر مسجّل» من شاشة الأرصدة الافتتاحية بسبب مكتوب، أو سند تحصيل لو العميل دفع.",
+      },
+      {
         id: "customer-advances",
         category: "المحاسبة",
         title: "دفعات مقدمة من عملاء (2102) — العميل اللي بيدفع أكتر من اللي عليه",
@@ -2950,6 +2974,28 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "The opening-balance entry touches only the accounts you chose — the treasury balance moves by voucher and is never zeroed.",
         ],
         note: "Opening balances are recorded once in a company's life. To change one on a company already running here, reverse the old entry first. The accountant and general manager can reverse entries across all companies. An entry with opening stock cannot be reversed automatically because the prior quantity was not saved; correct the stock through an inventory adjustment first. If an account (3900 or 1200) is reported missing, seed the standard chart of accounts and retry.",
+      },
+      {
+        id: "customer-opening-balance",
+        category: "Accounting",
+        title: "A customer's balance: recording it as an opening balance, and correcting it — never from the card",
+        summary: "A customer's balance is not a number typed on the card: it is a receivable with a journal entry behind it. So it is recorded on the Opening balances screen, corrected from the «Correct a posted line» card with a written reason, and it cannot be edited from the customer card.",
+        screens: ["Chart of accounts → Opening balances", "Customers → customer card → Edit"],
+        steps: [
+          "Open Chart of accounts → Opening balances and pick the company from the tabs.",
+          "In the customers section, type the opening balance next to each customer. The total is summed for you and is never typed.",
+          "Check the entry preview at the bottom (customers on the debit side, the difference on 3900), then press Post opening balances and confirm.",
+          "If a figure was typed wrong: open the «Correct a posted line» card, press Correct next to the customer, enter the correct balance and the reason, then Save correction.",
+          "To start over: press Reverse and post again. A reversing entry is posted with a reason, the original stays in the books, and the screen opens again for the corrected figures.",
+        ],
+        effects: [
+          "A customer's balance here = a customer-ledger row + a journal entry. Total debt and Remaining debt on the card are for reading and follow-up only.",
+          "The card carries Total debt and Remaining debt fields, but changing either and pressing Save is refused with a message saying the balance has an entry behind it and is changed by a voucher or from the opening-balances screen. No number moves on its own and no entry is posted from the card.",
+          "A correction posts an entry for the difference only (1100 against 3900); the original entry is never edited or deleted.",
+          "A company that already has opening balances posted refuses a second posting and points at the correction card or a reversal — so a balance cannot double by accident.",
+          "The customers Import records a customer and his balance in the books, but it is not an opening balance to the system: the opening-balances screen does not recognise it and it has no correction card. After any import that carries balances, post the opening balances from the screen (or import the names only and enter the figures there).",
+        ],
+        note: "One rule: the figure in the system is an entry in the books. Changing it on the customer card will not work; the right way is a correction from the opening-balances screen with a written reason, or a receipt voucher when the customer paid.",
       },
       {
         id: "customer-advances",
