@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { HelpCircle, X } from "lucide-react";
 import { guides } from "@/lib/guides-content";
+import { pageGuideIds } from "@/lib/page-guides";
 import { useI18n } from "@/i18n/context";
 
 /**
@@ -12,69 +13,29 @@ import { useI18n } from "@/i18n/context";
  * The content is the guides page's own entry — one source of truth, so the
  * popup can never drift from the guide. The button sits fixed to the corner so
  * it never pushes a page's layout around, including on a narrow screen.
+ *
+ * A screen can open more than one explanation (see page-guides): «الأرصدة
+ * الافتتاحية» opens on «رصيد العميل: تسجيله كرصيد افتتاحي وتصحيحه», and the
+ * guide about the screen as a whole is one switch away rather than lost.
  */
-const PAGE_GUIDES: Record<string, string> = {
-  "/sales": "regular-sale",
-  "/customers": "customer-payments",
-  "/returns": "returns",
-  "/purchases": "purchases",
-  "/accounts": "chart-of-accounts",
-  "/accounts/opening-balances": "opening-balances",
-  "/audit-log": "audit-log",
-  "/accounting/journal": "journal-entries",
-  "/companies": "company-archive",
-  "/inventory": "inventory",
-  "/treasury": "treasury",
-  "/suppliers": "suppliers",
-  "/investors": "investors",
-  "/hr/payroll": "payroll",
-  "/reports": "reports",
-  "/reports/contracts": "contract-margin-estimate",
-  "/reports/engineers": "report-engineers",
-  "/reports/cash": "cash-position-report",
-  "/reports/inspection": "report-inspection",
-  "/reports/warranties": "report-warranties",
-  "/reports/satisfaction": "report-satisfaction",
-  "/reports/investors": "report-investors",
-  "/reports/negative-stock": "report-negative-stock",
-  "/settings": "settings",
-  "/machines": "machines",
-  "/contracts": "contracts",
-  "/service-requests": "service-requests",
-  "/engineers": "engineers",
-  "/hr/employees": "employees",
-  "/hr/attendance": "attendance",
-  "/hr/leaves": "leaves",
-  "/expenses": "expenses",
-  "/settlements": "settlements",
-  "/users": "users",
-  "/warehouses": "warehouses",
-  "/products": "products",
-  "/trade-ins": "trade-ins",
-  "/workshop": "workshop",
-  "/treasury/receipt": "treasury-receipt",
-  "/error-reports": "error-reports",
-  "/inventory/settings": "inventory-settings",
-  "/workshop-daily": "workshop-daily",
-  "/hr": "hr-dashboard",
-  "/hr/departments": "hr-departments",
-  "/treasury/payment": "treasury-payment",
-  "/tests": "customer-tests",
-  "/settings/roles": "roles",
-  "/guides": "guides-page",
-  "/": "dashboard",
-};
-
 export default function PageHelp() {
   const { t, locale, dir } = useI18n();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  /** Which of the screen's explanations is on screen; null means the first. */
+  const [activeId, setActiveId] = useState<string | null>(null);
 
-  const guideId = pathname ? PAGE_GUIDES[pathname.replace(/\/$/, "") || "/"] : undefined;
-  const item = guideId ? guides[locale].sections.find((section) => section.id === guideId) : undefined;
+  const sections = guides[locale].sections;
+  const items: (typeof sections)[number][] = [];
+  for (const id of pathname ? pageGuideIds(pathname) : []) {
+    const found = sections.find((section) => section.id === id);
+    if (found) items.push(found);
+  }
+  const item = items.find((section) => section.id === activeId) ?? items[0];
 
   useEffect(() => {
     setOpen(false);
+    setActiveId(null);
   }, [pathname]);
 
   useEffect(() => {
@@ -120,6 +81,28 @@ export default function PageHelp() {
                 <X size={20} />
               </button>
             </div>
+
+            {items.length > 1 && (
+              <div className="mb-4">
+                <p className="mb-1.5 text-[11px] font-medium text-slate-500">{t("ui.pageGuides")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {items.map((section) => (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => setActiveId(section.id)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                        section.id === item.id
+                          ? "border-sky-300 bg-sky-50 text-sky-800"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {section.title.split("—")[0].trim()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <p className="mb-4 text-sm leading-7 text-slate-700">{item.summary}</p>
 
