@@ -50,7 +50,7 @@ export async function previewCreateInvestor(input: CreateInvestorInput): Promise
           label: "أثر رأس المال على الخزينة",
           before: "—",
           after: receiptsCapital
-            ? `سند ${result.capitalReceiptNumber ?? ""} في خزينة ${treasury?.name ?? ""}`.replace(/\s+/g, " ").trim()
+            ? `سند ${result.capitalReceiptNumber ?? ""} — ${treasury?.name ?? ""}`.replace(/\s+/g, " ").trim()
             : postsOpening
               ? "مفيش حركة خزينة — قيد أرصدة افتتاحية بس"
               : "مفيش — المبلغ مش بيتسجل في الدفاتر",
