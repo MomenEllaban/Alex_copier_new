@@ -38,9 +38,28 @@ const storage = new AsyncLocalStorage<AuditActor>();
  * The actor is only known after the guard runs, which is deeper in the call
  * stack than the handler. An empty store created here is mutated by the guard,
  * so every write the handler makes afterwards — at any depth — sees the actor.
+ *
+ * A nested store inherits who is doing the work. It used to start empty, and
+ * that silence was expensive: a script that wrapped each company in its own
+ * store wrote fourteen reversals and fourteen entries with no user and no
+ * screen at all, while the voucher's own treasury log named the accountant —
+ * the change log answered «النظام» for work a person had ordered. Only the
+ * per-scope bookkeeping (which entities this scope already logged, the open
+ * transaction) starts fresh, so a nested scope still logs its own writes.
  */
 export function runWithAuditStore<T>(fn: () => Promise<T> | T): Promise<T> | T {
-  return storage.run({}, fn);
+  const inherited = storage.getStore();
+  const seed: AuditActor = inherited
+    ? {
+        id: inherited.id,
+        name: inherited.name,
+        role: inherited.role,
+        companyId: inherited.companyId,
+        screen: inherited.screen,
+        reason: inherited.reason,
+      }
+    : {};
+  return storage.run(seed, fn);
 }
 
 /** Set the actor for the rest of the current request. */

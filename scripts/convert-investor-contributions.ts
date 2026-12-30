@@ -273,7 +273,15 @@ async function main() {
 }
 
 await runWithAuditStore(async () => {
-  setAuditActor({ id: "script:convert-investor-contributions", name: "سكربت تحويل المساهمات", role: "SYSTEM" });
+  // The screen column is a page path, and a script has no page. Naming the
+  // script is the honest answer: the log then says which run changed the books,
+  // instead of the «النظام» a null screen renders as.
+  setAuditActor({
+    id: "script:convert-investor-contributions",
+    name: "سكربت تحويل المساهمات",
+    role: "SYSTEM",
+    screen: "script:convert-investor-contributions",
+  });
   await main();
 });
 await prisma.$disconnect();
