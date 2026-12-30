@@ -36,7 +36,7 @@ describe("a new investor", () => {
   });
 
   it("says when the capital is not going into a treasury at all", () => {
-    expect(preview).toContain("قيد أرصدة افتتاحية");
+    expect(preview).toContain("حساب المساهمات بدون خزينة");
     expect(preview).toContain("الخزينة وحساب الصندوق 1001 هيفضلوا زي ما هما");
   });
 

@@ -82,6 +82,12 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   // Money taken from a customer before it is owed: a receipt bigger than the
   // debt is a liability to them, not a negative receivable.
   { code: "2102", name: "دفعات مقدمة من عملاء", accountType: "LIABILITY", accountingRole: "CUSTOMER_ADVANCE" },
+  // Investor money that was spent on the business before the system existed.
+  // It is a debit balance by nature — money that went out but has not been
+  // classified yet — so it sits with the assets instead of turning the equity
+  // opening balance negative. Once the accountant can name the asset or the
+  // expense it became, it moves there and this account returns to zero.
+  { code: "1950", name: "مساهمات مستثمرين بدون خزينة", accountType: "ASSET" },
   // The mirror on the supplier side: paid before the invoice is due.
   { code: "1103", name: "دفعات مقدمة لموردين", accountType: "ASSET", accountingRole: "SUPPLIER_ADVANCE" },
 ];

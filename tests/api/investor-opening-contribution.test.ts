@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   const tx = {
-    account: { findFirst: vi.fn() },
+    account: { findFirst: vi.fn(), create: vi.fn(async () => ({ id: "acc-1950-new" })) },
     journalEntry: { create: vi.fn(async () => ({ id: "je-1" })), count: vi.fn(async () => 0) },
     investor: { create: vi.fn(async () => ({ id: "inv-1", name: "مستثمر تيست بدون خزينة", distributions: [] })) },
   };
@@ -69,10 +69,10 @@ beforeEach(() => {
   mocks.requireAction.mockResolvedValue({ id: "u1", role: "ACCOUNTANT" });
   mocks.requireAuth.mockResolvedValue({ id: "u1", role: "ACCOUNTANT" });
   mocks.canActInTreasuryCompany.mockReturnValue(true);
-  // 3900 أرصدة افتتاحية / 2100 مستحق للمستثمرين
-  mocks.tx.account.findFirst.mockImplementation(async ({ where }: { where: { code: string } }) => ({
-    id: where.code === "3900" ? "acc-3900" : "acc-2100",
-  }));
+  // 1950 مساهمات مستثمرين بدون خزينة / 2100 مستحق للمستثمرين
+  mocks.tx.account.findFirst.mockImplementation(async ({ where }: { where: { code: string } }) =>
+    where.code === "1950" ? { id: "acc-1950" } : where.code === "2100" ? { id: "acc-2100" } : null,
+  );
 });
 
 describe("POST /api/investors — contribution without treasury", () => {
@@ -90,7 +90,7 @@ describe("POST /api/investors — contribution without treasury", () => {
     expect(entry.data.referenceType).toBe("INVESTOR_CAPITAL_OPENING");
     const lines = entry.data.items.create;
     expect(lines).toEqual([
-      { accountId: "acc-3900", debit: 500000, credit: 0 },
+      { accountId: "acc-1950", debit: 500000, credit: 0 },
       { accountId: "acc-2100", debit: 0, credit: 500000 },
     ]);
   });
@@ -121,14 +121,29 @@ describe("POST /api/investors — contribution without treasury", () => {
 });
 
 describe("postOpeningCapitalEntry", () => {
-  const fakeTx = () => {
+  const fakeTx = (options: { hasHolding?: boolean; hasPayable?: boolean } = {}) => {
+    const { hasHolding = true, hasPayable = true } = options;
     const created: unknown[] = [];
+    const accountCreates: unknown[] = [];
     return {
       created,
+      accountCreates,
       tx: {
         account: {
           findFirst: async ({ where }: { where: { code: string } }) =>
-            where.code === "3900" ? { id: "acc-3900" } : where.code === "2100" ? { id: "acc-2100" } : null,
+            where.code === "1950"
+              ? hasHolding
+                ? { id: "acc-1950" }
+                : null
+              : where.code === "2100"
+                ? hasPayable
+                  ? { id: "acc-2100" }
+                  : null
+                : null,
+          create: async (args: unknown) => {
+            accountCreates.push(args);
+            return { id: "acc-1950-new" };
+          },
         },
         journalEntry: {
           create: async (args: unknown) => {
@@ -141,11 +156,27 @@ describe("postOpeningCapitalEntry", () => {
     };
   };
 
-  it("refuses instead of guessing when the chart has no opening-balances account", async () => {
-    const tx = {
-      account: { findFirst: async () => null },
-      journalEntry: { create: async () => ({ id: "x" }), count: async () => 0 },
-    };
+  it("opens «مساهمات مستثمرين بدون خزينة» itself when the company chart lacks it", async () => {
+    const { tx, accountCreates, created } = fakeTx({ hasHolding: false });
+    const id = await postOpeningCapitalEntry(tx as never, {
+      companyId: "c1",
+      investorId: "inv-1",
+      investorName: "مستثمر",
+      amount: 1000,
+    });
+    expect(id).toBe("je-9");
+    expect(accountCreates).toHaveLength(1);
+    expect((accountCreates[0] as { data: Record<string, unknown> }).data).toMatchObject({
+      code: "1950",
+      name: "مساهمات مستثمرين بدون خزينة",
+      accountType: "ASSET",
+    });
+    const entry = created[0] as { data: { items: { create: { accountId: string; debit: number }[] } } };
+    expect(entry.data.items.create[0]).toMatchObject({ accountId: "acc-1950-new", debit: 1000 });
+  });
+
+  it("refuses instead of guessing when the investor payable account is missing", async () => {
+    const { tx } = fakeTx({ hasPayable: false });
     await expect(
       postOpeningCapitalEntry(tx as never, {
         companyId: "c1",
@@ -153,7 +184,7 @@ describe("postOpeningCapitalEntry", () => {
         investorName: "مستثمر",
         amount: 1000,
       }),
-    ).rejects.toThrow(/أرصدة افتتاحية/);
+    ).rejects.toThrow(/مستحق للمستثمرين/);
   });
 
   it("books nothing for a zero amount", async () => {

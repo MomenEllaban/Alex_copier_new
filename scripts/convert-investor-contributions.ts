@@ -58,7 +58,7 @@ async function numbersFor(companyId: string, companyName: string): Promise<Compa
   });
 
   const accounts = await prisma.account.findMany({
-    where: { companyId, code: { in: ["1001", "2100", "3900"] } },
+    where: { companyId, code: { in: ["1001", "2100", "3900", "1950"] } },
     select: { id: true, code: true, name: true },
     orderBy: { code: "asc" },
   });
@@ -102,6 +102,31 @@ function printNumbers(label: string, numbers: CompanyNumbers) {
     (Math.abs(numbers.trial.debit - numbers.trial.credit) < 0.005 ? " — متوازن" : " — غير متوازن"));
 }
 
+/**
+ * المستثمرون اللي عليهم مبلغ. عمود نوع المساهمة بيوصل مع الميجريشن، فقبل ما يتنفذ
+ * على قاعدة لسه ما اترحّلش عليها (زي كابا) بنقرا الأعمدة القديمة بس ونعتبر
+ * النوع مش مسجّل — وده بالظبط معنى الصفوف القديمة.
+ */
+async function loadInvestors(companyId: string): Promise<
+  { id: string; name: string; investedAmount: number; capitalContributionType: string | null }[]
+> {
+  try {
+    return await prisma.investor.findMany({
+      where: { companyId, investedAmount: { gt: 0 } },
+      select: { id: true, name: true, investedAmount: true, capitalContributionType: true },
+      orderBy: { name: "asc" },
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code !== "P2022") throw error;
+    const rows = await prisma.$queryRaw<{ id: string; name: string; investedAmount: number }[]>`
+      SELECT "id", "name", "investedAmount"
+      FROM "Investor"
+      WHERE "companyId" = ${companyId} AND "investedAmount" > 0
+      ORDER BY "name" ASC`;
+    return rows.map((row) => ({ ...row, capitalContributionType: null }));
+  }
+}
+
 async function main() {
   const companies = await prisma.company.findMany({
     where: companyArg
@@ -132,14 +157,21 @@ async function main() {
     const before = await numbersFor(company.id, name);
     printNumbers("قبل التحويل", before);
 
-    const investors = await prisma.investor.findMany({
-      where: { companyId: company.id, investedAmount: { gt: 0 } },
-      select: { id: true, name: true, investedAmount: true, capitalContributionType: true },
-      orderBy: { name: "asc" },
-    });
+    const investors = await loadInvestors(company.id);
 
     let converted = 0;
     let reversed = 0;
+    // ما هيحصل لو اتنفذت — بيتجمع وانت بتمشي، وبيتطبع في الآخر في المعاينة بس.
+    let convertedTotal = 0;
+    let receiptsTotal = 0;
+    const receiptsByTreasury = new Map<string, number>();
+    const treasuryNames = new Map<string, string>();
+    for (const treasury of await prisma.treasury.findMany({
+      where: { companyId: company.id },
+      select: { id: true, name: true },
+    })) {
+      treasuryNames.set(treasury.id, treasury.name);
+    }
     for (const investor of investors) {
       const receipts = await prisma.treasuryTransaction.findMany({
         where: {
@@ -149,7 +181,13 @@ async function main() {
           direction: "IN",
           voucherType: "RECEIPT",
         },
-        select: { id: true, amount: true, voucherNumber: true, reversedTransactionId: true },
+        select: {
+          id: true,
+          amount: true,
+          voucherNumber: true,
+          reversedTransactionId: true,
+          treasuryId: true,
+        },
         orderBy: { transactionDate: "asc" },
       });
       const reversedOriginals = new Set(
@@ -169,7 +207,19 @@ async function main() {
           (live.length ? ` (${live.map((r) => r.voucherNumber).join(", ")})` : ""),
       );
 
-      if (!APPLY) continue;
+      if (!APPLY) {
+        convertedTotal = money(convertedTotal + Number(investor.investedAmount));
+        for (const receipt of live) {
+          receiptsTotal = money(receiptsTotal + Number(receipt.amount));
+          receiptsByTreasury.set(
+            receipt.treasuryId,
+            money((receiptsByTreasury.get(receipt.treasuryId) ?? 0) + Number(receipt.amount)),
+          );
+        }
+        converted += 1;
+        reversed += live.length;
+        continue;
+      }
 
       await runWithAuditStore(() =>
         auditTransaction(async (tx) => {
@@ -196,6 +246,26 @@ async function main() {
     if (APPLY) {
       console.log(`\n  اتحوّل ${converted} مستثمر، واتعكس ${reversed} سند استلام نقدية.`);
       printNumbers("بعد التحويل", await numbersFor(company.id, name));
+    } else if (converted > 0) {
+      const account = (code: string) => before.accounts.find((a) => a.code === code)?.balance ?? 0;
+      console.log(`\n  == لو اتنفذت — ${name}`);
+      console.log(`  هيتحوّل ${converted} مستثمر بإجمالي ${convertedTotal}، وهيتعكس ${reversed} استلام نقدي بإجمالي ${receiptsTotal}.`);
+      for (const [treasuryId, amount] of receiptsByTreasury) {
+        const treasury = before.treasuries.find((t) => t.name === (treasuryNames.get(treasuryId) ?? ""));
+        const current = treasury?.balance ?? 0;
+        console.log(`  خزينة ${treasuryNames.get(treasuryId) ?? treasuryId}: ${current} ← ${money(current - amount)}`);
+      }
+      console.log(`  1001 الصندوق: ${account("1001")} ← ${money(account("1001") - receiptsTotal)}`);
+      console.log(`  2100 مستحق للمستثمرين: ${account("2100")} ← ${money(account("2100") + receiptsTotal - convertedTotal)}`);
+      console.log(
+        `  1950 مساهمات مستثمرين بدون خزينة: ${account("1950")} ← ${money(account("1950") + convertedTotal)}` +
+          (before.accounts.some((a) => a.code === "1950") ? "" : " (الحساب هيتعمل مع الرفع)"),
+      );
+      console.log(`  3900 أرصدة افتتاحية: ${account("3900")} (ما بيتحركش في التحويل)`);
+      console.log(
+        `  الميزان: ${before.trial.debit} ← ${money(before.trial.debit + convertedTotal)} / ` +
+          `${before.trial.credit} ← ${money(before.trial.credit + convertedTotal)} — هيفضل متوازن`,
+      );
     }
   }
 

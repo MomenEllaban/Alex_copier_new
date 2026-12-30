@@ -62,7 +62,7 @@ export async function previewUpdateInvestor(input: UpdateInvestorInput): Promise
         before: "—",
         after:
           result.contributionType === "OPENING"
-            ? "قيد أرصدة افتتاحية / مستحق للمستثمرين"
+            ? "قيد مساهمات مستثمرين بدون خزينة / مستحق للمستثمرين"
             : result.receiptNumber
               ? `سند ${result.receiptNumber} — ${result.treasuryName ?? ""}`.replace(/\s+/g, " ").trim()
               : "هيتسجل في خزينة الشركة",

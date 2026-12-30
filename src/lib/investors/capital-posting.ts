@@ -31,7 +31,8 @@ export function contributionTypeOf(value: unknown): ContributionType | null {
 export const INVESTOR_OPENING_REF = "INVESTOR_CAPITAL_OPENING";
 export const INVESTOR_OPENING_REVERSAL_REF = "INVESTOR_CAPITAL_OPENING_REVERSAL";
 
-const OPENING_EQUITY_CODE = "3900";
+const OPENING_HOLDING_CODE = "1950";
+const OPENING_HOLDING_NAME = "مساهمات مستثمرين بدون خزينة";
 const INVESTOR_PAYABLE_CODE = "2100";
 
 type Tx = Prisma.TransactionClient;
@@ -50,12 +51,43 @@ async function accountByCode(tx: Tx, companyId: string, code: string, label: str
 }
 
 /**
+ * «مساهمات مستثمرين بدون خزينة» — created on first use when a company's chart
+ * does not have it yet, the way «إيرادات أخرى» is.
+ *
+ * It is part of the standard chart, so a new company gets it; an older company
+ * gets it the first time a contribution without a treasury posts, which is
+ * better than refusing the save and sending the accountant to build an account
+ * the feature needs.
+ */
+async function ensureOpeningHoldingAccount(tx: Tx, companyId: string): Promise<string> {
+  const existing = await tx.account.findFirst({
+    where: { companyId, code: OPENING_HOLDING_CODE, isActive: true },
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+  const created = await tx.account.create({
+    data: {
+      companyId,
+      code: OPENING_HOLDING_CODE,
+      name: OPENING_HOLDING_NAME,
+      accountType: "ASSET",
+      isActive: true,
+    },
+    select: { id: true },
+  });
+  return created.id;
+}
+
+/**
  * Books an investor contribution that never passed through the treasury:
- * «أرصدة افتتاحية» debited, «مستحق للمستثمرين» credited, and no voucher.
+ * «مساهمات مستثمرين بدون خزينة» debited, «مستحق للمستثمرين» credited, and no
+ * voucher.
  *
  * The treasury and account 1001 keep the figure they had, which is the whole
  * point: the money was spent on the business long ago, so showing it as cash in
- * the box would overstate the cash for as long as the box exists.
+ * the box would overstate the cash for as long as the box exists. The debit side
+ * is its own account, not «أرصدة افتتاحية», so the reader sees the money by name
+ * and the equity opening balance keeps its normal credit side.
  */
 export async function postOpeningCapitalEntry(
   tx: Tx,
@@ -71,7 +103,7 @@ export async function postOpeningCapitalEntry(
   const amount = Math.round((Number(input.amount) || 0) * 100) / 100;
   if (amount <= 0) return null;
 
-  const equityId = await accountByCode(tx, input.companyId, OPENING_EQUITY_CODE, "حساب أرصدة افتتاحية (3900)");
+  const holdingId = await ensureOpeningHoldingAccount(tx, input.companyId);
   const payableId = await accountByCode(tx, input.companyId, INVESTOR_PAYABLE_CODE, "حساب مستحق للمستثمرين (2100)");
 
   const reason = input.reason?.trim();
@@ -82,7 +114,7 @@ export async function postOpeningCapitalEntry(
     referenceType: INVESTOR_OPENING_REF,
     referenceId: input.investorId,
     lines: [
-      { accountId: equityId, debit: amount, credit: 0 },
+      { accountId: holdingId, debit: amount, credit: 0 },
       { accountId: payableId, debit: 0, credit: amount },
     ],
   });

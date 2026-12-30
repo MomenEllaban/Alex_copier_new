@@ -41,7 +41,7 @@ export async function previewCreateInvestor(input: CreateInvestorInput): Promise
           after: CONTRIBUTION_TYPE_LABELS[result.contributionType],
           note:
             result.contributionType === "OPENING"
-              ? "الفلوس مش هتدخل الخزينة: القيد مدين «أرصدة افتتاحية» / دائن «مستحق للمستثمرين»"
+              ? "الفلوس مش هتدخل الخزينة: القيد مدين «مساهمات مستثمرين بدون خزينة» (1950) / دائن «مستحق للمستثمرين»"
               : result.contributionType === "CASH"
                 ? "الفلوس هتدخل الخزينة بسند قبض، والقيد مدين الخزينة / دائن «مستحق للمستثمرين»"
                 : "المبلغ هيتسجل على كارت المستثمر بس، من غير أي قيد",
@@ -52,7 +52,7 @@ export async function previewCreateInvestor(input: CreateInvestorInput): Promise
           after: receiptsCapital
             ? `سند ${result.capitalReceiptNumber ?? ""} — ${treasury?.name ?? ""}`.replace(/\s+/g, " ").trim()
             : postsOpening
-              ? "مفيش حركة خزينة — قيد أرصدة افتتاحية بس"
+              ? "مفيش حركة خزينة — قيد على حساب المساهمات بدون خزينة بس"
               : "مفيش — المبلغ مش بيتسجل في الدفاتر",
           note: receiptsCapital
             ? "رأس المال هيزود الخزينة بالمبلغ ده في نفس الحفظ"
