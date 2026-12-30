@@ -680,6 +680,16 @@
       "ownership": "Total Ownership %"
     },
     "capitalTreasury": "Treasury the capital entered *"
+,
+    "contributionType": "Contribution type",
+    "contributionTypeCash": "Cash contribution (enters the treasury)",
+    "contributionTypeOpening": "Contribution without treasury (opening balance)",
+    "contributionTypeNone": "Recorded on the card only, no posting",
+    "contributionTypeCashHint": "The money really reached the treasury: a receipt voucher is posted, debiting the treasury and crediting what the company owes the investor. The treasury rises by the amount.",
+    "contributionTypeOpeningHint": "The money is not in the treasury (it was spent on the business before the system): the entry debits opening balances and credits what the company owes the investor, and neither the treasury nor cash account 1001 moves.",
+    "contributionTypeChangeReason": "Reason for changing the contribution type",
+    "contributionTypeChangeReasonPlaceholder": "For example: it was recorded as cash by mistake and the money is not in the treasury",
+    "contributionTypeChangeHint": "Changing the type is not a silent edit: the old contribution is closed out with a reversing entry carrying the reason you write, and the full amount is recorded again under the new type."
   },
   "serviceRequests": {
     "title": "Service Requests",
@@ -4864,6 +4874,10 @@
     "codeLabel": "Code",
     "sumPaidOut": "Total paid out (debit)",
     "capitalLabel": "Capital",
+    "contributionTypeLabel": "Contribution type",
+    "contributionCash": "Cash contribution (entered the treasury)",
+    "contributionOpening": "Contribution without treasury (opening balance)",
+    "contributionNone": "Recorded on the card only, no posting",
     "monthlyProfitLabel": "Monthly profit",
     "supplierFooter": "Issued from Alex Copier ERP — a credit balance is owed to the supplier.",
     "investorFooter": "Issued from Alex Copier ERP — a credit balance is owed to the investor.",

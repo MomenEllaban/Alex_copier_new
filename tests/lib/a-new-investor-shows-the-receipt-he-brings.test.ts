@@ -29,14 +29,22 @@ describe("a new investor", () => {
   });
 
   it("names the treasury and the voucher the capital lands as", () => {
-    expect(preview).toContain("سند قبض رأس المال");
+    expect(preview).toContain("سند ${result.capitalReceiptNumber");
     expect(preview).toContain("capitalReceiptNumber");
     expect(preview).toContain("خزينة");
     expect(service).toContain('voucherType: "RECEIPT"');
   });
 
   it("says when the capital is not going into a treasury at all", () => {
-    expect(preview).toContain("المبلغ مش داخل الخزينة");
+    expect(preview).toContain("قيد أرصدة افتتاحية");
+    expect(preview).toContain("الخزينة وحساب الصندوق 1001 هيفضلوا زي ما هما");
+  });
+
+  it("offers the two contribution types and posts the opening one without cash", () => {
+    expect(page).toContain('option value="CASH"');
+    expect(page).toContain('option value="OPENING"');
+    expect(service).toContain("postOpeningCapitalEntry");
+    expect(service).toContain('contributionType === "OPENING"');
   });
 
   it("keeps the zero-monthly-profit warning in front of the reader", () => {

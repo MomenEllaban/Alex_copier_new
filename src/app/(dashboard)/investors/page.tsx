@@ -96,6 +96,8 @@ interface Investor {
   company?: { id: string; name: string; nameAr?: string | null } | null;
   investedAmount: number;
   monthlyProfit: number;
+  /** CASH = دخلت الخزينة، OPENING = بدون خزينة (رصيد افتتاحي)، null = مسجّلة على الكارت بس. */
+  capitalContributionType?: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;
@@ -114,8 +116,9 @@ const emptyForm = {
   investedAmount: "",
   monthlyProfit: "",
   isActive: true,
-  postCapitalReceipt: true,
+  contributionType: "CASH",
   treasuryId: "",
+  typeChangeReason: "",
 };
 
 const ALL_TAB = "";
@@ -243,8 +246,9 @@ export default function InvestorsPage() {
       investedAmount: String(investor.investedAmount ?? 0),
       monthlyProfit: String(investor.monthlyProfit ?? 0),
       isActive: investor.isActive,
-      postCapitalReceipt: true,
+      contributionType: investor.capitalContributionType || "CASH",
       treasuryId: "",
+      typeChangeReason: "",
     });
     setShowForm(true);
   };
@@ -499,8 +503,14 @@ export default function InvestorsPage() {
         investedAmount: form.investedAmount ? parseFloat(form.investedAmount) : 0,
         monthlyProfit: form.monthlyProfit.trim() !== "" ? parseFloat(form.monthlyProfit) : 0,
         ...(editingInvestor ? { isActive: form.isActive } : {}),
-        postCapitalReceipt: form.postCapitalReceipt,
-        ...(form.postCapitalReceipt && !editingInvestor && form.treasuryId ? { treasuryId: form.treasuryId } : {}),
+        // The type travels only when it is new or when it really changed: an
+        // edit that never touches it must not look like a change of type.
+        ...(!editingInvestor || form.contributionType !== (editingInvestor.capitalContributionType || "CASH")
+          ? { contributionType: form.contributionType }
+          : {}),
+        postCapitalReceipt: form.contributionType === "CASH",
+        ...(form.contributionType === "CASH" && form.treasuryId ? { treasuryId: form.treasuryId } : {}),
+        ...(form.typeChangeReason.trim() ? { reason: form.typeChangeReason.trim() } : {}),
       };
 
       const url = editingInvestor ? `/api/investors/${editingInvestor.id}` : "/api/investors";
@@ -513,7 +523,8 @@ export default function InvestorsPage() {
       const changesMoney =
         !editingInvestor ||
         Number(payload.investedAmount) !== Number(editingInvestor.investedAmount ?? 0) ||
-        Number(payload.monthlyProfit) !== Number(editingInvestor.monthlyProfit ?? 0);
+        Number(payload.monthlyProfit) !== Number(editingInvestor.monthlyProfit ?? 0) ||
+        form.contributionType !== (editingInvestor.capitalContributionType || "CASH");
       if (changesMoney && !previewShown) {
         const previewRes = await fetch(url, {
           method,
@@ -788,18 +799,32 @@ export default function InvestorsPage() {
                   {t("ui.recordedCapitalP1EgpReducing", { p1: money(editingInvestor?.investedAmount ?? 0) })}
                 </p>
               )}
-              <label className="flex items-start gap-2 pt-1 text-xs leading-5 text-slate-600">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4"
-                  checked={form.postCapitalReceipt}
-                  onChange={(e) => setField("postCapitalReceipt", e.target.checked)}
-                />
-                <span>{t("ui.recordAReceiptVoucherFor")}</span>
-              </label>
-              {/* Capital is real cash: the treasury it lands in is chosen here,
-                  never a silent default. The server refuses the save without it. */}
-              {form.postCapitalReceipt && !editingInvestor && (
+              {/* How the money is recorded is the accountant's choice, not a
+                  default: cash that reached the box posts a receipt, and money
+                  spent on the business before the system existed posts opening
+                  balances without touching the box. */}
+              <div className="space-y-1.5 pt-1">
+                <label htmlFor="contributionType" className="block text-sm font-medium text-slate-700">
+                  {t("investors.contributionType")}
+                </label>
+                <select
+                  id="contributionType"
+                  className={inp}
+                  value={form.contributionType}
+                  onChange={(e) => setField("contributionType", e.target.value)}
+                >
+                  <option value="CASH">{t("investors.contributionTypeCash")}</option>
+                  <option value="OPENING">{t("investors.contributionTypeOpening")}</option>
+                </select>
+                <p className="text-xs leading-5 text-slate-500">
+                  {form.contributionType === "OPENING"
+                    ? t("investors.contributionTypeOpeningHint")
+                    : t("investors.contributionTypeCashHint")}
+                </p>
+              </div>
+              {/* Cash capital lands in a treasury the accountant names, never a
+                  silent default. The server refuses the save without it. */}
+              {form.contributionType === "CASH" && (
                 <div className="space-y-1.5 pt-1">
                   <label htmlFor="capitalTreasury" className="block text-sm font-medium text-slate-700">{t("investors.capitalTreasury")}</label>
                   <select id="capitalTreasury"
@@ -819,6 +844,28 @@ export default function InvestorsPage() {
                   </select>
                 </div>
               )}
+              {/* Changing the type of a recorded contribution is a correction,
+                  not a switch: it needs the reason that goes on the reversal. */}
+              {editingInvestor &&
+                Number(editingInvestor.investedAmount ?? 0) > 0 &&
+                form.contributionType !== (editingInvestor.capitalContributionType || "CASH") && (
+                  <div className="space-y-1.5 pt-1">
+                    <label htmlFor="typeChangeReason" className="block text-sm font-medium text-slate-700">
+                      {t("investors.contributionTypeChangeReason")} *
+                    </label>
+                    <input
+                      id="typeChangeReason"
+                      type="text"
+                      className={inp}
+                      value={form.typeChangeReason}
+                      onChange={(e) => setField("typeChangeReason", e.target.value)}
+                      placeholder={t("investors.contributionTypeChangeReasonPlaceholder")}
+                    />
+                    <p className="text-xs leading-5 text-amber-700">
+                      {t("investors.contributionTypeChangeHint")}
+                    </p>
+                  </div>
+                )}
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <label className="block text-sm font-medium text-slate-700">
@@ -918,6 +965,26 @@ export default function InvestorsPage() {
                 <div>
                   <span className="text-xs text-slate-500">{t("investors.investedAmount")}</span>
                   <div className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: money(viewingInvestor.investedAmount) })}</div>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500">{t("investors.contributionType")}</span>
+                  <div>
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        viewingInvestor.capitalContributionType === "CASH"
+                          ? "bg-sky-100 text-sky-700"
+                          : viewingInvestor.capitalContributionType === "OPENING"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {viewingInvestor.capitalContributionType === "CASH"
+                        ? t("investors.contributionTypeCash")
+                        : viewingInvestor.capitalContributionType === "OPENING"
+                          ? t("investors.contributionTypeOpening")
+                          : t("investors.contributionTypeNone")}
+                    </span>
+                  </div>
                 </div>
                 <div>
                   <span className="text-xs text-slate-500">{t("investors.monthlyProfit")}</span>

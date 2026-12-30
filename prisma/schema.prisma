@@ -660,6 +660,12 @@ model Investor {
   companyId      String?
   // Total amount this investor put in (رأس المال / المبلغ المدفوع).
   investedAmount Float    @default(0)
+  // How that amount was recorded. "CASH": a receipt voucher put it in a treasury
+  // and the books post cash against the payable. "OPENING": the money was spent
+  // on the business before the system existed, so the books post opening balances
+  // against the payable and no treasury moves. NULL: written on the card only,
+  // which is how rows made before this choice existed behave.
+  capitalContributionType String?
   // Legacy ownership percentage. No longer read or written by the app: profit
   // sharing is agreed as monthlyProfit per investor. The column is kept so
   // existing data is not dropped.

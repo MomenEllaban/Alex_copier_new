@@ -1,14 +1,15 @@
 import { previewInRollback } from "@/lib/preview";
 import { createInvestor, type CreateInvestorInput } from "@/lib/investors/create-investor";
+import { CONTRIBUTION_TYPE_LABELS } from "@/lib/investors/capital-posting";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 /**
  * What registering an investor will do, before it does it.
  *
- * Two things happen at once: the record appears, and — when he brought capital
- * and the receipt box is ticked — a receipt voucher puts that capital into a
- * chosen treasury. The dialog only said "add"; now the window names the treasury
- * and the amount the money lands as, from the save's own run.
+ * Two things happen at once: the record appears, and the capital is recorded the
+ * way the accountant chose — a receipt voucher into a chosen treasury, or
+ * opening balances with no treasury movement at all. The window names which one,
+ * the amount, and the treasury when there is one, from the save's own run.
  */
 export async function previewCreateInvestor(input: CreateInvestorInput): Promise<ImpactPreview> {
   return previewInRollback<ImpactPreview>(async (tx) => {
@@ -23,6 +24,7 @@ export async function previewCreateInvestor(input: CreateInvestorInput): Promise
       : null;
 
     const receiptsCapital = result.capitalReceiptId !== null;
+    const postsOpening = result.capitalEntryId !== null;
 
     return {
       kind: "مستثمر جديد",
@@ -34,14 +36,29 @@ export async function previewCreateInvestor(input: CreateInvestorInput): Promise
       ],
       effects: [
         {
-          label: receiptsCapital ? "سند قبض رأس المال" : "سند قبض رأس المال",
+          label: "نوع المساهمة",
+          before: "—",
+          after: CONTRIBUTION_TYPE_LABELS[result.contributionType],
+          note:
+            result.contributionType === "OPENING"
+              ? "الفلوس مش هتدخل الخزينة: القيد مدين «أرصدة افتتاحية» / دائن «مستحق للمستثمرين»"
+              : result.contributionType === "CASH"
+                ? "الفلوس هتدخل الخزينة بسند قبض، والقيد مدين الخزينة / دائن «مستحق للمستثمرين»"
+                : "المبلغ هيتسجل على كارت المستثمر بس، من غير أي قيد",
+        },
+        {
+          label: "أثر رأس المال على الخزينة",
           before: "—",
           after: receiptsCapital
             ? `سند ${result.capitalReceiptNumber ?? ""} في خزينة ${treasury?.name ?? ""}`.replace(/\s+/g, " ").trim()
-            : "مفيش — المبلغ مش داخل الخزينة",
+            : postsOpening
+              ? "مفيش حركة خزينة — قيد أرصدة افتتاحية بس"
+              : "مفيش — المبلغ مش بيتسجل في الدفاتر",
           note: receiptsCapital
             ? "رأس المال هيزود الخزينة بالمبلغ ده في نفس الحفظ"
-            : "علامة سند القبض مش مختارة، فالمبلغ بيتسجل كرأس مال قديم ومش بيدخل الخزينة",
+            : postsOpening
+              ? "الخزينة وحساب الصندوق 1001 هيفضلوا زي ما هما"
+              : "المبلغ مسجّل على الكارت بس، ومش بيظهر في أي حساب",
         },
         {
           label: "حصة المستثمر من توزيع الأرباح",

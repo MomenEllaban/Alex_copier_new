@@ -1,14 +1,17 @@
 import { previewInRollback } from "@/lib/preview";
 import { updateInvestor, type UpdateInvestorInput } from "@/lib/investors/update-investor";
+import { CONTRIBUTION_TYPE_LABELS } from "@/lib/investors/capital-posting";
 import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
 
 /**
  * What editing an investor will do, before it does it.
  *
  * Two figures can change: his capital, and the monthly profit his share of every
- * future distribution is computed from. Raising the capital also posts a receipt
- * into the company's main treasury. The window shows the old and the new figure
- * and, when money moves, the treasury and the voucher it lands as.
+ * future distribution is computed from. Raising the capital follows the
+ * contribution type — a receipt into a treasury, or an opening-balances entry
+ * with no treasury movement. Changing the type of a recorded contribution closes
+ * out what it posted and posts the full amount again, and the window says so
+ * before anything moves.
  */
 export async function previewUpdateInvestor(input: UpdateInvestorInput): Promise<ImpactPreview> {
   return previewInRollback<ImpactPreview>(async (tx) => {
@@ -20,6 +23,7 @@ export async function previewUpdateInvestor(input: UpdateInvestorInput): Promise
     const profitBefore = money(Number(input.current.monthlyProfit) || 0);
     const profitAfter = money(Number(result.investor.monthlyProfit) || 0);
     const raisesCapital = result.additionalCapital > 0;
+    const typeChanged = result.typeChangedFrom !== null;
 
     const effects: ImpactPreview["effects"] = [
       {
@@ -28,7 +32,9 @@ export async function previewUpdateInvestor(input: UpdateInvestorInput): Promise
         after: capitalAfter,
         format: "money",
         note: raisesCapital
-          ? "الزيادة بتتسجل بسند قبض في خزينة الشركة"
+          ? result.contributionType === "OPENING"
+            ? "الزيادة بتتسجل بقيد أرصدة افتتاحية — مفيش حركة خزينة"
+            : "الزيادة بتتسجل بسند قبض في خزينة الشركة"
           : "رأس المال ما قلش — التخفيض محتاج سند صرف من الخزينة",
       },
       {
@@ -40,14 +46,30 @@ export async function previewUpdateInvestor(input: UpdateInvestorInput): Promise
       },
     ];
 
+    if (typeChanged) {
+      effects.push({
+        label: "نوع المساهمة",
+        before: CONTRIBUTION_TYPE_LABELS[result.typeChangedFrom as keyof typeof CONTRIBUTION_TYPE_LABELS],
+        after: CONTRIBUTION_TYPE_LABELS[result.contributionType],
+        note:
+          "المساهمة القديمة بتتقفل بقيد عكسي بالسبب اللي كتبته، والمبلغ كله بيتسجل من جديد بالنوع الجديد — مفيش حذف",
+      });
+    }
+
     if (raisesCapital) {
       effects.push({
-        label: "سند قبض رأس المال الإضافي",
+        label: result.contributionType === "OPENING" ? "قيد رأس المال الإضافي" : "سند قبض رأس المال الإضافي",
         before: "—",
-        after: result.receiptNumber
-          ? `سند ${result.receiptNumber} في خزينة ${result.treasuryName ?? ""}`.replace(/\s+/g, " ").trim()
-          : "هيتسجل في خزينة الشركة",
-        note: "الخزينة هتزيد بالمبلغ ده في نفس الحفظ",
+        after:
+          result.contributionType === "OPENING"
+            ? "قيد أرصدة افتتاحية / مستحق للمستثمرين"
+            : result.receiptNumber
+              ? `سند ${result.receiptNumber} في خزينة ${result.treasuryName ?? ""}`.replace(/\s+/g, " ").trim()
+              : "هيتسجل في خزينة الشركة",
+        note:
+          result.contributionType === "OPENING"
+            ? "الخزينة وحساب الصندوق 1001 مش بيتحركوا"
+            : "الخزينة هتزيد بالمبلغ ده في نفس الحفظ",
       });
     }
 

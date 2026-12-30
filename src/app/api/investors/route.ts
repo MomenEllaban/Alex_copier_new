@@ -7,7 +7,9 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { createInvestor } from "@/lib/investors/create-investor";
 import { previewCreateInvestor } from "@/lib/investors/preview-create-investor";
+import { contributionTypeOf, type ContributionType } from "@/lib/investors/capital-posting";
 import { canActInTreasuryCompany, reportCompanyIds, type CompanyScopedActor } from "@/lib/company-scope";
+import { AccountingError } from "@/lib/accounting/journal";
 
 export const dynamic = "force-dynamic";
 
@@ -129,18 +131,26 @@ async function POST__raw(request: Request) {
     // warning instead of an error, because the record itself is valid.
     const monthlyProfit = Math.max(0, num(body.monthlyProfit, 0));
 
+    // How the capital is recorded: cash that reached the box, or an opening
+    // balance for money spent on the business before the system existed. The
+    // old tick box still answers when the screen sends no type, so older callers
+    // keep their behaviour.
+    const requestedType = contributionTypeOf(body.contributionType);
+    const contributionType: ContributionType = investedAmount > 0
+      ? requestedType ?? (body.postCapitalReceipt === false ? "NONE" : "CASH")
+      : "NONE";
+
     // The capital receipt moves real money, so the treasury it lands in is the
     // accountant's choice, never a silent default: recording 10,000 of capital
     // into the company's own cash box is a mistake nobody sees until the
     // reconciliation. Asked for before the transaction so the answer is a
     // plain 400 instead of a rollback.
-    const postCapitalReceipt = body.postCapitalReceipt !== false;
     let capitalTreasuryId: string | null = null;
-    if (investedAmount > 0 && postCapitalReceipt) {
+    if (investedAmount > 0 && contributionType === "CASH") {
       const requestedTreasuryId = typeof body.treasuryId === "string" ? body.treasuryId.trim() : "";
       if (!requestedTreasuryId) {
         return NextResponse.json(
-          { error: "اختر الخزينة اللي رأس المال دخلها، أو شيل علامة سند القبض لو المبلغ قديم ومش داخل الخزينة.", code: "TREASURY_REQUIRED" },
+          { error: "اختر الخزينة اللي رأس المال دخلها، أو اختار «مساهمة بدون خزينة (رصيد افتتاحي)» لو الفلوس مش موجودة في الخزينة.", code: "TREASURY_REQUIRED" },
           { status: 400 }
         );
       }
@@ -163,7 +173,7 @@ async function POST__raw(request: Request) {
       companyId,
       investedAmount,
       monthlyProfit,
-      postCapitalReceipt,
+      contributionType,
       treasuryId: capitalTreasuryId,
       actorId: actor.id,
     };
@@ -190,6 +200,10 @@ async function POST__raw(request: Request) {
     const { warnings, ...record } = investor;
     return NextResponse.json(warnings.length ? { ...record, warnings } : record, { status: 201 });
   } catch (error) {
+    // A missing account is the accountant's to fix, and the message names it.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+    }
     console.error("[investors] POST failed:", error);
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }

@@ -673,6 +673,16 @@
       "ownership": "مجموع نسب الملكية"
     },
     "capitalTreasury": "الخزينة اللي رأس المال دخلها *"
+,
+    "contributionType": "نوع المساهمة",
+    "contributionTypeCash": "مساهمة نقدية (بتدخل الخزينة)",
+    "contributionTypeOpening": "مساهمة بدون خزينة (رصيد افتتاحي)",
+    "contributionTypeNone": "مسجّلة على الكارت بدون ترحيل",
+    "contributionTypeCashHint": "الفلوس دخلت الخزينة فعلًا: بيتعمل سند قبض، والقيد مدين الخزينة / دائن مستحق للمستثمرين. الخزينة بتزيد بالمبلغ.",
+    "contributionTypeOpeningHint": "الفلوس مش موجودة في الخزينة (اتصرفت في الشغل قبل النظام): بيتعمل قيد مدين أرصدة افتتاحية / دائن مستحق للمستثمرين، والخزينة وحساب الصندوق 1001 مش بيتحركوا خالص.",
+    "contributionTypeChangeReason": "سبب تغيير نوع المساهمة",
+    "contributionTypeChangeReasonPlaceholder": "مثال: المساهمة اتسجلت نقدي بالغلط والفلوس مش في الخزينة",
+    "contributionTypeChangeHint": "تغيير النوع مش تعديل صامت: المساهمة القديمة بتتقفل بقيد عكسي بالسبب اللي هتكتبه، والمبلغ كله بيتسجل من جديد بالنوع الجديد."
   },
   "serviceRequests": {
     "title": "طلبات الخدمة",
@@ -4864,6 +4874,10 @@
     "codeLabel": "الكود",
     "sumPaidOut": "إجمالي الدفعات المصروفة (مدين)",
     "capitalLabel": "رأس المال",
+    "contributionTypeLabel": "نوع المساهمة",
+    "contributionCash": "مساهمة نقدية (دخلت الخزينة)",
+    "contributionOpening": "مساهمة بدون خزينة (رصيد افتتاحي)",
+    "contributionNone": "مسجّلة على الكارت بدون ترحيل",
     "monthlyProfitLabel": "الربح الشهري",
     "supplierFooter": "صادر من نظام أليكس كوبير ERP — الرصيد الدائن يعني مستحق للمورد.",
     "investorFooter": "صادر من نظام أليكس كوبير ERP — الرصيد الدائن يعني مستحق للمستثمر.",

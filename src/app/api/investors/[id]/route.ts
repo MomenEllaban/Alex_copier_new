@@ -10,6 +10,13 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { updateInvestor } from "@/lib/investors/update-investor";
 import { previewUpdateInvestor } from "@/lib/investors/preview-update-investor";
+import {
+  contributionTypeOf,
+  INVESTOR_OPENING_REF,
+  INVESTOR_OPENING_REVERSAL_REF,
+  type ContributionType,
+} from "@/lib/investors/capital-posting";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction, voucherEffectCompanyId, writeTreasuryAudit } from "@/lib/treasury";
 import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { crossCompanyResponse } from "@/lib/company-guard";
@@ -140,7 +147,14 @@ async function PUT__raw(
 
     const currentInvestor = await prisma.investor.findUnique({
       where: { id },
-      select: { id: true, name: true, companyId: true, investedAmount: true, monthlyProfit: true },
+      select: {
+        id: true,
+        name: true,
+        companyId: true,
+        investedAmount: true,
+        monthlyProfit: true,
+        capitalContributionType: true,
+      },
     });
     if (!currentInvestor) return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, currentInvestor.companyId)) {
@@ -169,14 +183,26 @@ async function PUT__raw(
       data.investedAmount = nextCapital;
     }
 
-    // Same explicit opt-out as create: historical capital may not have passed
-    // through the treasury, so the caller can record it without a receipt.
-    const postCapitalReceipt = body.postCapitalReceipt !== false;
+    // How this investor's capital is recorded. A caller that sends no type keeps
+    // the type on the row; a row written before the choice existed answers CASH,
+    // which is what raising its capital always did.
+    const storedType = contributionTypeOf(currentInvestor.capitalContributionType);
+    const requestedType = contributionTypeOf(body.contributionType);
+    const contributionType: ContributionType =
+      requestedType ?? storedType ?? (body.postCapitalReceipt === false ? "NONE" : "CASH");
+    // Only an explicit request can change the recorded type; the fallback above
+    // exists so raising capital on an old row still posts what it always did.
+    const requestedContributionType: ContributionType | null = requestedType;
+    const treasuryId = typeof body.treasuryId === "string" && body.treasuryId.trim() ? body.treasuryId.trim() : null;
+    const reason = typeof body.reason === "string" ? body.reason.trim() : null;
 
     const draft = {
       id,
       data,
-      postCapitalReceipt,
+      contributionType,
+      requestedContributionType,
+      treasuryId,
+      reason,
       actorId: actor.id,
       current: {
         id: currentInvestor.id,
@@ -184,6 +210,7 @@ async function PUT__raw(
         companyId: currentInvestor.companyId,
         investedAmount: Number(currentInvestor.investedAmount),
         monthlyProfit: Number(currentInvestor.monthlyProfit),
+        contributionType: storedType,
       },
     };
 
@@ -212,6 +239,18 @@ async function PUT__raw(
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+    }
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error.code === "CAPITAL_TYPE_REASON_REQUIRED" || error.code === "TREASURY_NOT_FOUND")
+    ) {
+      const typed = error as { code: string; message: string };
+      return NextResponse.json({ error: typed.message, code: typed.code }, { status: 400 });
     }
     if (error && typeof error === "object" && "code" in error && error.code === "CAPITAL_COMPANY_MISMATCH") {
       return NextResponse.json(
@@ -319,6 +358,16 @@ async function DELETE__raw(
           },
         });
       }
+      // An opening contribution left no voucher to reverse, so its entry is
+      // closed out here with the same reason: the payable must not outlive the
+      // investor it belongs to.
+      await closeOutJournalEntries(tx as never, {
+        referenceTypes: [INVESTOR_OPENING_REF],
+        referenceId: id,
+        companyId: existing.companyId ?? "",
+        reason: reason.length >= 3 ? reason : "حذف مستثمر",
+        reversalReferenceType: INVESTOR_OPENING_REVERSAL_REF,
+      });
       await tx.investor.delete({ where: { id } });
     }, { timeout: 20000 });
     return NextResponse.json({ message: "تم حذف المستثمر", reversedMovements: postedMovements.length });

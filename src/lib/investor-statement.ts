@@ -23,6 +23,8 @@ export interface InvestorStatementInput {
   companyName?: string | null;
   investedAmount: number;
   monthlyProfit: number;
+  /** CASH = دخلت الخزينة، OPENING = بدون خزينة (رصيد افتتاحي)، null = على الكارت بس. */
+  capitalContributionType?: string | null;
   isActive?: boolean;
   createdAt?: string | Date;
   updatedAt?: string | Date;
@@ -99,6 +101,7 @@ export interface InvestorStatement {
   companyName?: string | null;
   investedAmount: number;
   monthlyProfit: number;
+  capitalContributionType: string | null;
   month: InvestorStatementMonth;
   entries: InvestorStatementEntry[];
   profitsCount: number;
@@ -345,6 +348,7 @@ export function buildInvestorStatement(
     investorName: investor.name,
     companyName: investor.companyName ?? null,
     investedAmount: round2(Number(investor.investedAmount) || 0),
+    capitalContributionType: investor.capitalContributionType ?? null,
     monthlyProfit,
     month: {
       year: asOfYear,
@@ -436,6 +440,15 @@ export function buildInvestorStatementPrintHtml(
     { label: label("print.issuedOn"), value: printDate(generatedAt, lang) },
     { label: labels.currency, value: labels.egp },
     { label: label("print.capitalLabel"), value: printMoney(statement.investedAmount, lang) },
+    {
+      label: label("print.contributionTypeLabel"),
+      value:
+        statement.capitalContributionType === "CASH"
+          ? label("print.contributionCash")
+          : statement.capitalContributionType === "OPENING"
+            ? label("print.contributionOpening")
+            : label("print.contributionNone"),
+    },
     { label: label("print.monthlyProfitLabel"), value: printMoney(statement.monthlyProfit, lang) },
   ];
   if (statement.month.entitlement > 0) {
