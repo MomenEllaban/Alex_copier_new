@@ -4,10 +4,14 @@ import { currentAuditActor, currentAuditTx, isExplicitlyAudited } from "@/lib/au
 import { shortCacheClear } from "@/lib/short-cache";
 import { shouldAuditModel } from "@/lib/audit-skip";
 import { captureDbFailure } from "@/lib/error-capture";
+import { assertLocalDbTarget } from "@/lib/db-target-guard";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
 function createPrismaClient() {
+  // A local run pointed at the client's real database stops here, with the fix
+  // in the message, instead of writing production data by accident.
+  assertLocalDbTarget(process.env.DATABASE_URL);
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
   return new PrismaClient({ adapter });
 }
