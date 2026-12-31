@@ -50,6 +50,9 @@ interface Movement {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  /** From the delete audit row: who cancelled it and why. */
+  deletedByName?: string | null;
+  deleteReason?: string | null;
   engineer?: { id: string; name: string } | null;
   customer?: { id: string; name: string } | null;
   performedBy?: { id: string; name: string } | null;
@@ -153,6 +156,10 @@ export default function WorkshopPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [receiptFilter, setReceiptFilter] = useState("");
+  // The workshop list hid a cancelled movement completely: no filter, no
+  // badge, and nothing saying who cancelled it or why. The treasury screen
+  // already answers that with «عرض المحذوفة», so this is the same control.
+  const [includeDeleted, setIncludeDeleted] = useState(false);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 25;
 
@@ -183,6 +190,7 @@ export default function WorkshopPage() {
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
       if (receiptFilter) params.set("receiptStatus", receiptFilter);
+      if (includeDeleted) params.set("includeDeleted", "true");
       params.set("page", String(page));
       params.set("pageSize", String(PAGE_SIZE));
 
@@ -266,7 +274,7 @@ export default function WorkshopPage() {
     }
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, movementTypeFilter, engineerFilter, customerFilter, dateFrom, dateTo, receiptFilter, page]);
+  }, [search, movementTypeFilter, engineerFilter, customerFilter, dateFrom, dateTo, receiptFilter, includeDeleted, page]);
 
   // ─── Filtering ────────────────────────────────────────────────────────────
 
@@ -631,9 +639,18 @@ export default function WorkshopPage() {
                     className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={includeDeleted}
+                    onChange={(e) => { setIncludeDeleted(e.target.checked); setPage(1); }}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  {t("workshop.movements.showDeleted")}
+                </label>
                 {hasActiveFilters && (
                   <button
-                    onClick={() => { setSearch(""); setMovementTypeFilter(""); setEngineerFilter(""); setCustomerFilter(""); setDateFrom(""); setDateTo(""); setReceiptFilter(""); setPage(1); }}
+                    onClick={() => { setSearch(""); setMovementTypeFilter(""); setEngineerFilter(""); setCustomerFilter(""); setDateFrom(""); setDateTo(""); setReceiptFilter(""); setIncludeDeleted(false); setPage(1); }}
                     className="text-sm text-gray-500 hover:text-gray-700 underline"
                   >
                     {t("common.resetFilters")}
@@ -656,6 +673,7 @@ export default function WorkshopPage() {
                         dateFrom,
                         dateTo,
                         receiptStatus: receiptFilter,
+                        includeDeleted: includeDeleted ? "true" : "",
                         pageSize: 200,
                       },
                       title: t("workshop.title"),
@@ -720,13 +738,31 @@ export default function WorkshopPage() {
                       </tr>
                     )}
                     {pagedMovements.map((m) => (
-                      <tr key={m.id} className="hover:bg-gray-50">
+                      <tr key={m.id} className={m.deletedAt ? "bg-rose-50/40 text-slate-400" : "hover:bg-gray-50"}>
                         <td className="px-3 py-2.5 text-sm whitespace-nowrap">
                           <DateTimeCell value={m.date} />
                         </td>
                         <td className="px-3 py-2.5 text-sm whitespace-nowrap">{m.engineerName || m.engineer?.name || "—"}</td>
                         <td className="px-3 py-2.5 text-sm whitespace-nowrap">{m.customerName || m.customer?.name || "—"}</td>
-                        <td className="px-3 py-2.5 text-sm max-w-[200px] truncate" title={m.description}>{m.description || "—"}</td>
+                        <td className="px-3 py-2.5 text-sm max-w-[260px]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate" title={m.description}>{m.description || "—"}</span>
+                            {m.deletedAt && (
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                                {t("workshop.movements.deleted")}
+                              </span>
+                            )}
+                          </div>
+                          {m.deletedAt && (
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              {t("workshop.movements.deletedLine", {
+                                p1: m.deleteReason || t("workshop.movements.deletedNoReason"),
+                                p2: m.deletedByName || "—",
+                                p3: `${formatEgyptDateTime(m.deletedAt).dateStr} ${formatEgyptDateTime(m.deletedAt).timeStr}`,
+                              })}
+                            </p>
+                          )}
+                        </td>
                         <td className="px-3 py-2.5 text-sm whitespace-nowrap">{m.requestedBy || "—"}</td>
                         <td className="px-3 py-2.5 text-center text-sm">{m.movementType === "SALE" ? "✓" : ""}</td>
                         <td className="px-3 py-2.5 text-center text-sm">{m.movementType === "REPLACEMENT" ? "✓" : ""}</td>
@@ -741,6 +777,8 @@ export default function WorkshopPage() {
                                 {formatEgyptDateTime(m.receivedAt).timeStr}
                               </span>
                             </div>
+                          ) : m.deletedAt ? (
+                            <span className="text-xs text-slate-400">—</span>
                           ) : canEdit ? (
                             <button
                               onClick={() => handleConfirmReceipt(m)}
@@ -753,6 +791,10 @@ export default function WorkshopPage() {
                         </td>
                         <td className="px-3 py-2.5 text-sm">
                           <div className="flex gap-1">
+                            {m.deletedAt ? (
+                              <span className="text-xs text-slate-400">—</span>
+                            ) : (
+                              <>
                             {canEdit && (
                             <button
                               onClick={() => openEditForm(m)}
@@ -762,6 +804,8 @@ export default function WorkshopPage() {
                             </button>
                             )}
                             {canDelete && <RowAction label={t("common.delete")} icon={<Trash2 size={12} />} onClick={() => handleDelete(m)} tone="danger" />}
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>

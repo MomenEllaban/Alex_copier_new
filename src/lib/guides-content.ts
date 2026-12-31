@@ -392,9 +392,11 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "اختار القطعة والكمية والجهاز أو العميل.",
           "اكتب البيان: إصلاح، بيع، أو مرتجع.",
           "راجع رصيد القطعة بعد الحركة.",
+          "لو حركة اتلغت، فعّل «عرض المحذوفة» في الفلاتر: الحركة تظهر بشارة «ملغية» ومعاها سبب الإلغاء ومين لغاها وإمتى، وما ينفعش تتعدل أو يتأكد استلامها تاني.",
         ],
         effects: [
           "خروج القطعة بيقلل رصيد المخزون فوراً.",
+          "الحركة الملغية بتتشال من البيان ومن أرقام الورشة، وبيفضل أثرها في سجل الاعتمادات — و«عرض المحذوفة» هو الطريق الوحيد لرؤيتها بعد كده.",
           "الحركة بتظهر في بيان حركة قطع غيار الورشة.",
           "تبويب «الأجهزة» في شاشة الورشة بيعرض ماكينات الورشة بس — اللي حالتها «تحت الفحص» أو «تحت الصيانة». لو التبويب فاضي، سجّل الماكينة من شاشة الماكينات وغيّر حالتها، والزر جوّه التبويب بيوديك هناك.",
         ],
@@ -2647,6 +2649,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "A part going out reduces stock immediately.",
           "The movement appears in the workshop parts statement.",
+          "A cancelled movement disappears from the statement and from the workshop numbers. Turn on «Show deleted» in the filters to see it again: it carries a «Cancelled» badge with the reason, who cancelled it and when, and it cannot be edited or receipt-confirmed any more.",
         ],
       },
       {

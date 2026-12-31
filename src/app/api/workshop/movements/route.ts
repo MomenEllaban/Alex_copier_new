@@ -38,10 +38,13 @@ async function GET__raw(request: Request) {
     const dateFrom = searchParams.get("dateFrom") || "";
     const dateTo = searchParams.get("dateTo") || "";
     const receiptStatus = searchParams.get("receiptStatus") || "";
+    // «عرض المحذوفة»: the row is soft-deleted, not erased, so the screen can
+    // show it with its badge and the reason it was cancelled.
+    const includeDeleted = searchParams.get("includeDeleted") === "true";
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get("pageSize") || "20", 10)));
 
-    const where: Record<string, unknown> = { deletedAt: null };
+    const where: Record<string, unknown> = includeDeleted ? {} : { deletedAt: null };
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
     if (scopeCompanyId) where.companyId = scopeCompanyId;
 
@@ -100,8 +103,36 @@ async function GET__raw(request: Request) {
     const countOfType = (type: string) =>
       typeRows.find((row) => row.movementType === type)?._count?._all ?? 0;
 
+    // Who cancelled a movement, when, and why: the model keeps no delete
+    // columns, so the guarded delete's audit row is the only record of it. The
+    // rows deleted before this filter existed are covered the same way.
+    const deletedIds = movements.filter((m) => m.deletedAt).map((m) => m.id);
+    const deleteAudits = deletedIds.length
+      ? await prisma.approvalLog.findMany({
+          where: { entityId: { in: deletedIds }, action: "DELETE_WORKSHOP_MOVEMENT" },
+          include: { user: { select: { id: true, name: true } } },
+          orderBy: { createdAt: "desc" },
+        })
+      : [];
+    const deleteInfo = new Map<string, { name: string | null; reason: string | null }>();
+    for (const row of deleteAudits) {
+      // Newest first: a movement cancelled twice keeps the last reason.
+      if (!deleteInfo.has(row.entityId)) {
+        deleteInfo.set(row.entityId, { name: row.user?.name ?? null, reason: row.notes ?? null });
+      }
+    }
+    const rows = movements.map((m) =>
+      m.deletedAt
+        ? {
+            ...m,
+            deletedByName: deleteInfo.get(m.id)?.name ?? null,
+            deleteReason: deleteInfo.get(m.id)?.reason ?? null,
+          }
+        : m,
+    );
+
     return NextResponse.json({
-      data: movements,
+      data: rows,
       pagination: {
         page,
         pageSize,

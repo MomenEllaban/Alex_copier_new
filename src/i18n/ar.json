@@ -1138,7 +1138,11 @@
       "deleteWhat": "الحركة هتتشال من البيان ومن أرقام الورشة، والسبب هيتسجل في سجل الاعتمادات.",
       "deleteReason": "سبب الحذف",
       "deleteReasonPlaceholder": "مثال: الحركة اتسجلت مرتين بالغلط",
-      "deleteReasonRequired": "اكتب سبب الحذف الأول (٣ حروف على الأقل)"
+      "deleteReasonRequired": "اكتب سبب الحذف الأول (٣ حروف على الأقل)",
+      "showDeleted": "عرض المحذوفة",
+      "deleted": "ملغية",
+      "deletedLine": "ملغية: {p1} — لغاها {p2} في {p3}",
+      "deletedNoReason": "من غير سبب مسجل"
     },
     "scrapSaved": "تم تسجيل الماكينة كخردة",
     "machines": {

@@ -1145,7 +1145,11 @@
       "deleteWhat": "The movement leaves the daily book and the workshop numbers, and the reason is kept in the approval log.",
       "deleteReason": "Reason for deleting",
       "deleteReasonPlaceholder": "e.g. the movement was recorded twice by mistake",
-      "deleteReasonRequired": "Enter the reason first (at least 3 characters)"
+      "deleteReasonRequired": "Enter the reason first (at least 3 characters)",
+      "showDeleted": "Show deleted",
+      "deleted": "Cancelled",
+      "deletedLine": "Cancelled: {p1} — by {p2} on {p3}",
+      "deletedNoReason": "no reason recorded"
     },
     "scrapSaved": "Machine recorded as scrapped",
     "machines": {

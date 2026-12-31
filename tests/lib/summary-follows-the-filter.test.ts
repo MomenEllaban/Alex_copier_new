@@ -50,7 +50,9 @@ describe("summary cards follow the filter", () => {
     expect(source).not.toMatch(/const total = movements\.length/);
     // The page refetches when a filter changes, so the cards and the rows are
     // always the same query.
-    expect(source).toMatch(/\[search, movementTypeFilter, engineerFilter, customerFilter, dateFrom, dateTo, receiptFilter, page\]/);
+    // «عرض المحذوفة» is one of those filters: turning it on is a new query,
+    // otherwise the cancelled rows would need a manual reload to appear.
+    expect(source).toMatch(/\[search, movementTypeFilter, engineerFilter, customerFilter, dateFrom, dateTo, receiptFilter, includeDeleted, page\]/);
     // Date filters reach the server; they used to be ignored by the local slice.
     expect(source).toContain('params.set("dateFrom", dateFrom)');
   });
