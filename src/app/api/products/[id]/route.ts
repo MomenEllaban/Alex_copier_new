@@ -189,7 +189,11 @@ async function PUT__raw(
     if ("pricingTiers" in body) {
       try {
         const tiers = extractPricingTiers(body);
-        data.pricingTiers = tiers && Object.values(tiers).some((value) => value !== null && value !== undefined) ? tiers : undefined;
+        // A tier set that arrives empty is a clearing, not a missing value. It
+        // used to be thrown away, so a sale price typed by mistake could never
+        // be removed from the screen: the product kept it and every sale opened
+        // at the wrong number. `{}` is the honest record of «no tier prices».
+        data.pricingTiers = tiers === null ? undefined : Object.values(tiers).some((value) => value !== null && value !== undefined) ? tiers : {};
       } catch {
         return NextResponse.json({ error: "قيم أسعار الشرائح غير صالحة", code: "INVALID_PRICING_TIERS" }, { status: 400 });
       }
